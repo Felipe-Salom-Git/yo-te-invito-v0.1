@@ -44,6 +44,34 @@ export function projectToWorldPixel(
   };
 }
 
+/** Inverse of projectToWorldPixel. */
+export function unprojectFromWorldPixel(
+  x: number,
+  y: number,
+  zoom: number,
+): { lat: number; lng: number } {
+  const scale = TILE_SIZE * 2 ** zoom;
+  const n = Math.PI - (2 * Math.PI * y) / scale;
+  return {
+    lat: (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n))),
+    lng: (x / scale) * 360 - 180,
+  };
+}
+
+/**
+ * Map center that makes point appear offsetPx ABOVE the visual center of the map.
+ * On phones the selected card covers the lower part of the map; centering on this value keeps
+ * the pin visible above the card instead of hidden behind it.
+ * Centro del mapa que deja el pin offsetPx por encima del centro visual (la tarjeta tapa abajo).
+ */
+export function centerAbovePoint(
+  point: { lat: number; lng: number },
+  zoom: number,
+  offsetPx: number,
+): { lat: number; lng: number } {
+  const { x, y } = projectToWorldPixel(point.lat, point.lng, zoom);
+  return unprojectFromWorldPixel(x, y + offsetPx, zoom);
+}
 export function clusterGastroMapPoints<T extends GastroMapPointLike>(
   points: readonly T[],
   options: { zoom: number; cellSizePx?: number; pinnedId?: string | null },

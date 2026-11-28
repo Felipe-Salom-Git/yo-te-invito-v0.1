@@ -24,13 +24,10 @@ export function GastroMapCardImage({ model, className }: { model: GastroMapCardM
   );
 }
 
-export function GastroMapCardBody({ model }: { model: GastroMapCardModel }) {
+/** Rating + subcategories + tags + discount, laid out on the full card width. */
+export function GastroMapCardChips({ model }: { model: GastroMapCardModel }) {
   return (
     <>
-      <p className="line-clamp-2 text-base font-semibold leading-snug text-white">{model.name}</p>
-      {model.locationLine ? (
-        <p className="mt-0.5 line-clamp-2 text-xs text-white/65">{model.locationLine}</p>
-      ) : null}
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {model.rating ? <RatingBadge ratingAvg={model.rating.avg} ratingCount={model.rating.count} /> : null}
         {model.subcategories.visible.map((name) => (
@@ -42,7 +39,7 @@ export function GastroMapCardBody({ model }: { model: GastroMapCardModel }) {
           <span className={CHIP}>+{model.subcategories.hiddenCount}</span>
         ) : null}
         {model.tags.map((name) => (
-          <span key={`tag-${name}`} className={CHIP}>
+          <span key={`tag-${name}`} className={`hidden sm:inline-flex ${CHIP}`}>
             {name}
           </span>
         ))}
@@ -100,11 +97,15 @@ export function GastroMapCard({ model, onClose }: GastroMapCardProps) {
         <span aria-hidden>×</span>
       </button>
       <div className="flex gap-3 pr-9">
-        <GastroMapCardImage model={model} className="h-20 w-20 shrink-0 rounded-xl sm:h-24 sm:w-24" />
+        <GastroMapCardImage model={model} className="h-14 w-14 shrink-0 rounded-xl sm:h-24 sm:w-24" />
         <div className="min-w-0 flex-1">
-          <GastroMapCardBody model={model} />
+          <p className="line-clamp-2 text-base font-semibold leading-snug text-white">{model.name}</p>
+          {model.locationLine ? (
+            <p className="mt-0.5 line-clamp-1 text-xs text-white/65 sm:line-clamp-2">{model.locationLine}</p>
+          ) : null}
         </div>
       </div>
+      <GastroMapCardChips model={model} />
       <Link
         href={model.href}
         className="mt-3 flex min-h-[44px] w-full items-center justify-center rounded-lg bg-accent px-5 py-2 text-sm font-semibold text-bg transition-colors hover:bg-accent-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:ring-offset-2 focus-visible:ring-offset-black"

@@ -6,6 +6,12 @@ import { useTenant } from '@/hooks/useTenant';
 import { useGastroMapPoints } from '@/lib/query/useGastroMapPoints';
 import { buildGastroMapCardModel } from '@/lib/gastro/map/gastroMapCard';
 import {
+  buildGastroMapFilterOptions,
+  EMPTY_GASTRO_MAP_FILTERS,
+  filterGastroMapPoints,
+  type GastroMapFilters as GastroMapFiltersState,
+} from '@/lib/gastro/map/gastroMapFilters';
+import {
   EMPTY_GASTRO_MAP_SELECTION,
   resolveGastroMapSelection,
   selectGastroMapGroup,
@@ -13,17 +19,27 @@ import {
   type GastroMapSelectionState,
 } from '@/lib/gastro/map/gastroMapSelection';
 import { GastroMapCard } from './GastroMapCard';
+import { GastroMapFilters } from './GastroMapFilters';
 import { GastroMapGroupChooser } from './GastroMapGroupChooser';
 import { GastroMapList } from './GastroMapList';
 import { GastroMapStage } from './GastroMapStage';
+import { GastroMapStatePanel } from './GastroMapStatePanel';
 
-/** Public entry of the gastro map (`/gastronomicos/mapa`). */
+/**
+ * Public entry of the gastro map (`/gastronomicos/mapa`).
+ * One query → filters/selection in memory → pins, clusters, card and list all read the same
+ * filtered list, so they can never disagree.
+ */
 export function GastroMapView() {
   const { tenantId } = useTenant();
   const { data, isLoading, isError, refetch, isFetching } = useGastroMapPoints();
-  const points = useMemo(() => data?.data ?? [], [data]);
+  const allPoints = useMemo(() => data?.data ?? [], [data]);
+
+  const [filters, setFilters] = useState<GastroMapFiltersState>(EMPTY_GASTRO_MAP_FILTERS);
   const [rawSelection, setRawSelection] = useState<GastroMapSelectionState>(EMPTY_GASTRO_MAP_SELECTION);
 
+  const options = useMemo(() => buildGastroMapFilterOptions(allPoints), [allPoints]);
+  const points = useMemo(() => filterGastroMapPoints(allPoints, filters), [allPoints, filters]);
   const visibleIds = useMemo(() => new Set(points.map((p) => p.id)), [points]);
   const selection = useMemo(
     () => resolveGastroMapSelection(rawSelection, visibleIds),
@@ -34,6 +50,7 @@ export function GastroMapView() {
     [points, tenantId],
   );
   const modelById = useMemo(() => new Map(models.map((m) => [m.id, m])), [models]);
+  const fitKey = useMemo(() => points.map((p) => p.id).join('|'), [points]);
 
   const handleSelectPoint = useCallback((id: string) => setRawSelection(selectGastroMapPoint(id)), []);
   const handleSelectGroup = useCallback(
@@ -41,95 +58,111 @@ export function GastroMapView() {
     [],
   );
   const handleClear = useCallback(() => setRawSelection(EMPTY_GASTRO_MAP_SELECTION), []);
-  const fitKey = useMemo(() => points.map((p) => p.id).join('|'), [points]);
+  const handleReset = useCallback(() => setFilters(EMPTY_GASTRO_MAP_FILTERS), []);
 
   const selectedModel = selection.selectedId ? (modelById.get(selection.selectedId) ?? null) : null;
   const groupModels = selection.groupIds
     ? selection.groupIds.map((id) => modelById.get(id)).filter((m) => m != null)
     : null;
+  const filteredOut = allPoints.length > 0 && points.length === 0;
 
   return (
     <div className="min-h-screen bg-black pb-8 text-white">
-      <header className="border-b border-white/10 px-4 py-4 sm:px-6 md:px-10 lg:px-12">
+      <header className="flex flex-wrap items-center justify-between gap-x-4 border-b border-white/10 px-4 py-2 sm:px-6 md:px-10 lg:px-12">
+        <h1 className="text-lg font-bold uppercase tracking-wide sm:text-2xl">Mapa de locales</h1>
         <Link
           href="/categoria/gastro"
           className="inline-flex min-h-[44px] items-center text-sm font-medium text-accent hover:underline"
         >
-          ← Volver a Gastronomía
+          Ver listado de Gastronomía
         </Link>
-        <h1 className="mt-1 text-xl font-bold uppercase tracking-wide sm:text-2xl">Mapa de locales</h1>
       </header>
 
-      <div className="relative mx-auto mt-4 h-[calc(100dvh-var(--public-navbar-height)-9rem)] min-h-[360px] w-full max-w-7xl overflow-hidden sm:rounded-xl">
-        {isLoading ? (
-          <div
-            role="status"
-            aria-live="polite"
-            className="flex h-full w-full animate-pulse items-center justify-center bg-neutral-900"
-          >
-            <p className="text-sm text-white/60">Cargando locales…</p>
-          </div>
-        ) : isError ? (
-          <div
-            role="alert"
-            className="flex h-full w-full flex-col items-center justify-center gap-3 bg-neutral-900 px-6 text-center"
-          >
-            <p className="text-sm font-semibold">No pudimos cargar los locales</p>
-            <button
-              type="button"
-              onClick={() => void refetch()}
-              disabled={isFetching}
-              className="min-h-[44px] rounded-xl border border-white/20 px-5 text-sm font-semibold hover:bg-white/10 disabled:opacity-60"
-            >
-              Reintentar
-            </button>
-          </div>
-        ) : points.length === 0 ? (
-          <div className="flex h-full w-full items-center justify-center bg-neutral-900 px-6 text-center">
-            <p className="text-sm text-white/70">Todavía no hay locales para mostrar en el mapa.</p>
-          </div>
-        ) : (
-          <>
-            <GastroMapStage
-              points={points}
-              selectedId={selection.selectedId}
-              fitKey={fitKey}
-              onSelectPoint={handleSelectPoint}
-              onSelectGroup={handleSelectGroup}
-              onBackgroundClick={handleClear}
+      <div className="mx-auto w-full max-w-7xl px-4 py-3 sm:px-6 lg:grid lg:h-[calc(100dvh-var(--public-navbar-height)-6rem)] lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-6">
+        {allPoints.length > 0 ? (
+          <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+            <GastroMapFilters
+              options={options}
+              filters={filters}
+              onChange={setFilters}
+              onReset={handleReset}
+              resultCount={points.length}
             />
-            {selectedModel || groupModels ? (
-              <div className="pointer-events-none absolute inset-x-2 bottom-2 top-2 flex items-end sm:inset-x-3 sm:bottom-3 sm:top-3 sm:justify-start">
-                <div className="pointer-events-auto max-h-full w-full sm:max-w-[380px]">
-                  {selectedModel ? (
-                    <GastroMapCard model={selectedModel} onClose={handleClear} />
-                  ) : groupModels ? (
-                    <GastroMapGroupChooser
-                      models={groupModels}
-                      onPick={handleSelectPoint}
-                      onClose={handleClear}
-                    />
-                  ) : null}
+          </div>
+        ) : null}
+
+        <div className="relative mt-2 h-[calc(100dvh-var(--public-navbar-height)-14rem)] min-h-[300px] min-w-0 overflow-hidden rounded-xl lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:h-full">
+          {isLoading ? (
+            <GastroMapStatePanel variant="loading" />
+          ) : isError ? (
+            <GastroMapStatePanel variant="error" onRetry={() => void refetch()} retrying={isFetching} />
+          ) : allPoints.length === 0 ? (
+            <GastroMapStatePanel variant="empty" />
+          ) : (
+            <>
+              <GastroMapStage
+                points={points}
+                selectedId={selection.selectedId}
+                fitKey={fitKey}
+                onSelectPoint={handleSelectPoint}
+                onSelectGroup={handleSelectGroup}
+                onBackgroundClick={handleClear}
+              />
+              {filteredOut ? (
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
+                  <div
+                    role="status"
+                    className="pointer-events-auto max-w-xs rounded-2xl border border-white/15 bg-neutral-950/95 p-4 text-center shadow-2xl"
+                  >
+                    <p className="text-sm font-semibold text-white">No hay locales para estos filtros</p>
+                    <p className="mt-1 text-xs text-white/60">Probá con otra búsqueda o quitá algún filtro.</p>
+                    <button
+                      type="button"
+                      onClick={handleReset}
+                      className="mt-3 min-h-[44px] rounded-lg bg-accent px-5 text-sm font-semibold text-bg hover:bg-accent-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
+                    >
+                      Restablecer filtros
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ) : null}
-          </>
-        )}
+              ) : null}
+              {selectedModel || groupModels ? (
+                <div className="pointer-events-none absolute inset-2 flex items-end sm:inset-3 sm:justify-start">
+                  <div className="pointer-events-auto max-h-full w-full sm:max-w-[380px]">
+                    {selectedModel ? (
+                      <GastroMapCard model={selectedModel} onClose={handleClear} />
+                    ) : groupModels ? (
+                      <GastroMapGroupChooser
+                        models={groupModels}
+                        onPick={handleSelectPoint}
+                        onClose={handleClear}
+                      />
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
+            </>
+          )}
+        </div>
+
+        {models.length > 0 ? (
+          <section
+            aria-label="Listado de locales"
+            className="mt-3 min-w-0 overflow-hidden rounded-xl border border-white/10 bg-white/[0.03] lg:col-start-1 lg:row-start-2 lg:mt-0 lg:overflow-y-auto"
+          >
+            <GastroMapList models={models} selectedId={selection.selectedId} onSelect={handleSelectPoint} />
+          </section>
+        ) : null}
+
       </div>
 
-      {models.length > 0 ? (
-        <section className="mx-auto mt-4 w-full max-w-7xl px-4 sm:px-6" aria-label="Listado de locales">
-          <h2 className="mb-2 text-sm font-bold uppercase tracking-wide text-white/80">
-            Locales ({models.length})
-          </h2>
-          <div className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.03]">
-            <GastroMapList
-              models={models}
-              selectedId={selection.selectedId}
-              onSelect={handleSelectPoint}
-            />
-          </div>
-        </section>
+      {data && (data.withoutCoordinates > 0 || data.truncated) ? (
+        <p className="mx-auto w-full max-w-7xl px-4 text-xs text-white/50 sm:px-6">
+          {data.withoutCoordinates > 0
+            ? `${data.withoutCoordinates} ${data.withoutCoordinates === 1 ? 'local todavía no tiene' : 'locales todavía no tienen'} ubicación en el mapa. `
+            : ''}
+          {data.truncated ? 'Se muestran los primeros resultados.' : ''}
+        </p>
       ) : null}
     </div>
   );

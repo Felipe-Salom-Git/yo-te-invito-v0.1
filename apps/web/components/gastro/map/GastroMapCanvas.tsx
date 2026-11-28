@@ -8,6 +8,7 @@ import {
 } from '@/lib/gastro/map/gastroMapPin';
 import {
   boundsOfGastroMapPoints,
+  centerAbovePoint,
   clusterGastroMapPoints,
   resolveGastroMapClusterAction,
 } from '@/lib/gastro/map/gastroMapCluster';
@@ -25,6 +26,10 @@ const DEFAULT_ZOOM = 12;
 const SINGLE_POINT_ZOOM = 15;
 const FIT_PADDING_PX = 48;
 const SELECTED_Z_INDEX = 10_000_000;
+/** Below this width the selected card overlays the lower part of the map. */
+const NARROW_MAP_PX = 640;
+/** Share of the map height the pin is lifted by so the card does not cover it. */
+const CARD_COVER_OFFSET_RATIO = 0.22;
 
 type MarkerEntry = { marker: GmMarker; signature: string; listener: GmListener };
 
@@ -220,15 +225,21 @@ export function GastroMapCanvas({
     }
   }, [groups, selectedId, fitTo]);
 
-  // 5) Bring the selected local into view (only pans when it is off-screen).
+  // 5) Keep the selected local visible. On phones the card covers the lower part of the map,
+  //    so the pin is moved above it; on wider screens it only pans when the pin is off-screen.
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !selectedId) return;
+    const container = containerRef.current;
+    if (!map || !container || !selectedId) return;
     const selected = pointsRef.current.find((p) => p.id === selectedId);
     if (!selected) return;
     const position = { lat: selected.lat, lng: selected.lng };
-    const inView = map.getBounds()?.contains(position);
-    if (!inView) map.panTo(position);
+    if (container.clientWidth < NARROW_MAP_PX) {
+      const z = Math.round(map.getZoom() ?? zoomRef.current);
+      map.panTo(centerAbovePoint(position, z, container.clientHeight * CARD_COVER_OFFSET_RATIO));
+      return;
+    }
+    if (!map.getBounds()?.contains(position)) map.panTo(position);
   }, [selectedId]);
 
   return (
