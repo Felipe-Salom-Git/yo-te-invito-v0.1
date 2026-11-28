@@ -10,6 +10,23 @@ Lista viva de **pendientes y mejoras**. Marcá con `[x]` lo completado.
 
 ---
 
+## V3.4 — Etapa 3 — Caché, actualizaciones PWA y experiencia de instalación
+
+Auditoría: [`V3_4_E3_CACHE_PWA_AUDIT.md`](../audits/V3_4_E3_CACHE_PWA_AUDIT.md) · Cierre: [`V3_4_E3_CACHE_PWA_UPDATES_CLOSING.md`](../audits/V3_4_E3_CACHE_PWA_UPDATES_CLOSING.md) · local, **sin push / sin deploy / sin migrations / sin cambios de Nginx**
+
+- [x] E3.1 `ff7fbce` — auditoría de capas: causas confirmadas C1–C7, probables P1–P3, ECONNREFUSED explicado
+- [x] E3.2 `2f0ac81` — fichas/legal/sitemap sin Data Cache, sitemap por request (0 `ECONNREFUSED`), frescura pública al volver a la pestaña, mutaciones marcan vencido lo público, reset por identidad, mapa 60 s, API `private, no-cache`
+- [x] E3.3 `3359c1f` — «Instalar Yo Te Invito» (nativo / iOS / in-app), manifest `id`/`scope`, íconos `/pwa/*`, `ScannerPwaCta` sin prompt ajeno
+- [x] E3.4 `74784b6` — build id automático, `/api/app-version` (web + scanner), banners «Actualizar» / «Actualizar scanner» sin recarga automática ni bucles
+- [x] E3.5 — tests 65 + 41 + 31 + 46, regresión 18/18, 4 builds PASS, docs
+- [ ] Deploy: `rm -rf apps/web/.next/cache/fetch-cache` una vez antes del build web + curls del cierre §8 (sin migrations, `shared` antes de la API)
+- [ ] Confirmar en el VPS que no hay CDN / caché delante de Nginx (P1: sin `Age` / `X-Cache: HIT` en `/home` y `/api/app-version`)
+- [ ] QA en dispositivos reales: Android / desktop / iPhone / in-app (instalación), banner post-deploy con sesión conservada, scanner ocupado en puerta, mapa tras publicar/archivar (cierre §9)
+- [ ] (Preexistente, no E3) rail «Nuevos» de la home: `dateFrom=YYYY-MM-DD` → API 400 `Invalid datetime` (`lib/query/home.ts`)
+- [ ] (Opcional) SW con caché offline para la web — descartado en E3; reevaluar solo con necesidad concreta
+
+---
+
 ## V3.4 — Etapa 2 — Mapa gastronómico interactivo con pins personalizados
 
 Auditoría: [`V3_4_E2_GASTRO_MAP_DISCOVERY.md`](../audits/V3_4_E2_GASTRO_MAP_DISCOVERY.md) · Cierre: [`V3_4_E2_GASTRO_MAP_CLOSING.md`](../audits/V3_4_E2_GASTRO_MAP_CLOSING.md) · Módulo: [`gastro-map.md`](../components/gastro-map.md) · local, **sin push / sin deploy / sin migrations**

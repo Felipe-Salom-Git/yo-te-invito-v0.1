@@ -12,28 +12,29 @@ import type { Query, QueryClient } from '@tanstack/react-query';
  */
 export const PUBLIC_CONTENT_STALE_TIME_MS = 30_000;
 
-/** Key roots whose data is public content. / Raíces de claves con contenido público. */
-const PUBLIC_ROOTS = new Set<string>([
+/** Roots that only hold public content (second segment is a category / id, never a portal marker). */
+const ALWAYS_PUBLIC_ROOTS = new Set<string>([
+  'public',
   'home',
   'explore',
-  'events',
-  'event',
-  'public',
   'categoryLanding',
-  'categoryBanners',
-  'categoryEditorialBanners',
-  'subcategories',
-  'contentTags',
-  'reviews',
-  'producers',
-  'producer',
-  'ticketTypes',
-  'activity-coupons',
   'navbar',
   'publicPlatformConfig',
 ]);
 
-/** Second segments that turn a public root into a portal/admin query. */
+/** Roots whose public variant is `[root, 'public', ...]` (the rest is admin). */
+const PUBLIC_SUBKEY_ROOTS = new Set<string>([
+  'activity-coupons',
+  'subcategories',
+  'contentTags',
+  'categoryBanners',
+  'categoryEditorialBanners',
+]);
+
+/** Mixed roots: public unless the second segment is a portal/admin marker. */
+const MIXED_ROOTS = new Set<string>(['events', 'event', 'reviews', 'producers', 'ticketTypes']);
+
+/** Second segments that turn a mixed root into a portal/admin query. */
 const PRIVATE_SECOND_SEGMENTS = new Set<string>([
   'producer',
   'admin',
@@ -56,15 +57,12 @@ const PRIVATE_SECOND_SEGMENTS = new Set<string>([
 
 export function isPublicContentQueryKey(key: readonly unknown[]): boolean {
   const [root, second] = key;
-  if (typeof root !== 'string' || !PUBLIC_ROOTS.has(root)) return false;
-  if (root === 'public') return true;
-  if (root === 'activity-coupons') return second === 'public';
-  if (root === 'subcategories' || root === 'contentTags' || root === 'categoryBanners' || root === 'categoryEditorialBanners') {
-    return second === 'public';
-  }
+  if (typeof root !== 'string') return false;
+  if (ALWAYS_PUBLIC_ROOTS.has(root)) return true;
+  if (PUBLIC_SUBKEY_ROOTS.has(root)) return second === 'public';
   if (root === 'producer') return key.length === 2 && typeof second === 'string' && !PRIVATE_SECOND_SEGMENTS.has(second);
-  if (typeof second === 'string' && PRIVATE_SECOND_SEGMENTS.has(second)) return false;
-  return true;
+  if (!MIXED_ROOTS.has(root)) return false;
+  return !(typeof second === 'string' && PRIVATE_SECOND_SEGMENTS.has(second));
 }
 
 const isPublicQuery = (query: Query) => isPublicContentQueryKey(query.queryKey);
