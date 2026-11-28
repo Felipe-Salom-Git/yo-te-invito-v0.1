@@ -12,6 +12,7 @@ import { PublicReviewsController } from './public-reviews.controller';
 import { PublicReviewsV2Controller } from './public-reviews-v2.controller';
 import { PublicGastroLocationsController } from './public-gastro-locations.controller';
 import { PublicGastroLocationsService } from './public-gastro-locations.service';
+import { PublicGastroMapService } from './public-gastro-map.service';
 import { PublicHotelLocationsController } from './public-hotel-locations.controller';
 import { PublicHotelLocationsService } from './public-hotel-locations.service';
 import { PublicPlatformConfigController } from './public-platform-config.controller';
@@ -67,6 +68,7 @@ import { GastroModule } from '../modules/gastro/gastro.module';
     PublicOrdersService,
     PublicProducersService,
     PublicGastroLocationsService,
+    PublicGastroMapService,
     PublicGastroDiscountsService,
     PublicHotelLocationsService,
     PublicPlatformConfigService,

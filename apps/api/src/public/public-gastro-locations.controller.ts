@@ -1,8 +1,10 @@
 import { Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
 import {
   publicGastroLocationsListQuerySchema,
+  publicGastroMapQuerySchema,
   publicGastroProfileViewQuerySchema,
   type PublicGastroLocationsListQuery,
+  type PublicGastroMapQuery,
   type PublicGastroProfileViewQuery,
 } from '@yo-te-invito/shared';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
@@ -10,12 +12,14 @@ import { OptionalJwtOrDevAuthGuard } from '../auth/optional-jwt-or-dev-auth.guar
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { PublicGastroLocationsService } from './public-gastro-locations.service';
 import { PublicEngagementService } from './public-engagement.service';
+import { PublicGastroMapService } from './public-gastro-map.service';
 
 @Controller('public/gastro-locations')
 export class PublicGastroLocationsController {
   constructor(
     private readonly service: PublicGastroLocationsService,
     private readonly engagement: PublicEngagementService,
+    private readonly map: PublicGastroMapService,
   ) {}
 
   @Get()
@@ -24,6 +28,19 @@ export class PublicGastroLocationsController {
     query: PublicGastroLocationsListQuery,
   ) {
     return this.service.list(query);
+  }
+
+  /**
+   * V3.4-E2 — Lightweight feed for the public gastro map (one point per local with coordinates).
+   * Declared before `:id` so `map` is never captured as a location id.
+   * Declarado antes de `:id` para que `map` no se interprete como id de local.
+   */
+  @Get('map')
+  async listMap(
+    @Query(new ZodValidationPipe(publicGastroMapQuerySchema))
+    query: PublicGastroMapQuery,
+  ) {
+    return this.map.list(query);
   }
 
   @Get('by-event/:eventId')

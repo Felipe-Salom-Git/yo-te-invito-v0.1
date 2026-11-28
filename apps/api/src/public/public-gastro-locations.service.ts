@@ -13,6 +13,7 @@ import { readGastroOpeningHoursFields } from '../modules/gastro/gastro-profile-f
 import { loadEventTagsPublic } from '../common/event-tags.util';
 import { loadEventSubcategoriesPublic } from '../common/event-subcategories.util';
 import { resolveGastroPrimarySubcategoryName } from '@yo-te-invito/shared';
+import { publicGastroDiscountsVisibleWhere } from './public-gastro-discount-visibility.util';
 
 @Injectable()
 export class PublicGastroLocationsService {
@@ -184,16 +185,8 @@ export class PublicGastroLocationsService {
     const { start: todayStart } = getGastroDiscountLocalDayBounds();
     const rows = await this.prisma.gastroDiscount.findMany({
       where: {
-        tenantId,
+        ...publicGastroDiscountsVisibleWhere(tenantId, todayStart),
         gastroProfileId: profile.id,
-        visibility: 'PUBLIC',
-        status: { in: ['APPROVED', 'ACTIVE'] },
-        archivedAt: null,
-        OR: [
-          { validityMode: 'WEEKLY_RECURRING' },
-          { validTo: { gte: todayStart } },
-          { validTo: null, discountDate: { gte: todayStart } },
-        ],
       },
       orderBy: { discountDate: 'asc' },
     });

@@ -2429,6 +2429,14 @@ export class ApiRepository implements Repositories {
         ...(params.city ? { city: params.city } : {}),
         ...(params.limit ? { limit: params.limit } : {}),
       }),
+    listMapPoints: async (params) =>
+      this.client.get<import('@yo-te-invito/shared').PublicGastroMapResponse>(
+        '/public/gastro-locations/map',
+        {
+          tenantId: params.tenantId,
+          ...(params.limit ? { limit: params.limit } : {}),
+        },
+      ),
     countPublishedDiscounts: async (tenantId) =>
       this.client.get<{ count: number }>('/public/gastro-discounts/count', { tenantId }),
     listPublishedDiscounts: async (params) =>

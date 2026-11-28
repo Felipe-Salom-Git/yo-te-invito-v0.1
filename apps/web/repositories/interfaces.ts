@@ -2723,6 +2723,8 @@ export interface PublicGastroLocationsRepo {
       subcategoryName: string | null;
     }>;
   }>;
+  /** V3.4-E2 — one lightweight point per published local with valid coordinates. */
+  listMapPoints(params: { tenantId: string; limit?: number }): Promise<import('@yo-te-invito/shared').PublicGastroMapResponse>;
   countPublishedDiscounts(tenantId: string): Promise<{ count: number }>;
   listPublishedDiscounts(params: {
     tenantId: string;

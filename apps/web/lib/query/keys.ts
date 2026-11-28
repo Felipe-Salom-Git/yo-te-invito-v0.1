@@ -467,6 +467,7 @@ export const publicGastroKeys = {
   all: ['public', 'gastro-locations'] as const,
   list: (tenantId: string, city?: string) =>
     [...publicGastroKeys.all, 'list', tenantId, city ?? ''] as const,
+  map: (tenantId: string) => [...publicGastroKeys.all, 'map', tenantId] as const,
   detail: (id: string, tenantId: string) =>
     [...publicGastroKeys.all, 'detail', id, tenantId] as const,
   byEvent: (eventId: string, tenantId: string) =>
