@@ -338,6 +338,8 @@ export const publicGastroDiscountClaimResponseSchema = z.object({
 
 export const publicGastroDiscountClaimViewSchema = z.object({
   claimId: z.string(),
+  /** V3.4-E1: lets the coupon page offer "request another QR" for public claims. */
+  discountId: z.string().optional(),
   email: z.string().email(),
   qrPayload: gastroDiscountQrPayloadV1Schema,
   discountTitle: z.string().nullable(),

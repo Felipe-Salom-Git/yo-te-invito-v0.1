@@ -10,6 +10,10 @@ import { EmailInboxNotice } from '@/components/ux/EmailInboxNotice';
 import { useGastroDiscountClaim } from '@/lib/query/useGastroPublishedDiscounts';
 import { resolveGastroDiscountDisplayStatus } from '@/lib/gastro/discount-status-ui';
 import { formatGastroClaimShortCodeDisplay } from '@/lib/gastro/claim-short-code';
+import {
+  REQUEST_ANOTHER_QR_LABEL,
+  resolveRequestAnotherQrHref,
+} from '@/lib/gastro/claim-another-qr';
 
 function ClaimContent() {
   const params = useParams();
@@ -57,6 +61,7 @@ function ClaimContent() {
   );
   const title = claim.discountTitle?.trim() || claim.discountLabel?.trim() || 'Tu descuento';
   const shortCodeDisplay = formatGastroClaimShortCodeDisplay(claim.shortCode);
+  const requestAnotherHref = resolveRequestAnotherQrHref(claim);
 
   return (
     <PageContainer>
@@ -96,12 +101,19 @@ function ClaimContent() {
           })}
         />
 
-        <Link
-          href={`/gastronomicos/${claim.locationId}`}
-          className="text-sm text-accent hover:underline"
-        >
-          Ver ficha del local →
-        </Link>
+        <div className="flex flex-col items-center gap-2">
+          {requestAnotherHref ? (
+            <Link href={requestAnotherHref} className="text-sm text-accent hover:underline">
+              {REQUEST_ANOTHER_QR_LABEL}
+            </Link>
+          ) : null}
+          <Link
+            href={`/gastronomicos/${claim.locationId}`}
+            className="text-sm text-accent hover:underline"
+          >
+            Ver ficha del local →
+          </Link>
+        </div>
       </div>
     </PageContainer>
   );

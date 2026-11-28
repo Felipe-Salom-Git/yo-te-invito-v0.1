@@ -2678,6 +2678,7 @@ export interface PublicGastroDiscountClaimResult {
 
 export interface PublicGastroDiscountClaimView {
   claimId: string;
+  discountId?: string;
   email: string;
   qrPayload: string;
   discountTitle: string | null;

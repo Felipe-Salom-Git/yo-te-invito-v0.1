@@ -408,6 +408,7 @@ export class PublicGastroDiscountsService {
 
     return {
       claimId: claim.id,
+      discountId: d.id,
       email: claim.email,
       qrPayload: this.claimEmail.buildQrPayload(d.id, claim.qrToken),
       discountTitle: campaign?.title ?? d.displayTitle,
