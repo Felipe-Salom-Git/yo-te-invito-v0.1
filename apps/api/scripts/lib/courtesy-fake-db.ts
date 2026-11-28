@@ -237,10 +237,22 @@ export class FakeCourtesyDb {
             meta: { target: ['shortCode'] },
           });
         }
-        const dup = this.claims.find(
-          (c) => c.discountId === data.discountId && c.email === data.email,
-        );
-        if (dup) throw new Error('P2002 unique(discountId,email)');
+        // Real constraints (V3.4-E1): (discountId, email, requestKey) and (courtesyCampaignId,
+        // email), both with PostgreSQL NULL-distinct semantics. No cap per (discountId, email).
+        const uniqueTarget = (fields: string[]) =>
+          this.claims.some((c) => fields.every((f) => data[f] != null && c[f] === data[f]))
+            ? fields
+            : null;
+        const violated =
+          uniqueTarget(['discountId', 'email', 'requestKey']) ??
+          uniqueTarget(['courtesyCampaignId', 'email']);
+        if (violated) {
+          throw new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+            code: 'P2002',
+            clientVersion: 'test',
+            meta: { target: violated },
+          });
+        }
         const row = {
           id: this.id('claim'),
           emailSentAt: null,

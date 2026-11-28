@@ -1,5 +1,7 @@
 import {
   BadRequestException,
+  HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -23,6 +25,13 @@ import {
   allocateGastroClaimShortCode,
   retryOnShortCodeCollision,
 } from '../common/gastro-claim-short-code.util';
+import {
+  GASTRO_CLAIM_EMAIL_RATE_MAX,
+  GASTRO_CLAIM_EMAIL_RATE_WINDOW_MS,
+  GASTRO_CLAIM_RATE_LIMITED_MESSAGE,
+  isRequestKeyUniqueViolation,
+} from '../common/gastro-claim-request.util';
+import { SlidingWindowRateLimiter } from '../auth/auth-verify-email.util';
 
 const PUBLIC_STATUSES = ['APPROVED', 'ACTIVE'] as const;
 
@@ -85,19 +94,13 @@ function mapListRow(
   };
 }
 
-function isClaimActive(claim: {
-  status: string;
-  expiresAt: Date | null;
-  usedAt: Date | null;
-}): boolean {
-  if (claim.status === 'CANCELLED' || claim.status === 'USED' || claim.usedAt) return false;
-  if (claim.status === 'EXPIRED') return false;
-  if (isGastroDiscountExpired(claim.expiresAt)) return false;
-  return claim.status === 'ACTIVE';
-}
-
 @Injectable()
 export class PublicGastroDiscountsService {
+  private readonly claimEmailLimiter = new SlidingWindowRateLimiter(
+    GASTRO_CLAIM_EMAIL_RATE_MAX,
+    GASTRO_CLAIM_EMAIL_RATE_WINDOW_MS,
+  );
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly claimEmail: GastroDiscountClaimEmailService,
@@ -198,6 +201,7 @@ export class PublicGastroDiscountsService {
     webBaseUrl?: string,
     actorRole = 'GUEST',
     actorId?: string,
+    requestKey: string | null = null,
   ) {
     let normalizedEmail = email.trim().toLowerCase();
     if (userId) {
@@ -258,81 +262,76 @@ export class PublicGastroDiscountsService {
       });
     }
 
-    const existing = await this.prisma.gastroDiscountClaim.findUnique({
-      where: {
-        discountId_email: { discountId, email: normalizedEmail },
-      },
-    });
-
     const title = discount.displayTitle?.trim() || 'Descuento';
     const locationName = discount.gastroProfile.displayName;
     const rawExpires = discount.validTo ?? discount.discountDate ?? null;
     const expiresAt = rawExpires ? normalizeGastroDiscountExpiryDate(rawExpires) : null;
 
-    const finish = async (claim: {
-      id: string;
-      accessToken: string;
-      qrToken: string;
-      shortCode?: string | null;
-      emailSentAt: Date | null;
-    }) => {
-      const qrPayload = this.claimEmail.buildQrPayload(discount.id, claim.qrToken);
-      const sendResult = await this.claimEmail.sendClaimEmail({
-        claimId: claim.id,
-        accessToken: claim.accessToken,
-        to: normalizedEmail,
-        kind: 'REQUESTED',
-        recipientUserId: userId ?? null,
-        gastroName: locationName,
-        discountTitle: title,
-        discountDescription: discount.summary ?? discount.detail,
-        qrPayload,
-        qrCode: claim.qrToken,
-        shortCode: claim.shortCode ?? null,
-        validTo: expiresAt?.toISOString() ?? null,
-        webBaseUrl,
-      });
-      return {
-        claimId: claim.id,
-        accessToken: claim.accessToken,
-        email: normalizedEmail,
-        emailSent: sendResult.sent,
-        qrPayload,
-        discountTitle: discount.displayTitle,
-        locationName,
-        message: 'Te enviamos el QR de descuento por email. También podés verlo desde Mi cuenta.',
-      };
-    };
+    const result = (
+      claim: { id: string; accessToken: string; qrToken: string },
+      qrPayload: string,
+      emailSent: boolean,
+    ) => ({
+      claimId: claim.id,
+      accessToken: claim.accessToken,
+      email: normalizedEmail,
+      emailSent,
+      qrPayload,
+      discountTitle: discount.displayTitle,
+      locationName,
+      message: 'Te enviamos el QR de descuento por email. También podés verlo desde Mi cuenta.',
+    });
 
-    if (existing && isClaimActive(existing)) {
-      return finish(existing);
+    // V3.4-E1: a replay of the SAME submit returns its claim (no new QR, no second email).
+    const replayOf = (claim: { id: string; accessToken: string; qrToken: string; emailSentAt: Date | null }) =>
+      result(claim, this.claimEmail.buildQrPayload(discount.id, claim.qrToken), Boolean(claim.emailSentAt));
+    const findByRequestKey = (key: string) =>
+      this.prisma.gastroDiscountClaim.findFirst({
+        where: { tenantId, discountId, email: normalizedEmail, requestKey: key },
+      });
+
+    if (requestKey) {
+      const replay = await findByRequestKey(requestKey);
+      if (replay) return replayOf(replay);
     }
 
-    if (existing) {
-      throw new BadRequestException({
-        code: ErrorCode.VALIDATION_FAILED,
-        message: 'Ya tenés un QR para este descuento que no está activo',
-      });
+    // V3.4-E1: no cap per (discount, email) — every new submit issues a new QR. Only the
+    // anti-abuse window per inbox applies.
+    if (!this.claimEmailLimiter.consume(`email:${normalizedEmail}`).ok) {
+      throw new HttpException(
+        { code: ErrorCode.VALIDATION_FAILED, message: GASTRO_CLAIM_RATE_LIMITED_MESSAGE },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
 
-    // G8.6: same generator as courtesies; a P2002 on shortCode alone draws a new code.
-    const claim = await retryOnShortCodeCollision(async () =>
-      this.prisma.gastroDiscountClaim.create({
-        data: {
-          tenantId,
-          discountId,
-          email: normalizedEmail,
-          userId: userId ?? null,
-          qrToken: randomBytes(24).toString('hex'),
-          accessToken: randomBytes(32).toString('hex'),
-          shortCode: await allocateGastroClaimShortCode(this.prisma),
-          type: 'PUBLIC_REQUEST',
-          source: 'WEB',
-          status: 'ACTIVE',
-          expiresAt,
-        },
-      }),
-    );
+    let claim;
+    try {
+      // G8.6: same generator as courtesies; a P2002 on shortCode alone draws a new code.
+      claim = await retryOnShortCodeCollision(async () =>
+        this.prisma.gastroDiscountClaim.create({
+          data: {
+            tenantId,
+            discountId,
+            email: normalizedEmail,
+            userId: userId ?? null,
+            qrToken: randomBytes(24).toString('hex'),
+            accessToken: randomBytes(32).toString('hex'),
+            shortCode: await allocateGastroClaimShortCode(this.prisma),
+            type: 'PUBLIC_REQUEST',
+            source: 'WEB',
+            status: 'ACTIVE',
+            expiresAt,
+            requestKey,
+          },
+        }),
+      );
+    } catch (err) {
+      if (requestKey && isRequestKeyUniqueViolation(err)) {
+        const winner = await findByRequestKey(requestKey);
+        if (winner) return replayOf(winner);
+      }
+      throw err;
+    }
 
     await this.audit.logAction({
       tenantId,
@@ -344,7 +343,23 @@ export class PublicGastroDiscountsService {
       metadata: { discountId, email: normalizedEmail },
     });
 
-    return finish(claim);
+    const qrPayload = this.claimEmail.buildQrPayload(discount.id, claim.qrToken);
+    const sendResult = await this.claimEmail.sendClaimEmail({
+      claimId: claim.id,
+      accessToken: claim.accessToken,
+      to: normalizedEmail,
+      kind: 'REQUESTED',
+      recipientUserId: userId ?? null,
+      gastroName: locationName,
+      discountTitle: title,
+      discountDescription: discount.summary ?? discount.detail,
+      qrPayload,
+      qrCode: claim.qrToken,
+      shortCode: claim.shortCode ?? null,
+      validTo: expiresAt?.toISOString() ?? null,
+      webBaseUrl,
+    });
+    return result(claim, qrPayload, sendResult.sent);
   }
 
   async getClaimView(tenantId: string, claimId: string, accessToken: string) {

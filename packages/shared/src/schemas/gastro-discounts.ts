@@ -308,9 +308,22 @@ export const publicGastroDiscountDetailSchema = publicGastroDiscountListItemSche
   claimable: z.boolean(),
 });
 
+/**
+ * V3.4-E1 — Idempotency key of ONE submit (random UUID from the browser). Replaying the same key
+ * for the same discount + email returns the same claim; a new key always issues a new QR.
+ * V3.4-E1 — Clave de idempotencia de UN submit; misma clave ⇒ mismo claim, clave nueva ⇒ QR nuevo.
+ */
+export const gastroClaimRequestKeySchema = z
+  .string()
+  .min(16)
+  .max(64)
+  .regex(/^[A-Za-z0-9_-]+$/);
+
 export const publicGastroDiscountClaimBodySchema = z.object({
   tenantId: z.string().min(1),
   email: z.string().email().max(320),
+  /** Optional for older web bundles; without it every request issues a new QR. */
+  requestKey: gastroClaimRequestKeySchema.optional(),
 });
 
 export const publicGastroDiscountClaimResponseSchema = z.object({

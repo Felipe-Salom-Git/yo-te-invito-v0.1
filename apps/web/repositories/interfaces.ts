@@ -2731,7 +2731,7 @@ export interface PublicGastroLocationsRepo {
   getPublishedDiscount(discountId: string, tenantId: string): Promise<PublicGastroDiscountDetail>;
   claimDiscount(
     discountId: string,
-    body: { tenantId: string; email: string },
+    body: { tenantId: string; email: string; requestKey?: string },
   ): Promise<PublicGastroDiscountClaimResult>;
   getDiscountClaim(
     claimId: string,

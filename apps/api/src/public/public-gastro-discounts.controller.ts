@@ -70,6 +70,7 @@ export class PublicGastroDiscountsController {
       process.env.WEB_BASE_URL,
       user?.role ?? 'GUEST',
       user?.id,
+      body.requestKey ?? null,
     );
   }
 }

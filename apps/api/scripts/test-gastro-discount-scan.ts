@@ -43,6 +43,40 @@ function assert(cond: boolean, msg: string) {
   console.log('OK:', msg);
 }
 
+type FreshClaimInput = {
+  tenantId: string;
+  discountId: string;
+  email: string;
+  qrToken: string;
+  userId?: string;
+  expiresAt?: Date;
+  status?: 'ACTIVE';
+};
+
+/**
+ * V3.4-E1: (discountId, email) is no longer unique, so fixtures replace the previous run's claims
+ * for that pair instead of upserting on the removed composite key.
+ */
+async function freshClaim(prisma: PrismaClient, input: FreshClaimInput) {
+  const previous = await prisma.gastroDiscountClaim.findMany({
+    where: { discountId: input.discountId, email: input.email },
+    select: { id: true },
+  });
+  await prisma.gastroDiscountValidation.deleteMany({
+    where: { claimId: { in: previous.map((c) => c.id) } },
+  });
+  await prisma.gastroDiscountClaim.deleteMany({
+    where: { discountId: input.discountId, email: input.email },
+  });
+  return prisma.gastroDiscountClaim.create({
+    data: {
+      ...input,
+      accessToken: randomBytes(32).toString('hex'),
+      shortCode: newShortCode(),
+    },
+  });
+}
+
 async function main() {
   const prisma = new PrismaClient();
   console.log('=== Gastro discount scanner validation ===\n');
@@ -154,24 +188,13 @@ async function main() {
     },
   });
 
-  const claim = await prisma.gastroDiscountClaim.upsert({
-    where: {
-      discountId_email: {
-        discountId: discount.id,
-        email: 'guest@gastro-scan.test',
-      },
-    },
-    update: { qrToken: claimToken, status: 'ACTIVE', usedAt: null, expiresAt: expiresToday },
-    create: {
-      tenantId: tenant.id,
-      discountId: discount.id,
-      email: 'guest@gastro-scan.test',
-      qrToken: claimToken,
-      accessToken: randomBytes(32).toString('hex'),
-      shortCode: newShortCode(),
-      expiresAt: expiresToday,
-      status: 'ACTIVE',
-    },
+  const claim = await freshClaim(prisma, {
+    tenantId: tenant.id,
+    discountId: discount.id,
+    email: 'guest@gastro-scan.test',
+    qrToken: claimToken,
+    expiresAt: expiresToday,
+    status: 'ACTIVE',
   });
 
   await prisma.gastroDiscountValidation.deleteMany({
@@ -253,49 +276,24 @@ async function main() {
 
   const tokenA = randomBytes(24).toString('hex');
   const tokenB = randomBytes(24).toString('hex');
-  const claimA = await prisma.gastroDiscountClaim.upsert({
-    where: {
-      discountId_email: {
-        discountId: discount.id,
-        email: patronUser.email,
-      },
-    },
-    update: { qrToken: tokenA, status: 'ACTIVE', usedAt: null, userId: patronUser.id },
-    create: {
-      tenantId: tenant.id,
-      discountId: discount.id,
-      email: patronUser.email,
-      userId: patronUser.id,
-      qrToken: tokenA,
-      accessToken: randomBytes(32).toString('hex'),
-      shortCode: newShortCode(),
-      expiresAt: expiresToday,
-      status: 'ACTIVE',
-    },
+  const patronEmail = patronUser.email!;
+  const claimA = await freshClaim(prisma, {
+    tenantId: tenant.id,
+    discountId: discount.id,
+    email: patronEmail,
+    userId: patronUser.id,
+    qrToken: tokenA,
+    expiresAt: expiresToday,
+    status: 'ACTIVE',
   });
-  const claimB = await prisma.gastroDiscountClaim.upsert({
-    where: {
-      discountId_email: {
-        discountId: discount2.id,
-        email: patronUser.email,
-      },
-    },
-    update: { qrToken: tokenB, status: 'ACTIVE', usedAt: null, userId: patronUser.id },
-    create: {
-      tenantId: tenant.id,
-      discountId: discount2.id,
-      email: patronUser.email,
-      userId: patronUser.id,
-      qrToken: tokenB,
-      accessToken: randomBytes(32).toString('hex'),
-      shortCode: newShortCode(),
-      expiresAt: expiresToday,
-      status: 'ACTIVE',
-    },
-  });
-
-  await prisma.gastroDiscountValidation.deleteMany({
-    where: { claimId: { in: [claimA.id, claimB.id] } },
+  const claimB = await freshClaim(prisma, {
+    tenantId: tenant.id,
+    discountId: discount2.id,
+    email: patronEmail,
+    userId: patronUser.id,
+    qrToken: tokenB,
+    expiresAt: expiresToday,
+    status: 'ACTIVE',
   });
 
   const payloadA = buildGastroDiscountQrPayload(discount.id, claimA.qrToken);
@@ -307,27 +305,39 @@ async function main() {
   const rDaily2 = await postValidate(scannerUser.id, payloadB);
   assert(rDaily2.status === 'VALID', 'second patron coupon same day → VALID');
 
+  // V3.4-E1: a second QR of the SAME discount for the SAME email is its own one-use coupon.
+  const tokenA2 = randomBytes(24).toString('hex');
+  const claimA2 = await prisma.gastroDiscountClaim.create({
+    data: {
+      tenantId: tenant.id,
+      discountId: discount.id,
+      email: patronEmail,
+      userId: patronUser.id,
+      qrToken: tokenA2,
+      accessToken: randomBytes(32).toString('hex'),
+      shortCode: newShortCode(),
+      expiresAt: expiresToday,
+      status: 'ACTIVE',
+    },
+  });
+  const payloadA2 = buildGastroDiscountQrPayload(discount.id, claimA2.qrToken);
+  const rSecond = await postValidate(scannerUser.id, payloadA2);
+  assert(rSecond.status === 'VALID', 'second QR same discount + same email → VALID (V3.4-E1)');
+  const rSecondAgain = await postValidate(scannerUser.id, payloadA2);
+  assert(rSecondAgain.status === 'ALREADY_USED', 'second QR re-scan → ALREADY_USED (one use per QR)');
+  const rFirstAgain = await postValidate(scannerUser.id, payloadA);
+  assert(rFirstAgain.status === 'ALREADY_USED', 'first QR still ALREADY_USED');
+
   await prisma.gastroDiscount.update({
     where: { id: discount.id },
     data: { status: 'CANCELLED' },
   });
   const claim2Token = randomBytes(24).toString('hex');
-  await prisma.gastroDiscountClaim.upsert({
-    where: {
-      discountId_email: {
-        discountId: discount.id,
-        email: 'guest2@gastro-scan.test',
-      },
-    },
-    update: { qrToken: claim2Token },
-    create: {
-      tenantId: tenant.id,
-      discountId: discount.id,
-      email: 'guest2@gastro-scan.test',
-      qrToken: claim2Token,
-      accessToken: randomBytes(32).toString('hex'),
-      shortCode: newShortCode(),
-    },
+  await freshClaim(prisma, {
+    tenantId: tenant.id,
+    discountId: discount.id,
+    email: 'guest2@gastro-scan.test',
+    qrToken: claim2Token,
   });
   const inactivePayload = buildGastroDiscountQrPayload(discount.id, claim2Token);
   const r5 = await postValidate(scannerUser.id, inactivePayload);

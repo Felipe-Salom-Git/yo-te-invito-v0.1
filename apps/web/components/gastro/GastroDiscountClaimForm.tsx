@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
@@ -9,6 +9,7 @@ import { useTenant } from '@/hooks/useTenant';
 import { POST_QR_EMAIL_NOTICE_BODY } from '@/lib/ux/email-inbox-notices';
 import { isQrPreparingVisible, QR_PREPARING_MODE } from '@/lib/ux/qrPreparing';
 import { QrPreparingOverlay } from '@/components/ux/QrPreparingOverlay';
+import { createGastroClaimRequestKey } from '@/lib/gastro/claim-request-key';
 
 const TENANT_FALLBACK = 'tenant-demo';
 
@@ -31,14 +32,19 @@ export function GastroDiscountClaimForm({
 
   const [email, setEmail] = useState(sessionEmail);
   const [error, setError] = useState<string | null>(null);
+  // V3.4-E1: one key per submit; kept after a failure so a retry cannot duplicate a QR the
+  // server may already have created, renewed after success so the next request is a new QR.
+  const requestKeyRef = useRef<string | null>(null);
 
   const claimMutation = useMutation({
-    mutationFn: () =>
+    mutationFn: (requestKey: string) =>
       repos.publicGastro.claimDiscount(discountId, {
         tenantId: t,
         email: isLoggedIn ? sessionEmail : email.trim(),
+        requestKey,
       }),
     onSuccess: (result) => {
+      requestKeyRef.current = null;
       const params = new URLSearchParams({
         token: result.accessToken,
         tenantId: t,
@@ -72,7 +78,8 @@ export function GastroDiscountClaimForm({
           return;
         }
         if (preparing) return;
-        claimMutation.mutate();
+        requestKeyRef.current ??= createGastroClaimRequestKey();
+        claimMutation.mutate(requestKeyRef.current);
       }}
     >
       <QrPreparingOverlay open={preparing} mode={QR_PREPARING_MODE.CREATE_AND_SEND} />

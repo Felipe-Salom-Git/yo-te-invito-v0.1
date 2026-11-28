@@ -2825,6 +2825,8 @@ model GastroDiscountClaim {
   courtesyCampaignId String?
   emailSentAt        DateTime?
   emailSendError     String?
+  /// V3.4-E1: client idempotency key of the submit that created a public claim (NULL for legacy / courtesy rows).
+  requestKey         String?
   createdAt          DateTime                  @default(now())
 
   tenant           Tenant                     @relation(fields: [tenantId], references: [id])
@@ -2833,8 +2835,10 @@ model GastroDiscountClaim {
   courtesyCampaign GastroCourtesyCampaign?    @relation(fields: [courtesyCampaignId], references: [id], onDelete: SetNull)
   validations      GastroDiscountValidation[]
 
-  @@unique([discountId, email])
+  /// V3.4-E1: no per-(discount, email) cap on public claims; only the same submit is deduplicated.
+  @@unique([discountId, email, requestKey])
   @@unique([courtesyCampaignId, email])
+  @@index([discountId, email])
   @@index([tenantId, discountId])
   @@index([userId])
   @@index([email])
