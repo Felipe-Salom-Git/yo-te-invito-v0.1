@@ -131,6 +131,14 @@ export function subscribeWebAuthBroadcast(
   };
 }
 
+export function notifyWebExplicitLogout(): void {
+  cachedAccessToken = null;
+  cachedUserId = null;
+  sessionTerminated = true;
+  unrecoverableTokens.clear();
+  publishWebAuthBroadcast({ type: 'SESSION_TERMINATED' });
+}
+
 export function syncCoordinatorFromSession(session: Session | null): void {
   if (!session?.user) {
     cachedAccessToken = null;
@@ -154,12 +162,15 @@ export function syncCoordinatorFromSession(session: Session | null): void {
   }
   cachedUserId = nextUserId;
   if (nextToken) {
+    unrecoverableTokens.delete(nextToken);
     const cachedRemaining = msUntilApiTokenExpiry(cachedAccessToken) ?? -Infinity;
     const incomingRemaining = msUntilApiTokenExpiry(nextToken) ?? -Infinity;
     if (!cachedAccessToken || incomingRemaining >= cachedRemaining) {
       cachedAccessToken = nextToken;
     }
-    sessionTerminated = false;
+    if (!isApiTokenExpired(nextToken)) {
+      sessionTerminated = false;
+    }
   }
 }
 
@@ -175,27 +186,71 @@ export function readLatestCoordinatedAccessToken(fallbackToken: string | null): 
   return fallbackToken;
 }
 
+type SessionFetchAttempt =
+  | { kind: 'ok'; session: Session }
+  | { kind: 'unauthenticated' }
+  | { kind: 'transient_error' };
+
 async function triggerCsrfProtectedSessionRefresh(
   updateSession?: (data?: unknown) => Promise<Session | null>,
-): Promise<Session | null> {
+): Promise<SessionFetchAttempt> {
   if (updateSession) {
-    return updateSession({ forceRefresh: true });
+    try {
+      const updated = await updateSession({ forceRefresh: true });
+      // In next-auth/react, `null` indicates a failed HTTP/network fetch on `/api/auth/session`
+      // (whereas an unauthenticated 200 response returns `{}` without `user`).
+      if (updated === null) {
+        return { kind: 'transient_error' };
+      }
+      if (!updated.user || updated.error === 'SESSION_EXPIRED') {
+        return { kind: 'unauthenticated' };
+      }
+      return { kind: 'ok', session: updated };
+    } catch {
+      return { kind: 'transient_error' };
+    }
   }
-  const csrfToken = await getCsrfToken();
+
+  let csrfToken: string | undefined;
+  try {
+    csrfToken = await getCsrfToken();
+  } catch {
+    return { kind: 'transient_error' };
+  }
   if (!csrfToken) {
-    return getSession();
+    return { kind: 'transient_error' };
   }
-  const res = await fetch('/api/auth/session', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      csrfToken,
-      data: { forceRefresh: true },
-    }),
-    credentials: 'same-origin',
-  });
-  if (!res.ok) return null;
-  return (await res.json()) as Session;
+
+  let res: Response;
+  try {
+    res = await fetch('/api/auth/session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        csrfToken,
+        data: { forceRefresh: true },
+      }),
+      credentials: 'same-origin',
+    });
+  } catch {
+    return { kind: 'transient_error' };
+  }
+
+  if (res.status === 401 || res.status === 403) {
+    return { kind: 'unauthenticated' };
+  }
+  if (!res.ok) {
+    return { kind: 'transient_error' };
+  }
+
+  const parsed = (await res.json().catch(() => null)) as Session | null;
+  if (!parsed) {
+    return { kind: 'transient_error' };
+  }
+  if (!parsed.user || parsed.error === 'SESSION_EXPIRED') {
+    return { kind: 'unauthenticated' };
+  }
+  return { kind: 'ok', session: parsed };
 }
 
 export async function requestWebTokenRefresh(params: {
@@ -228,8 +283,12 @@ export async function requestWebTokenRefresh(params: {
 
   inFlightClientRefresh = (async (): Promise<WebAuthRefreshResult> => {
     try {
-      const updated = await triggerCsrfProtectedSessionRefresh(params.updateSession);
-      if (!updated || updated.error === 'SESSION_EXPIRED' || !updated.user?.accessToken) {
+      const attempt = await triggerCsrfProtectedSessionRefresh(params.updateSession);
+      if (attempt.kind === 'transient_error') {
+        return { status: 'transient_failure', token: null };
+      }
+
+      if (attempt.kind === 'unauthenticated' || !attempt.session.user?.accessToken) {
         if (params.staleToken) unrecoverableTokens.add(params.staleToken);
         cachedAccessToken = null;
         sessionTerminated = true;
@@ -237,7 +296,8 @@ export async function requestWebTokenRefresh(params: {
         return { status: 'unrecoverable', token: null };
       }
 
-      const nextToken = updated.user.accessToken;
+      const updated = attempt.session;
+      const nextToken = updated.user!.accessToken!;
       if (nextToken === params.staleToken) {
         if (params.reason === 'reactive_401' || isApiTokenExpired(nextToken)) {
           // NextAuth returned the exact same rejected/expired token -> break potential loop!

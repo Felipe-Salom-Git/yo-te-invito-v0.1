@@ -40,9 +40,12 @@ export function useOfflineSync() {
     const pending = await getPendingQueuedScans();
     if (pending.length === 0) return null;
 
-    const eventId = pending[0]!.eventId;
-    const meta = await getSnapshotMeta(eventId);
-    if (!meta) return null;
+    const byEvent = new Map<string, QueuedScan[]>();
+    for (const item of pending) {
+      const list = byEvent.get(item.eventId) ?? [];
+      list.push(item);
+      byEvent.set(item.eventId, list);
+    }
 
     setSyncing(true);
     try {
@@ -53,34 +56,59 @@ export function useOfflineSync() {
         return null;
       }
 
-      const response = await syncOfflineValidations({
-        snapshotVersion: meta.version,
-        contentId: eventId,
-        contentType: 'EVENT',
-        validations: pending.map((p) => ({
-          localId: p.localId,
-          qrPayload: p.qrPayload,
-          scannedAt: new Date(p.scannedAt).toISOString(),
-          deviceId: p.deviceId,
-        })),
-      });
+      let totalSynced = 0;
+      let totalConflicts = 0;
+      let totalErrors = 0;
+      let anyBatchProcessed = false;
 
-      for (const r of response.results) {
-        const item = pending.find((p) => p.localId === r.localId);
-        if (!item) continue;
-        const status = mapSyncCode(r.code);
-        await updateQueuedScan(item.id, {
-          syncStatus: status,
-          syncCode: r.code,
-          syncMessage: r.message,
-          ticketId: r.ticketId,
-        });
+      for (const [eventId, eventScans] of byEvent) {
+        const meta = await getSnapshotMeta(eventId);
+        if (!meta) continue;
+
+        try {
+          const response = await syncOfflineValidations({
+            snapshotVersion: meta.version,
+            contentId: eventId,
+            contentType: 'EVENT',
+            validations: eventScans.map((p) => ({
+              localId: p.localId,
+              qrPayload: p.qrPayload,
+              scannedAt: new Date(p.scannedAt).toISOString(),
+              deviceId: p.deviceId,
+            })),
+          });
+
+          anyBatchProcessed = true;
+          totalSynced += response.summary.synced;
+          totalConflicts += response.summary.conflicts;
+          totalErrors += response.summary.errors;
+
+          for (const r of response.results) {
+            const item = eventScans.find((p) => p.localId === r.localId);
+            if (!item) continue;
+            const status = mapSyncCode(r.code);
+            await updateQueuedScan(item.id, {
+              syncStatus: status,
+              syncCode: r.code,
+              syncMessage: r.message,
+              ticketId: r.ticketId,
+            });
+          }
+        } catch {
+          // Keep unauthorized (403) / revoked (401) / transient (5xx) scans untouched as `pending`.
+        }
       }
 
-      setLastSummary(response.summary);
-      return response.summary;
-    } catch {
-      return null;
+      if (!anyBatchProcessed) {
+        return null;
+      }
+      const aggregated: SyncSummary = {
+        synced: totalSynced,
+        conflicts: totalConflicts,
+        errors: totalErrors,
+      };
+      setLastSummary(aggregated);
+      return aggregated;
     } finally {
       setSyncing(false);
     }

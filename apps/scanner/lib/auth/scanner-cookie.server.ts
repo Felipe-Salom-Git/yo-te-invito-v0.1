@@ -27,12 +27,15 @@ type ScannerServerRefreshOutcome =
 
 const inFlightScannerRefreshes = new Map<string, Promise<ScannerServerRefreshOutcome>>();
 
+export const SCANNER_UPSTREAM_TIMEOUT_MS = 8_000;
+export const SCANNER_LOGOUT_TIMEOUT_MS = 4_000;
+
 export function getScannerApiBaseUrl(): string {
   return API_BASE;
 }
 
 /**
- * Validates custom CSRF header + same-origin `Origin` header (defense-in-depth alongside SameSite=Strict).
+ * Validates custom CSRF header + same-origin `Origin` / `Referer` header (defense-in-depth alongside SameSite=Strict).
  */
 export function assertScannerCsrfProtection(req: NextRequest): NextResponse | null {
   if (req.headers.get(SCANNER_CSRF_HEADER_NAME) !== '1') {
@@ -42,22 +45,40 @@ export function assertScannerCsrfProtection(req: NextRequest): NextResponse | nu
     );
   }
 
+  const rawHost = req.headers.get('x-forwarded-host') ?? req.headers.get('host');
+  const expectedHost = rawHost?.split(',')[0]?.trim();
   const origin = req.headers.get('origin');
-  const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host');
-  if (origin && host) {
-    try {
-      const originHost = new URL(origin).host;
-      if (originHost !== host) {
+  const referer = req.headers.get('referer');
+
+  if (expectedHost) {
+    if (origin) {
+      try {
+        if (new URL(origin).host !== expectedHost) {
+          return NextResponse.json(
+            { code: 'CSRF_REJECTED', message: 'Cross-origin scanner auth request rejected' },
+            { status: 403 },
+          );
+        }
+      } catch {
         return NextResponse.json(
-          { code: 'CSRF_REJECTED', message: 'Cross-origin scanner auth request rejected' },
+          { code: 'CSRF_REJECTED', message: 'Invalid Origin header' },
           { status: 403 },
         );
       }
-    } catch {
-      return NextResponse.json(
-        { code: 'CSRF_REJECTED', message: 'Invalid Origin header' },
-        { status: 403 },
-      );
+    } else if (referer) {
+      try {
+        if (new URL(referer).host !== expectedHost) {
+          return NextResponse.json(
+            { code: 'CSRF_REJECTED', message: 'Cross-origin Referer rejected' },
+            { status: 403 },
+          );
+        }
+      } catch {
+        return NextResponse.json(
+          { code: 'CSRF_REJECTED', message: 'Invalid Referer header' },
+          { status: 403 },
+        );
+      }
     }
   }
 
@@ -97,6 +118,8 @@ export function refreshScannerBackendSingleFlight(
   if (existing) return existing;
 
   const pending = (async (): Promise<ScannerServerRefreshOutcome> => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), SCANNER_UPSTREAM_TIMEOUT_MS);
     try {
       const res = await fetch(`${API_BASE}/auth/refresh`, {
         method: 'POST',
@@ -107,6 +130,7 @@ export function refreshScannerBackendSingleFlight(
         },
         body: JSON.stringify({ refreshToken }),
         cache: 'no-store',
+        signal: controller.signal,
       });
       const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       if (res.ok && typeof body.token === 'string' && typeof body.refreshToken === 'string') {
@@ -126,6 +150,8 @@ export function refreshScannerBackendSingleFlight(
         status: 503,
         body: { code: 'UPSTREAM_UNAVAILABLE', message: 'API temporarily unavailable' },
       };
+    } finally {
+      clearTimeout(timeout);
     }
   })().finally(() => {
     inFlightScannerRefreshes.delete(key);

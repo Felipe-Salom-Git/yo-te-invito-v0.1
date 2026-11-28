@@ -97,6 +97,8 @@ export default function MeAccountPage() {
           );
           setCurrentPassword('');
           setNewPassword('');
+          const { notifyWebExplicitLogout } = await import('@/lib/auth/clientRefreshCoordinator');
+          notifyWebExplicitLogout();
           void signOut({ callbackUrl: '/login' });
         },
         onError: (err) => addToast(getErrorMessage(err), 'error'),

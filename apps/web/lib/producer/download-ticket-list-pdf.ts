@@ -7,7 +7,7 @@ export async function downloadProducerTicketListPdf(eventId: string): Promise<vo
 
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;
-  else if (userId) headers['X-Dev-User-Id'] = userId;
+  else if (userId && process.env.NODE_ENV === 'development') headers['X-Dev-User-Id'] = userId;
   else throw new Error('Debés iniciar sesión como productora.');
 
   const res = await fetch(

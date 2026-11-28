@@ -81,7 +81,10 @@ export class ApiClient {
     const auth = await this.getAuth();
     const currentToken = auth.token ?? null;
     if (!currentToken) {
-      return { authHeaderToken: null, devUserId: auth.userId ?? null };
+      return {
+        authHeaderToken: null,
+        devUserId: process.env.NODE_ENV === 'development' ? (auth.userId ?? null) : null,
+      };
     }
 
     if (this.refreshAuth && shouldProactivelyRefreshApiToken(currentToken)) {

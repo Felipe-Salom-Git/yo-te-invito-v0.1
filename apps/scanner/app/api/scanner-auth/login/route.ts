@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import type { AuthLoginResponse } from '@yo-te-invito/shared';
 import {
+  SCANNER_UPSTREAM_TIMEOUT_MS,
   assertScannerCsrfProtection,
   attachScannerRefreshCookie,
   getScannerApiBaseUrl,
@@ -27,6 +28,8 @@ export async function POST(req: NextRequest) {
   if (xff) forwardedHeaders['x-forwarded-for'] = xff;
 
   let upstream: Response;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), SCANNER_UPSTREAM_TIMEOUT_MS);
   try {
     upstream = await fetch(`${getScannerApiBaseUrl()}/auth/login`, {
       method: 'POST',
@@ -36,12 +39,15 @@ export async function POST(req: NextRequest) {
         clientType: 'SCANNER',
       }),
       cache: 'no-store',
+      signal: controller.signal,
     });
   } catch {
     return NextResponse.json(
       { message: 'No se pudo conectar con el servidor de autenticación' },
       { status: 503 },
     );
+  } finally {
+    clearTimeout(timeout);
   }
 
   const data = (await upstream.json().catch(() => ({}))) as Partial<AuthLoginResponse> & {
