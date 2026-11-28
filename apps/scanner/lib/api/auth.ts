@@ -1,17 +1,25 @@
 import type { AuthLoginRequest, AuthLoginResponse } from '@yo-te-invito/shared';
+import { getAuthHeaders } from '@/lib/auth/session';
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL ??
-  process.env.NEXT_PUBLIC_API_BASE_URL ??
-  'http://localhost:3001';
-
+/**
+ * V3.4-E3.2 — Scanner authentication client via same-origin Next.js route handlers so the
+ * opaque `refreshToken` stays exclusively in HttpOnly `yti_scanner_rt` (never exposed to JS).
+ */
 export async function loginScanner(
   body: AuthLoginRequest,
-): Promise<AuthLoginResponse> {
-  const res = await fetch(`${API_BASE}/auth/login`, {
+): Promise<Omit<AuthLoginResponse, 'refreshToken'>> {
+  const res = await fetch('/api/scanner-auth/login', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-YTI-Scanner-Auth': '1',
+    },
+    credentials: 'same-origin',
+    body: JSON.stringify({
+      ...body,
+      clientType: 'SCANNER',
+    }),
   });
   if (!res.ok) {
     let message = 'Email o contraseña incorrectos';
@@ -24,4 +32,22 @@ export async function loginScanner(
     throw new Error(message);
   }
   return res.json();
+}
+
+export async function logoutScannerServer(): Promise<void> {
+  try {
+    await fetch('/api/scanner-auth/logout', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-YTI-Scanner-Auth': '1',
+        ...getAuthHeaders(),
+      },
+      credentials: 'same-origin',
+      body: '{}',
+    });
+  } catch {
+    /* best-effort server revocation */
+  }
 }

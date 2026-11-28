@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useCallback, useState } from 'react';
+import { useEffect, useCallback, useState } from 'react';
 import { syncOfflineValidations } from '@/lib/api/scanner';
+import { ensureFreshScannerToken } from '@/lib/auth/scanner-refresh';
 import {
   getPendingQueuedScans,
   getSnapshotMeta,
@@ -32,7 +33,6 @@ function mapSyncCode(code: string): QueuedScan['syncStatus'] {
 export function useOfflineSync() {
   const [syncing, setSyncing] = useState(false);
   const [lastSummary, setLastSummary] = useState<SyncSummary>(null);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const sync = useCallback(async (): Promise<SyncSummary | null> => {
     if (!navigator.onLine || syncing) return null;
@@ -46,6 +46,13 @@ export function useOfflineSync() {
 
     setSyncing(true);
     try {
+      // V3.4-E3.2 Condition #3: on reconnect, ensure fresh Bearer BEFORE syncing queued scans;
+      // if session is unrecoverable, keep `pending` scans safely intact in IndexedDB!
+      const tokenState = await ensureFreshScannerToken({ reason: 'reconnect_sync' });
+      if (tokenState.status === 'unrecoverable' || !tokenState.token) {
+        return null;
+      }
+
       const response = await syncOfflineValidations({
         snapshotVersion: meta.version,
         contentId: eventId,

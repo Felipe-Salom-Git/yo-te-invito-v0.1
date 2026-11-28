@@ -9,18 +9,71 @@ import type {
   ValidateGastroDiscountResponse,
   ValidateActivityCouponResponse,
 } from '@yo-te-invito/shared';
-import { getAuthHeaders } from '@/lib/auth/session';
+import { getScannerSession } from '@/lib/auth/session';
+import { ensureFreshScannerToken } from '@/lib/auth/scanner-refresh';
 
-const API_BASE =
+const API_BASE = (
   process.env.NEXT_PUBLIC_API_URL ??
   process.env.NEXT_PUBLIC_API_BASE_URL ??
-  'http://localhost:3001';
+  'http://localhost:3001'
+).replace(/\/$/, '');
 
-function jsonHeaders(): HeadersInit {
-  return {
-    'Content-Type': 'application/json',
-    ...getAuthHeaders(),
-  };
+export class ScannerApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+  ) {
+    super(message);
+    this.name = 'ScannerApiError';
+  }
+}
+
+/**
+ * V3.4-E3.2 — Executes scanner API calls with pre-flight token renewal.
+ * Read-only `GET`s allow at most 1 reactive 401 retry; `POST` validations/syncs NEVER replay.
+ */
+async function scannerRequest(
+  path: string,
+  options: {
+    method?: 'GET' | 'POST';
+    body?: unknown;
+    isRetry?: boolean;
+  } = {},
+): Promise<Response> {
+  const method = options.method ?? 'GET';
+  const preflight = await ensureFreshScannerToken({ reason: 'preflight' });
+  const activeToken = preflight.token ?? getScannerSession()?.token ?? null;
+
+  const headers: Record<string, string> = {};
+  if (options.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (activeToken) {
+    headers.Authorization = `Bearer ${activeToken}`;
+  }
+
+  const res = await fetch(`${API_BASE}${path}`, {
+    method,
+    headers,
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+  });
+
+  if (res.status === 401 && activeToken) {
+    if (method === 'GET' && !options.isRetry) {
+      const refreshed = await ensureFreshScannerToken({
+        reason: 'reactive_401',
+        force: true,
+      });
+      if (refreshed.status === 'refreshed' && refreshed.token && refreshed.token !== activeToken) {
+        return scannerRequest(path, { ...options, isRetry: true });
+      }
+    } else if (method !== 'GET') {
+      // Never replay an already-sent validation POST; refresh in background for subsequent scans.
+      void ensureFreshScannerToken({ reason: 'reactive_401', force: true });
+    }
+  }
+
+  return res;
 }
 
 export interface OfflineTicket {
@@ -30,19 +83,15 @@ export interface OfflineTicket {
 }
 
 export async function fetchScannerAccount(): Promise<ScannerAccountSelfResponse | null> {
-  const res = await fetch(`${API_BASE}/scanner/account`, {
-    headers: getAuthHeaders(),
-  });
+  const res = await scannerRequest('/scanner/account');
   if (res.status === 404 || res.status === 403) return null;
-  if (!res.ok) throw new Error('Failed to fetch scanner account');
+  if (!res.ok) throw new ScannerApiError('Failed to fetch scanner account', res.status);
   return res.json();
 }
 
 export async function fetchScanTargets(): Promise<ScannerScanTargetsResponse> {
-  const res = await fetch(`${API_BASE}/scanner/scan-targets`, {
-    headers: getAuthHeaders(),
-  });
-  if (!res.ok) throw new Error('Failed to fetch scan targets');
+  const res = await scannerRequest('/scanner/scan-targets');
+  if (!res.ok) throw new ScannerApiError('Failed to fetch scan targets', res.status);
   return res.json();
 }
 
@@ -61,38 +110,32 @@ export async function fetchEventTicketsOperational(
   if (query?.status) params.set('status', query.status);
   if (query?.scanned) params.set('scanned', query.scanned);
   const qs = params.toString();
-  const res = await fetch(
-    `${API_BASE}/scanner/events/${encodeURIComponent(eventId)}/tickets${qs ? `?${qs}` : ''}`,
-    { headers: getAuthHeaders() },
+  const res = await scannerRequest(
+    `/scanner/events/${encodeURIComponent(eventId)}/tickets${qs ? `?${qs}` : ''}`,
   );
-  if (!res.ok) throw new Error('Failed to fetch event tickets');
+  if (!res.ok) throw new ScannerApiError('Failed to fetch event tickets', res.status);
   return res.json();
 }
 
 /** @deprecated Use fetchEventSnapshot for offline preload. */
 export async function fetchEventTickets(eventId: string): Promise<OfflineTicket[]> {
-  const res = await fetch(`${API_BASE}/scanner/events/${encodeURIComponent(eventId)}/tickets`, {
-    headers: getAuthHeaders(),
-  });
-  if (!res.ok) throw new Error('Failed to fetch event tickets');
+  const res = await scannerRequest(`/scanner/events/${encodeURIComponent(eventId)}/tickets`);
+  if (!res.ok) throw new ScannerApiError('Failed to fetch event tickets', res.status);
   const data = (await res.json()) as { tickets: OfflineTicket[] };
   return data.tickets ?? [];
 }
 
 export async function fetchEventSnapshot(eventId: string): Promise<OfflineSnapshotResponse> {
-  const res = await fetch(`${API_BASE}/scanner/events/${encodeURIComponent(eventId)}/snapshot`, {
-    headers: getAuthHeaders(),
-  });
-  if (!res.ok) throw new Error('Failed to fetch event snapshot');
+  const res = await scannerRequest(`/scanner/events/${encodeURIComponent(eventId)}/snapshot`);
+  if (!res.ok) throw new ScannerApiError('Failed to fetch event snapshot', res.status);
   return res.json();
 }
 
 export async function downloadEventTicketsPdf(
   eventId: string,
 ): Promise<{ blob: Blob; filename: string }> {
-  const res = await fetch(
-    `${API_BASE}/scanner/events/${encodeURIComponent(eventId)}/tickets/export.pdf`,
-    { headers: getAuthHeaders() },
+  const res = await scannerRequest(
+    `/scanner/events/${encodeURIComponent(eventId)}/tickets/export.pdf`,
   );
   if (!res.ok) {
     let message = 'Error al descargar PDF';
@@ -102,7 +145,7 @@ export async function downloadEventTicketsPdf(
     } catch {
       /* ignore */
     }
-    throw new Error(message);
+    throw new ScannerApiError(message, res.status);
   }
   const disposition = res.headers.get('content-disposition') ?? '';
   const match = disposition.match(/filename="([^"]+)"/);
@@ -122,29 +165,25 @@ export type { ScannerEventOccurrence } from '@yo-te-invito/shared';
 export async function fetchEventOccurrences(
   eventId: string,
 ): Promise<ScannerEventOccurrencesResponse> {
-  const res = await fetch(
-    `${API_BASE}/scanner/events/${encodeURIComponent(eventId)}/occurrences`,
-    { headers: getAuthHeaders() },
-  );
+  const res = await scannerRequest(`/scanner/events/${encodeURIComponent(eventId)}/occurrences`);
   if (res.status === 403 || res.status === 404) {
-    throw new Error('Este evento ya no está disponible para escanear.');
+    throw new ScannerApiError('Este evento ya no está disponible para escanear.', res.status);
   }
-  if (!res.ok) throw new Error('No se pudo cargar las fechas del evento');
+  if (!res.ok) throw new ScannerApiError('No se pudo cargar las fechas del evento', res.status);
   return res.json();
 }
 
 export async function scanTicket(params: ScanParams): Promise<ScanResponse> {
-  const res = await fetch(`${API_BASE}/scanner/scan`, {
+  const res = await scannerRequest('/scanner/scan', {
     method: 'POST',
-    headers: jsonHeaders(),
-    body: JSON.stringify({
+    body: {
       eventId: params.eventId,
       qrPayload: params.qrPayload,
       deviceId: params.deviceId,
       ...(params.occurrenceId ? { occurrenceId: params.occurrenceId } : {}),
-    }),
+    },
   });
-  if (!res.ok) throw new Error('Scan request failed');
+  if (!res.ok) throw new ScannerApiError('Scan request failed', res.status);
   return res.json();
 }
 
@@ -159,12 +198,11 @@ export async function syncOfflineValidations(body: {
     deviceId?: string;
   }>;
 }): Promise<OfflineValidationSyncResponse> {
-  const res = await fetch(`${API_BASE}/scanner/offline-validations/sync`, {
+  const res = await scannerRequest('/scanner/offline-validations/sync', {
     method: 'POST',
-    headers: jsonHeaders(),
-    body: JSON.stringify(body),
+    body,
   });
-  if (!res.ok) throw new Error('Sync request failed');
+  if (!res.ok) throw new ScannerApiError('Sync request failed', res.status);
   return res.json();
 }
 
@@ -172,15 +210,14 @@ export async function validateGastroDiscount(params: {
   qrPayload: string;
   deviceId?: string;
 }): Promise<ValidateGastroDiscountResponse> {
-  const res = await fetch(`${API_BASE}/scanner/gastro-discounts/validate`, {
+  const res = await scannerRequest('/scanner/gastro-discounts/validate', {
     method: 'POST',
-    headers: jsonHeaders(),
-    body: JSON.stringify({
+    body: {
       qrPayload: params.qrPayload,
       deviceId: params.deviceId,
-    }),
+    },
   });
-  if (!res.ok) throw new Error('Gastro discount validate request failed');
+  if (!res.ok) throw new ScannerApiError('Gastro discount validate request failed', res.status);
   return res.json();
 }
 
@@ -188,14 +225,13 @@ export async function validateActivityCoupon(params: {
   qrPayload: string;
   deviceId?: string;
 }): Promise<ValidateActivityCouponResponse> {
-  const res = await fetch(`${API_BASE}/scanner/activity-coupons/validate`, {
+  const res = await scannerRequest('/scanner/activity-coupons/validate', {
     method: 'POST',
-    headers: jsonHeaders(),
-    body: JSON.stringify({
+    body: {
       qrPayload: params.qrPayload,
       deviceId: params.deviceId,
-    }),
+    },
   });
-  if (!res.ok) throw new Error('Activity coupon validate request failed');
+  if (!res.ok) throw new ScannerApiError('Activity coupon validate request failed', res.status);
   return res.json();
 }

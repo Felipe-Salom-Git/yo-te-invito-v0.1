@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from 'react';
 import { Role } from '@yo-te-invito/shared';
-import { loginScanner } from '@/lib/api/auth';
+import { loginScanner, logoutScannerServer } from '@/lib/api/auth';
 import { fetchScannerAccount } from '@/lib/api/scanner';
 import { clearScannerSession, setScannerSession, type ScannerSession } from '@/lib/auth/session';
 
@@ -26,6 +26,7 @@ export function ScannerLoginForm({ onSuccess }: Props) {
         password,
       });
       if (response.user.role !== Role.SCANNER && response.user.role !== Role.ADMIN) {
+        void logoutScannerServer();
         setError('Esta cuenta no tiene permisos de scanner. Pedí acceso a tu productora o local.');
         return;
       }
@@ -36,11 +37,13 @@ export function ScannerLoginForm({ onSuccess }: Props) {
       setScannerSession(session);
       const account = await fetchScannerAccount();
       if (!account && response.user.role !== Role.ADMIN) {
+        void logoutScannerServer();
         clearScannerSession();
         setError('No encontramos una cuenta scanner vinculada a este usuario.');
         return;
       }
       if (account && !account.isActive) {
+        void logoutScannerServer();
         clearScannerSession();
         setError('Tu cuenta scanner está desactivada. Contactá a quien te dio acceso.');
         return;

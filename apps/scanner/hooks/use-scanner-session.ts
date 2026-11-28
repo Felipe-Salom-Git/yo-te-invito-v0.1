@@ -1,10 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { logoutScannerServer } from '@/lib/api/auth';
 import {
   clearScannerSession,
   getScannerSession,
   setScannerSession,
+  subscribeScannerSession,
   type ScannerSession,
 } from '@/lib/auth/session';
 
@@ -15,6 +17,9 @@ export function useScannerSession() {
   useEffect(() => {
     setSessionState(getScannerSession());
     setHydrated(true);
+    return subscribeScannerSession(() => {
+      setSessionState(getScannerSession());
+    });
   }, []);
 
   const saveSession = useCallback((next: ScannerSession) => {
@@ -23,8 +28,10 @@ export function useScannerSession() {
   }, []);
 
   const logout = useCallback(() => {
-    clearScannerSession();
-    setSessionState(null);
+    void logoutScannerServer().finally(() => {
+      clearScannerSession();
+      setSessionState(null);
+    });
   }, []);
 
   return { session, hydrated, saveSession, logout };

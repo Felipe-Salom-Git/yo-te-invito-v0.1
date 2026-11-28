@@ -14,7 +14,7 @@ function emit() {
   listeners.forEach((listener) => listener());
 }
 
-function subscribe(listener: () => void) {
+export function subscribeScannerBusy(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
@@ -37,5 +37,5 @@ export function useReportScannerBusy(busy: boolean): void {
 }
 
 export function useScannerBusy(): boolean {
-  return useSyncExternalStore(subscribe, isScannerBusy, () => false);
+  return useSyncExternalStore(subscribeScannerBusy, isScannerBusy, () => false);
 }
