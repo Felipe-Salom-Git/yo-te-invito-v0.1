@@ -36,6 +36,7 @@ import {
 } from '@yo-te-invito/shared';
 import { LegalSignupService } from '../modules/legal/legal-signup.service';
 import { ProfileRegistrationService } from './profile-registration.service';
+import { verifyGoogleOAuthIdToken } from './auth-google-id-token.util';
 import { AuthSessionService, type SessionRequestMeta } from './auth-session.service';
 import { getAppUrl } from '../email/templates/email-template.util';
 import {
@@ -523,15 +524,47 @@ export class AuthService {
   ) {
     const tenantId = DEFAULT_TENANT_ID;
     const email = body.email.trim().toLowerCase();
+    const ipKey = (meta.ipAddress ?? 'unknown').trim() || 'unknown';
+    if (
+      !this.loginIpLimiter.consume(`login-ip:${ipKey}`).ok ||
+      !this.loginIdentifierLimiter.consume(`login-id:${email.slice(0, 160)}`).ok
+    ) {
+      throw new HttpException(
+        {
+          code: 'TOO_MANY_REQUESTS',
+          message: 'Demasiados intentos de inicio de sesión. Intentá de nuevo en un minuto.',
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    await verifyGoogleOAuthIdToken({
+      idToken: body.idToken,
+      expectedEmail: email,
+    });
+
     const parts = (body.name ?? '').trim().split(/\s+/);
     const firstName = parts[0] ?? email.split('@')[0];
     const lastName = parts.slice(1).join(' ') || firstName;
 
     let user = await this.prisma.user.findFirst({
       where: { tenantId, email, deletedAt: null },
+      include: {
+        tenant: { select: { isActive: true, deletedAt: true } },
+      },
     });
     if (!user) {
-      user = await this.prisma.user.create({
+      const tenant = await this.prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: { isActive: true, deletedAt: true },
+      });
+      if (!tenant || !tenant.isActive || tenant.deletedAt !== null) {
+        throw new UnauthorizedException({
+          code: AUTH_LOGIN_ERROR_CODES.UNAUTHORIZED,
+          message: 'Tu cuenta se encuentra suspendida o inactiva.',
+        });
+      }
+      const created = await this.prisma.user.create({
         data: {
           tenantId,
           email,
@@ -542,10 +575,19 @@ export class AuthService {
           status: 'ACTIVE',
           emailVerified: new Date(),
         },
+        include: {
+          tenant: { select: { isActive: true, deletedAt: true } },
+        },
       });
+      user = created;
     }
 
-    if (user.status !== 'ACTIVE') {
+    if (
+      user.status !== 'ACTIVE' ||
+      !user.tenant.isActive ||
+      user.tenant.deletedAt !== null ||
+      user.role === Role.SCANNER
+    ) {
       throw new UnauthorizedException({
         code: AUTH_LOGIN_ERROR_CODES.UNAUTHORIZED,
         message: 'Tu cuenta se encuentra suspendida o inactiva.',

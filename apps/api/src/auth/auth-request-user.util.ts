@@ -153,6 +153,19 @@ export async function verifyBearerAndLoadActiveUser(
   };
 }
 
+/**
+ * Fail-closed check for `X-Dev-User-Id` header support:
+ * - Unconditionally disabled in `NODE_ENV=production` (even if `DEV_AUTH_ENABLED=true` is set by mistake).
+ * - Outside production, enabled ONLY when `NODE_ENV=development` or `DEV_AUTH_ENABLED=true`
+ *   (never fails open when `NODE_ENV` is unset or `staging`).
+ */
+export function isDevAuthHeaderAllowed(): boolean {
+  if (process.env.NODE_ENV === 'production') {
+    return false;
+  }
+  return process.env.NODE_ENV === 'development' || process.env.DEV_AUTH_ENABLED === 'true';
+}
+
 export async function loadActiveDevHeaderUser(
   prisma: PrismaService,
   rawUserId: string,

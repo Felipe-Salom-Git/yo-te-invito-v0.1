@@ -11,13 +11,29 @@ import { ProfileRegistrationService } from './profile-registration.service';
 import { JwtOrDevAuthGuard } from './jwt-or-dev-auth.guard';
 import { OptionalJwtOrDevAuthGuard } from './optional-jwt-or-dev-auth.guard';
 
+const DEV_JWT_FALLBACK = 'dev-secret-change-in-production';
+const PLACEHOLDER_JWT_SECRETS = new Set([DEV_JWT_FALLBACK, 'placeholder_secret_here']);
+
+export function resolveValidatedJwtSecret(): string {
+  const configured = process.env.JWT_SECRET?.trim();
+  if (process.env.NODE_ENV === 'production') {
+    if (!configured || configured.length < 32 || PLACEHOLDER_JWT_SECRETS.has(configured)) {
+      throw new Error(
+        'FATAL: JWT_SECRET must be set to a cryptographically strong secret (>= 32 chars) in production.',
+      );
+    }
+    return configured;
+  }
+  return configured || DEV_JWT_FALLBACK;
+}
+
 @Module({
   imports: [
     PrismaModule,
     ReferrerModule,
     forwardRef(() => LegalModule),
     JwtModule.register({
-      secret: process.env.JWT_SECRET ?? 'dev-secret-change-in-production',
+      secret: resolveValidatedJwtSecret(),
       signOptions: { expiresIn: WEB_ACCESS_TOKEN_TTL_SECONDS },
     }),
   ],

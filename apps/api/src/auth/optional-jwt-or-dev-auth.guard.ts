@@ -6,6 +6,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
 import {
+  isDevAuthHeaderAllowed,
   loadActiveDevHeaderUser,
   verifyBearerAndLoadActiveUser,
 } from './auth-request-user.util';
@@ -45,9 +46,7 @@ export class OptionalJwtOrDevAuthGuard implements CanActivate {
       return true;
     }
 
-    const allowDevUserIdHeader =
-      process.env.NODE_ENV !== 'production' || process.env.DEV_AUTH_ENABLED === 'true';
-    if (allowDevUserIdHeader) {
+    if (isDevAuthHeaderAllowed()) {
       const raw = request.headers['x-dev-user-id'];
       const userId = (Array.isArray(raw) ? raw[0] : raw) as string | undefined;
       if (userId?.trim()) {

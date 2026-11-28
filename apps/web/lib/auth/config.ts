@@ -123,12 +123,18 @@ export const authOptions: NextAuthOptions = {
   pages: { signIn: '/login' },
   callbacks: {
     async signIn({ user, account }) {
-      if (account?.provider === 'google' && user?.email) {
+      if (account?.provider === 'google') {
+        const googleIdToken =
+          typeof account.id_token === 'string' ? account.id_token.trim() : '';
+        if (!user?.email || !googleIdToken) {
+          return false;
+        }
         try {
           const res = await fetch(`${API_BASE}/auth/google`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
+              idToken: googleIdToken,
               email: user.email,
               name: user.name,
               image: user.image,

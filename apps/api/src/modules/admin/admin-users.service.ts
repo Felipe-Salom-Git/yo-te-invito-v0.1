@@ -139,6 +139,7 @@ export class AdminUsersService {
     tenantId: string,
     userId: string,
     body: AdminUpdateRoleBody,
+    actorUserId?: string,
   ) {
     const user = await this.prisma.user.findFirst({
       where: { id: userId, tenantId, deletedAt: null },
@@ -154,6 +155,35 @@ export class AdminUsersService {
         code: ErrorCode.FORBIDDEN,
         message: 'Cannot change role of the master account',
       });
+    }
+    if (actorUserId && user.id === actorUserId && body.role !== Role.ADMIN) {
+      throw new ForbiddenException({
+        code: ErrorCode.FORBIDDEN,
+        message: 'Cannot demote your own admin account',
+      });
+    }
+    if (user.role === Role.SCANNER || body.role === Role.SCANNER) {
+      throw new ForbiddenException({
+        code: ErrorCode.FORBIDDEN,
+        message: 'Scanner accounts must be managed via dedicated scanner endpoints',
+      });
+    }
+    if (user.role === Role.ADMIN && body.role !== Role.ADMIN) {
+      const otherAdmins = await this.prisma.user.count({
+        where: {
+          tenantId,
+          role: Role.ADMIN,
+          status: 'ACTIVE',
+          deletedAt: null,
+          id: { not: user.id },
+        },
+      });
+      if (otherAdmins === 0) {
+        throw new ConflictException({
+          code: ErrorCode.CONFLICT,
+          message: 'No se puede quitar el rol al último administrador activo del tenant.',
+        });
+      }
     }
     const updated = await this.prisma.user.update({
       where: { id: userId },

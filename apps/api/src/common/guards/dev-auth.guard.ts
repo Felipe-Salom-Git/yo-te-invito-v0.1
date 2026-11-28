@@ -6,15 +6,17 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ErrorCode } from '@yo-te-invito/shared';
+import {
+  isDevAuthHeaderAllowed,
+  loadActiveDevHeaderUser,
+} from '../../auth/auth-request-user.util';
 
 @Injectable()
 export class DevAuthGuard implements CanActivate {
   constructor(private readonly prisma: PrismaService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const isDev = process.env.NODE_ENV === 'development';
-    const devAuthEnabled = process.env.DEV_AUTH_ENABLED === 'true';
-    if (!isDev && !devAuthEnabled) {
+    if (!isDevAuthHeaderAllowed()) {
       throw new UnauthorizedException({
         code: ErrorCode.UNAUTHORIZED,
         message: 'Dev auth is disabled',
@@ -32,15 +34,11 @@ export class DevAuthGuard implements CanActivate {
       });
     }
 
-    const user = await this.prisma.user.findFirst({
-      where: { id: userId, deletedAt: null },
-      select: { id: true, tenantId: true, role: true },
-    });
-
+    const user = await loadActiveDevHeaderUser(this.prisma, userId);
     if (!user) {
       throw new UnauthorizedException({
         code: ErrorCode.UNAUTHORIZED,
-        message: 'User not found',
+        message: 'User not found or inactive',
       });
     }
 

@@ -285,8 +285,9 @@ export const adminCreateReferrerBodySchema = z.object({
 });
 export type AdminCreateReferrerBody = z.infer<typeof adminCreateReferrerBodySchema>;
 
-/** Request body for POST /auth/google (create/find user from OAuth) */
+/** Request body for POST /auth/google (create/find user from verified Google OAuth id_token) */
 export const authGoogleRequestSchema = z.object({
+  idToken: z.string().trim().min(20),
   email: z.string().email(),
   name: z.string().optional(),
   image: z.string().optional(),

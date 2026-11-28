@@ -762,11 +762,11 @@ export class AdminController {
   @UseGuards(JwtOrDevAuthGuard, RolesGuard)
   @RequireRole(Role.ADMIN)
   async updateUserRole(
-    @CurrentUser() user: { tenantId: string },
+    @CurrentUser() user: { id: string; tenantId: string },
     @Param('userId') userId: string,
     @Body(new ZodValidationPipe(adminUpdateRoleBodySchema)) body: AdminUpdateRoleBody,
   ) {
-    return this.users.updateRole(user.tenantId, userId, body);
+    return this.users.updateRole(user.tenantId, userId, body, user.id);
   }
 
   @Get('users/:userId/delete-preflight')

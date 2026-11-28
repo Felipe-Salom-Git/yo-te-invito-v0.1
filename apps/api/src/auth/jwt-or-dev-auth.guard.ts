@@ -8,6 +8,7 @@ import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
 import { ErrorCode } from '@yo-te-invito/shared';
 import {
+  isDevAuthHeaderAllowed,
   loadActiveDevHeaderUser,
   verifyBearerAndLoadActiveUser,
   type AccessTokenJwtPayload,
@@ -43,9 +44,7 @@ export class JwtOrDevAuthGuard implements CanActivate {
       return true;
     }
 
-    const allowDevUserIdHeader =
-      process.env.NODE_ENV !== 'production' || process.env.DEV_AUTH_ENABLED === 'true';
-    if (!allowDevUserIdHeader) {
+    if (!isDevAuthHeaderAllowed()) {
       throw new UnauthorizedException({
         code: ErrorCode.UNAUTHORIZED,
         message: 'Authorization required (Bearer token or X-Dev-User-Id in dev)',

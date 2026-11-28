@@ -30,6 +30,7 @@ import {
   type ScannerEventTicketsQuery,
 } from '@yo-te-invito/shared';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
+import { extractTrustedClientIp } from '../auth/auth-refresh-binding.util';
 import { JwtOrDevAuthGuard } from '../auth/jwt-or-dev-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { RequireRole } from '../common/decorators/require-role.decorator';
@@ -61,31 +62,37 @@ export class ScannerController {
   }
 
   @Post('validate')
+  @UseGuards(JwtOrDevAuthGuard, RolesGuard)
+  @RequireRole(Role.SCANNER, Role.ADMIN, Role.PRODUCER_OWNER, Role.PRODUCER_STAFF)
   async validate(
-    @Req() req: { headers: Record<string, string | string[] | undefined>; socket?: { remoteAddress?: string } },
+    @CurrentUser() user: { id: string; tenantId: string; role: string },
+    @Req()
+    req: {
+      headers: Record<string, string | string[] | undefined>;
+      ip?: string;
+      socket?: { remoteAddress?: string };
+    },
     @Query(new ZodValidationPipe(validateTicketQuerySchema))
     query: ValidateTicketQuery,
     @Body(new ZodValidationPipe(validateTicketBodySchema)) body: ValidateTicketBody,
   ) {
-    const raw = req.headers['x-forwarded-for'];
-    const forwarded = Array.isArray(raw) ? raw[0] : raw;
-    const ip =
-      (typeof forwarded === 'string' ? forwarded.split(',')[0]?.trim() : null) ??
-      req.socket?.remoteAddress ??
-      null;
+    const ip = extractTrustedClientIp(req);
     const userAgent = (req.headers['user-agent'] as string) ?? null;
-    return this.service.validate(query, body, { ipAddress: ip ?? undefined, userAgent: userAgent ?? undefined });
+    return this.service.validate(query, body, user, {
+      ipAddress: ip ?? undefined,
+      userAgent: userAgent ?? undefined,
+    });
   }
 
   @Get('events/:eventId/logs')
   @UseGuards(JwtOrDevAuthGuard, RolesGuard)
   @RequireRole(Role.SCANNER, Role.ADMIN, Role.PRODUCER_OWNER, Role.PRODUCER_STAFF)
   async listScanLogs(
-    @CurrentUser() user: { tenantId: string },
+    @CurrentUser() user: { id: string; tenantId: string; role: string },
     @Param(new ZodValidationPipe(eventTicketsParamsSchema)) params: EventTicketsParams,
     @Query(new ZodValidationPipe(scannerLogsQuerySchema)) query: ScannerLogsQuery,
   ) {
-    return this.service.listScanLogs(user.tenantId, params.eventId, query.limit);
+    return this.service.listScanLogs(user, params.eventId, query.limit);
   }
 
   @Get('events/:eventId/tickets')

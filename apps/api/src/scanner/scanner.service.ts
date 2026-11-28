@@ -2,8 +2,10 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { ProfilesAuthorizationService } from '../common/profiles-authorization.service';
 import { ScannerAccountsService } from '../modules/scanner-accounts/scanner-accounts.service';
 import { isOccurrenceScannable } from '../common/utils/scanner-event-eligibility.util';
 import type {
@@ -16,7 +18,7 @@ import type {
   TicketScanLogItem,
   ScannerEventOccurrencesResponse,
 } from '@yo-te-invito/shared';
-import { ErrorCode } from '@yo-te-invito/shared';
+import { ErrorCode, Role } from '@yo-te-invito/shared';
 import { ScannerShortCodeService } from './scanner-short-code.service';
 import { ticketBuyerDisplayName } from '../common/user-contact.util';
 
@@ -37,7 +39,38 @@ export class ScannerService {
     private readonly prisma: PrismaService,
     private readonly scannerAccounts: ScannerAccountsService,
     private readonly shortCodes: ScannerShortCodeService,
+    private readonly profilesAuth: ProfilesAuthorizationService,
   ) {}
+
+  private async assertActorCanAccessEvent(
+    actor: { id: string; tenantId: string; role: string },
+    eventId: string,
+  ): Promise<void> {
+    if (actor.role === Role.ADMIN) {
+      return;
+    }
+    if (actor.role === Role.SCANNER) {
+      await this.scannerAccounts.assertScannerCanAccessEvent(actor.tenantId, actor.id, eventId);
+      return;
+    }
+    const event = await this.prisma.event.findFirst({
+      where: { id: eventId, tenantId: actor.tenantId, deletedAt: null },
+      select: { id: true, producerId: true, producerProfileId: true },
+    });
+    if (!event) {
+      throw new NotFoundException({
+        code: ErrorCode.NOT_FOUND,
+        message: 'Event not found',
+      });
+    }
+    const allowed = await this.profilesAuth.canManageEvent(actor.tenantId, actor.id, event);
+    if (!allowed) {
+      throw new ForbiddenException({
+        code: ErrorCode.FORBIDDEN,
+        message: 'Insufficient permissions for this event',
+      });
+    }
+  }
 
   async getEventTickets(
     tenantId: string,
@@ -338,10 +371,18 @@ export class ScannerService {
   async validate(
     query: ValidateTicketQuery,
     body: ValidateTicketBody,
+    actor: { id: string; tenantId: string; role: string },
     ctx?: { ipAddress?: string; userAgent?: string },
   ): Promise<ValidateTicketResponse> {
-    const { tenantId } = query;
+    if (query.tenantId !== actor.tenantId) {
+      throw new ForbiddenException({
+        code: ErrorCode.FORBIDDEN,
+        message: 'Cross-tenant validation is forbidden',
+      });
+    }
+    const tenantId = actor.tenantId;
     const { eventId, qrPayload, deviceId } = body;
+    await this.assertActorCanAccessEvent(actor, eventId);
     const scanMeta = {
       ipAddress: ctx?.ipAddress ?? null,
       userAgent: ctx?.userAgent ?? null,
@@ -511,12 +552,13 @@ export class ScannerService {
   }
 
   async listScanLogs(
-    tenantId: string,
+    actor: { id: string; tenantId: string; role: string },
     eventId: string,
     limit: number,
   ): Promise<TicketScanLogItem[]> {
+    await this.assertActorCanAccessEvent(actor, eventId);
     const logs = await this.prisma.ticketScanLog.findMany({
-      where: { tenantId, eventId },
+      where: { tenantId: actor.tenantId, eventId },
       orderBy: { createdAt: 'desc' },
       take: limit,
     });
