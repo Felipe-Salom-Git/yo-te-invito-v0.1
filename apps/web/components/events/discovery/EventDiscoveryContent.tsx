@@ -103,7 +103,7 @@ export function EventDiscoveryContent({
       <div id="category-content" className="mt-4 w-full overflow-visible sm:mt-5">
         {view === 'carousels' ? (
           carousel.isError ? (
-            <CategoryLoadError onRetry={carousel.retryFailedRails} />
+            <CategoryLoadError onRetry={carousel.retryFailedContent} />
           ) : carouselsEmpty ? (
             <p className="px-4 text-center text-sm text-white/60 sm:px-6">
               No hay contenido disponible en esta categoría por ahora.

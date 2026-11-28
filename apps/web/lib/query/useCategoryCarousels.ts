@@ -326,8 +326,10 @@ export function useCategoryCarousels(
     hasError: failedRailQueries.length > 0,
     hasOtherContent: discountsQuery.isLoading || publishedDiscounts.length > 0,
   });
-  const retryFailedRails = () => {
-    failedRailQueries.forEach((q) => void q.refetch());
+  const retryFailedContent = () => {
+    [...failedRailQueries, ...(discountsQuery.isError ? [discountsQuery] : [])].forEach(
+      (q) => void q.refetch(),
+    );
   };
 
   return {
@@ -335,7 +337,7 @@ export function useCategoryCarousels(
     isLoading,
     isEmpty: status === 'empty',
     isError: status === 'error',
-    retryFailedRails,
+    retryFailedContent,
     filterMode,
     activeSubcategory,
     subcategories,

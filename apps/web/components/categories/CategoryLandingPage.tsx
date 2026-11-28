@@ -33,7 +33,7 @@ export function CategoryLandingPage({ category, subcategorySlug }: CategoryLandi
     sections,
     isEmpty,
     isError,
-    retryFailedRails,
+    retryFailedContent,
     filterMode,
     activeSubcategory,
     subcategories,
@@ -116,7 +116,7 @@ export function CategoryLandingPage({ category, subcategorySlug }: CategoryLandi
         ) : null}
 
         {discountsSubcategoryMode ? null : isError ? (
-          <CategoryLoadError onRetry={retryFailedRails} />
+          <CategoryLoadError onRetry={retryFailedContent} />
         ) : isEmpty ? (
           <p className="px-4 text-center text-sm text-white/60 sm:px-6">
             {category === 'rental'
