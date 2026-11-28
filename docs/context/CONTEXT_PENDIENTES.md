@@ -10,6 +10,22 @@ Lista viva de **pendientes y mejoras**. Marcá con `[x]` lo completado.
 
 ---
 
+## V3.4 — Etapa 2 — Mapa gastronómico interactivo con pins personalizados
+
+Auditoría: [`V3_4_E2_GASTRO_MAP_DISCOVERY.md`](../audits/V3_4_E2_GASTRO_MAP_DISCOVERY.md) · Cierre: [`V3_4_E2_GASTRO_MAP_CLOSING.md`](../audits/V3_4_E2_GASTRO_MAP_CLOSING.md) · Módulo: [`gastro-map.md`](../components/gastro-map.md) · local, **sin push / sin deploy / sin migrations**
+
+- [x] E2.1 `df078f7` — contrato público `GET /public/gastro-locations/map` (4 queries constantes, sin datos privados) + hook web
+- [x] E2.2 `8004d10` — mapa sobre el loader existente, pin oficial (PNG, ancla en la punta), clustering propio, entrada desde la categoría
+- [x] E2.3 `728c31c` — tarjeta única, selector de grupo en el mismo punto, listado accesible, link a la ficha
+- [x] E2.4 `063fdb9` — filtros (ciudad, subcategorías, tags, nombre), estados, reset, mobile 320–430 px
+- [x] E2.5 — tests (DB 35, geometría 44, filtros/tarjeta 33, layout 28), regresión 25/25, builds PASS, docs
+- [ ] Smoke manual con `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` real (la QA usó un SDK simulado; sin tiles reales)
+- [ ] Migrar `google.maps.Marker` (deprecado, sin fecha de retiro) a `AdvancedMarkerElement` (requiere `mapId`)
+- [ ] «Cerca de mí» (opcional; solo con interacción explícita, nunca automático)
+- [ ] Revisar la altura de la tarjeta en pantallas ≤ 568 px de alto (68 % del mapa a 320×568)
+- [ ] Push + deploy cuando el operador lo indique (sin migrations; `shared` antes de la API)
+
+---
 ## V3.4 — Etapa 1 — QR gastronómicos sin límite comercial
 
 Auditoría: [`V3_4_E1_GASTRO_QR_LIMITS_AUDIT.md`](../audits/V3_4_E1_GASTRO_QR_LIMITS_AUDIT.md) · Cierre: [`V3_4_E1_GASTRO_UNLIMITED_QR_CLOSING.md`](../audits/V3_4_E1_GASTRO_UNLIMITED_QR_CLOSING.md) · local, **sin push / sin deploy**

@@ -2,22 +2,12 @@
 
 import type { GastroMapPoint } from '@yo-te-invito/shared';
 import { getGoogleMapsApiKey, useGoogleMaps } from '@/components/location/useGoogleMaps';
+import { resolveGastroMapUnavailableReason } from '@/lib/gastro/map/gastroMapAvailability';
 import { GastroMapCanvas, type GastroMapCanvasProps } from './GastroMapCanvas';
 
 export type GastroMapStageProps = Omit<GastroMapCanvasProps, 'points'> & {
   points: GastroMapPoint[];
 };
-
-export type GastroMapUnavailableReason = 'missing-key' | 'load-error';
-
-export function resolveGastroMapUnavailableReason(input: {
-  hasApiKey: boolean;
-  loadError: string | null;
-}): GastroMapUnavailableReason | null {
-  if (!input.hasApiKey) return 'missing-key';
-  if (input.loadError) return 'load-error';
-  return null;
-}
 
 /**
  * V3.4-E2 — Loads the shared Google Maps SDK (lazily: this component only mounts once the page

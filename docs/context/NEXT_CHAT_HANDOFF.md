@@ -1,6 +1,6 @@
 # Yo Te Invito — Next Chat Handoff
 
-**Actualizado:** 2026-11-28 (V3.4 Etapa 1 COMPLETE local, sin push/deploy; G12.1 + G12.2 pusheados en `2cba2db`, sin deploy; G12.3 + G12.4 COMPLETE local, sin push/deploy; G10 + G11 desplegados según el operador) · Rama: `feat/v1-s03-api-foundation` · HEAD: ver `git log -1`
+**Actualizado:** 2026-11-28 (V3.4 Etapas 1 y 2 COMPLETE local, sin push/deploy; G12.1 + G12.2 pusheados en `2cba2db`, sin deploy; G12.3 + G12.4 COMPLETE local, sin push/deploy; G10 + G11 desplegados según el operador) · Rama: `feat/v1-s03-api-foundation` · HEAD: ver `git log -1`
 
 Punto de entrada operativo para **V3.3 / V3.4**. Detalle completo: `AI_ENTRYPOINT.md`, `PROJECT_CONTEXT.md`, `CONTEXT_PENDIENTES.md`.
 
@@ -11,7 +11,10 @@ Punto de entrada operativo para **V3.3 / V3.4**. Detalle completo: `AI_ENTRYPOIN
 | Etapa | Estado |
 |-------|--------|
 | **E1 — QR gastronómicos sin límite comercial** | ✅ **COMPLETE** local, **sin push/deploy** — commits `8a0ab42` (auditoría), `5d020dd` (cupo eliminado), `c992b07` (UX), `dc6df89` (tests) + cierre — [`V3_4_E1_GASTRO_UNLIMITED_QR_CLOSING.md`](../audits/V3_4_E1_GASTRO_UNLIMITED_QR_CLOSING.md). Cada solicitud de un descuento público gastro emite un QR nuevo (sin tope por email). **Migration relajante `20261128120000_gastro_claim_unlimited_requests`** (quita el único `(discountId, email)`, agrega `requestKey` + único `(discountId, email, requestKey)`), aplicada solo en local → repo en **115**. Idempotencia por submit (`requestKey`), ventana antiabuso 20 / 15 min por email (429). Sin cambios: elegibilidad, vigencia, un uso por QR, scanner, shortCode, cortesías, métricas, G10. Tests 57 + 22 (DB) + 13 + regresión 87/87 + HTTP scanner 11/11; 4 builds PASS |
-| **E2** | ⏸ **Esperando confirmación del operador** — no iniciar sin instrucción |
+| **E2 — Mapa gastronómico interactivo con pins personalizados** | ✅ **COMPLETE** local, **sin push/deploy, sin migrations** — commits `df078f7` (contrato), `8004d10` (mapa + pins), `728c31c` (tarjetas), `063fdb9` (filtros + responsive) + tests/docs — [`V3_4_E2_GASTRO_MAP_CLOSING.md`](../audits/V3_4_E2_GASTRO_MAP_CLOSING.md) · doc [`gastro-map.md`](../components/gastro-map.md). Ruta pública `/gastronomicos/mapa`, `GET /public/gastro-locations/map` (4 queries constantes), un pin por `GastroProfile` con el PNG oficial `public/maps/yti-gastro-pin.png`, clustering propio, tarjeta única → `/gastronomicos/:id`, filtros en cliente, fallback con listado si Google no está. Reutiliza el loader `useGoogleMaps`. Tests: DB 35, geometría 44, filtros/tarjeta 33, layout 28 + regresión 25/25; 4 builds PASS. **Pendiente:** smoke manual con API key real de Google (QA usó SDK simulado) |
+| **E3** | ⏸ **Esperando confirmación del operador** — no iniciar sin instrucción |
+
+**Reglas V3.4-E2 a respetar:** un pin por `GastroProfile` (dos locales del mismo owner = dos pins); visible = `ACTIVE` + `publicEventId` + mismo tenant + coordenadas válidas; nunca geocodificar ni inventar coordenadas; no crear un segundo loader de Google (usar `useGoogleMaps`); el marcador es siempre el PNG oficial (no marcadores por defecto, emojis ni CSS); el payload del mapa no lleva datos privados; la visibilidad de descuentos pasa por `publicGastroDiscountsVisibleWhere`.
 
 **Reglas V3.4-E1 a respetar:** no reintroducir un único `(discountId, email)`; deduplicar solo por `requestKey`; la ventana antiabuso es protección técnica, no cupo comercial; las solicitudes nunca crean `GastroDiscountValidation` ni importes; cortesías y Actividades conservan su unicidad por email.
 
