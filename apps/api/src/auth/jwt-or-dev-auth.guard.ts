@@ -7,8 +7,13 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
 import { ErrorCode } from '@yo-te-invito/shared';
+import {
+  loadActiveDevHeaderUser,
+  verifyBearerAndLoadActiveUser,
+  type AccessTokenJwtPayload,
+} from './auth-request-user.util';
 
-export type JwtPayload = { sub: string; tenantId: string; role: string };
+export type JwtPayload = AccessTokenJwtPayload;
 
 @Injectable()
 export class JwtOrDevAuthGuard implements CanActivate {
@@ -20,7 +25,7 @@ export class JwtOrDevAuthGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<{
       headers: Record<string, string | string[] | undefined>;
-      user?: { id: string; tenantId: string; role: string };
+      user?: { id: string; tenantId: string; role: string; sessionId?: string };
     }>();
 
     const authHeader = request.headers['authorization'];
@@ -30,31 +35,14 @@ export class JwtOrDevAuthGuard implements CanActivate {
         : undefined;
 
     if (bearerToken) {
-      let payload: JwtPayload;
-      try {
-        payload = this.jwtService.verify<JwtPayload>(bearerToken);
-      } catch {
-        throw new UnauthorizedException({
-          code: ErrorCode.UNAUTHORIZED,
-          message: 'Invalid or expired token',
-        });
-      }
-
-      const user = await this.prisma.user.findFirst({
-        where: { id: payload.sub, deletedAt: null },
-        select: { id: true, tenantId: true, role: true },
-      });
-      if (!user) {
-        throw new UnauthorizedException({
-          code: ErrorCode.UNAUTHORIZED,
-          message: 'Session invalid — user no longer exists. Sign in again.',
-        });
-      }
-      request.user = user;
+      request.user = await verifyBearerAndLoadActiveUser(
+        this.jwtService,
+        this.prisma,
+        bearerToken,
+      );
       return true;
     }
 
-    /** Strict `NODE_ENV === 'development'` fallaba en entornos locales sin variable o con otro valor: no había Bearer ni fallback X-Dev-User-Id. */
     const allowDevUserIdHeader =
       process.env.NODE_ENV !== 'production' || process.env.DEV_AUTH_ENABLED === 'true';
     if (!allowDevUserIdHeader) {
@@ -73,17 +61,14 @@ export class JwtOrDevAuthGuard implements CanActivate {
       });
     }
 
-    const user = await this.prisma.user.findFirst({
-      where: { id: userId, deletedAt: null },
-      select: { id: true, tenantId: true, role: true },
-    });
-    if (!user) {
+    const devUser = await loadActiveDevHeaderUser(this.prisma, userId);
+    if (!devUser) {
       throw new UnauthorizedException({
         code: ErrorCode.UNAUTHORIZED,
-        message: 'User not found',
+        message: 'User not found or inactive',
       });
     }
-    request.user = user;
+    request.user = devUser;
     return true;
   }
 }

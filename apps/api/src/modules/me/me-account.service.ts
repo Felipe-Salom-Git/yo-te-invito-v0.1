@@ -13,7 +13,12 @@ import type {
   MeAccount,
   PatchMeAccountBody,
 } from '@yo-te-invito/shared';
-import { ErrorCode, readUserAvatarUrl } from '@yo-te-invito/shared';
+import {
+  AUTH_SESSION_REVOKE_REASONS,
+  ErrorCode,
+  readUserAvatarUrl,
+} from '@yo-te-invito/shared';
+import { revokeAllUserSessionsInDb } from '../../auth/auth-session-revoke.util';
 
 function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16);
@@ -131,9 +136,16 @@ export class MeAccountService {
         message: 'Current password is incorrect',
       });
     }
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { passwordHash: hashPassword(body.newPassword) },
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: userId },
+        data: { passwordHash: hashPassword(body.newPassword) },
+      });
+      await revokeAllUserSessionsInDb(
+        tx,
+        userId,
+        AUTH_SESSION_REVOKE_REASONS.PASSWORD_CHANGED,
+      );
     });
     return { message: 'Password updated' };
   }

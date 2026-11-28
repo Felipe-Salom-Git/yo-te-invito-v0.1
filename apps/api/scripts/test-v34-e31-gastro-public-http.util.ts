@@ -67,10 +67,20 @@ async function main() {
     );
     const hiddenEvents = await Promise.all([seed.draft, seed.pending, seed.suspended].map(eventIdOf));
 
-    const admin = jwt.sign({ sub: 'e31-admin', tenantId: seed.tenantId, role: 'ADMIN' }, { expiresIn: '7d' });
+    const adminUser = await prisma.user.create({
+      data: {
+        tenantId: seed.tenantId,
+        email: `e31-admin-${seed.tenantId}@gmap.test`,
+        firstName: 'E31',
+        lastName: 'Admin',
+        role: 'ADMIN',
+        status: 'ACTIVE',
+      },
+    });
+    const admin = jwt.sign({ sub: adminUser.id, tenantId: seed.tenantId, role: 'ADMIN' }, { expiresIn: '7d' });
     const owner = jwt.sign({ sub: seed.ownerId, tenantId: seed.tenantId, role: 'GASTRO_OWNER' }, { expiresIn: '7d' });
     const expired = jwt.sign(
-      { sub: 'e31-admin', tenantId: seed.tenantId, role: 'ADMIN', iat: Math.floor(Date.now() / 1000) - 8 * 86400 },
+      { sub: adminUser.id, tenantId: seed.tenantId, role: 'ADMIN', iat: Math.floor(Date.now() / 1000) - 8 * 86400 },
       { expiresIn: '7d' },
     );
 

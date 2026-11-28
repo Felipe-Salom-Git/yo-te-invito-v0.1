@@ -1,9 +1,11 @@
 /**
- * Reset user password.
+ * Reset user password and revoke all active sessions.
  * Run: pnpm --filter api run user:reset-password -- <email> <newPassword>
  */
 
 import { PrismaClient } from '@prisma/client';
+import { AUTH_SESSION_REVOKE_REASONS } from '@yo-te-invito/shared';
+import { revokeAllUserSessionsInDb } from '../src/auth/auth-session-revoke.util';
 import { hashPassword } from './lib/password-crypto';
 
 const prisma = new PrismaClient();
@@ -26,12 +28,19 @@ async function main() {
   }
 
   const passwordHash = hashPassword(newPassword);
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { passwordHash },
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id: user.id },
+      data: { passwordHash },
+    });
+    await revokeAllUserSessionsInDb(
+      tx,
+      user.id,
+      AUTH_SESSION_REVOKE_REASONS.PASSWORD_RESET,
+    );
   });
 
-  console.log(`Contraseña actualizada para: ${email}`);
+  console.log(`Contraseña actualizada y sesiones revocadas para: ${email}`);
 }
 
 main()

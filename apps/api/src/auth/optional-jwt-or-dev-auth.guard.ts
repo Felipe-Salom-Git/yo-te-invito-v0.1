@@ -2,16 +2,18 @@ import {
   Injectable,
   CanActivate,
   ExecutionContext,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
-import { ErrorCode } from '@yo-te-invito/shared';
-import type { JwtPayload } from './jwt-or-dev-auth.guard';
+import {
+  loadActiveDevHeaderUser,
+  verifyBearerAndLoadActiveUser,
+} from './auth-request-user.util';
 
 /**
  * Attaches `request.user` when Bearer or X-Dev-User-Id is valid; otherwise leaves user unset (guest).
- * If an Authorization Bearer header is present but invalid, rejects (do not silently downgrade to guest).
+ * If an Authorization Bearer header is present but invalid, expired, revoked, or belongs to a
+ * suspended/deleted user, rejects with 401 (never silently downgrades invalid Bearer to guest).
  */
 @Injectable()
 export class OptionalJwtOrDevAuthGuard implements CanActivate {
@@ -23,7 +25,7 @@ export class OptionalJwtOrDevAuthGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<{
       headers: Record<string, string | string[] | undefined>;
-      user?: { id: string; tenantId: string; role: string };
+      user?: { id: string; tenantId: string; role: string; sessionId?: string };
     }>();
 
     request.user = undefined;
@@ -35,20 +37,12 @@ export class OptionalJwtOrDevAuthGuard implements CanActivate {
         : undefined;
 
     if (bearerToken) {
-      try {
-        const payload = this.jwtService.verify<JwtPayload>(bearerToken);
-        request.user = {
-          id: payload.sub,
-          tenantId: payload.tenantId,
-          role: payload.role,
-        };
-        return true;
-      } catch {
-        throw new UnauthorizedException({
-          code: ErrorCode.UNAUTHORIZED,
-          message: 'Invalid or expired token',
-        });
-      }
+      request.user = await verifyBearerAndLoadActiveUser(
+        this.jwtService,
+        this.prisma,
+        bearerToken,
+      );
+      return true;
     }
 
     const allowDevUserIdHeader =
@@ -57,12 +51,9 @@ export class OptionalJwtOrDevAuthGuard implements CanActivate {
       const raw = request.headers['x-dev-user-id'];
       const userId = (Array.isArray(raw) ? raw[0] : raw) as string | undefined;
       if (userId?.trim()) {
-        const user = await this.prisma.user.findFirst({
-          where: { id: userId.trim(), deletedAt: null },
-          select: { id: true, tenantId: true, role: true },
-        });
-        if (user) {
-          request.user = user;
+        const devUser = await loadActiveDevHeaderUser(this.prisma, userId);
+        if (devUser) {
+          request.user = devUser;
         }
       }
     }

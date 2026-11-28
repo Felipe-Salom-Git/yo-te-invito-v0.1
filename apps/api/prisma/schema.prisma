@@ -278,6 +278,7 @@ model Tenant {
   benefitSettlementUsageAllocations BenefitSettlementUsageAllocation[]
   benefitSettlementTransfers          BenefitSettlementTransfer[]
   courtesyCreditLedgerEntries         CourtesyCreditLedgerEntry[]
+  authSessions                        AuthSession[]
 }
 
 model RentalLocation {
@@ -807,6 +808,7 @@ model User {
   status       UserStatus
   preferences  Json?
   emailVerified DateTime?
+  sessionsRevokedAt DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
   deletedAt    DateTime?
@@ -866,10 +868,44 @@ model User {
   courtesyCreditLedgerEntriesCreated CourtesyCreditLedgerEntry[] @relation("CourtesyCreditLedgerCreator")
   adminCampaignDeliveries       AdminCampaignDelivery[] @relation("AdminCampaignDeliveryRecipient")
   adminOperationalDigestLogs    AdminOperationalDigestLog[] @relation("AdminOperationalDigestRecipient")
+  authSessions                  AuthSession[]
 
   @@unique([tenantId, email])
   @@index([tenantId])
   @@index([tenantId, role])
+}
+
+/// V3.4-E3.2: revocable auth sessions storing ONLY SHA-256 refresh token hashes.
+model AuthSession {
+  id                     String    @id @default(cuid())
+  tenantId               String
+  userId                 String
+  clientType             String    @default("WEB")
+  generation             Int       @default(1)
+  tokenHash              String
+  activeGenerationHashes Json      @default("[]")
+  previousGeneration     Int?
+  previousHashes         Json      @default("[]")
+  consumedHashes         Json      @default("[]")
+  graceUntil             DateTime?
+  absoluteExpiresAt      DateTime
+  expiresAt              DateTime
+  rotatedAt              DateTime?
+  lastUsedAt             DateTime?
+  revokedAt              DateTime?
+  revokeReason           String?
+  ipAddress              String?
+  userAgent              String?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([tenantId, userId])
+  @@index([expiresAt])
+  @@index([absoluteExpiresAt])
 }
 
 /// V3.3 Etapa 8: consentimiento comercial por canal. Ausencia de fila = no opt-in.

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Role, UserStatus } from '../enums';
+import { AUTH_CLIENT_TYPES } from '../constants/auth-session';
 
 /** Profile summary for availableProfiles in GET /me */
 export const meProfileSummarySchema = z.object({
@@ -124,6 +125,7 @@ export const authLoginRequestSchema = z
     identifier: z.string().min(1).optional(),
     password: z.string().min(1),
     tenantId: z.string().optional(),
+    clientType: z.enum(AUTH_CLIENT_TYPES).optional(),
   })
   .refine((data) => Boolean(data.email?.trim() || data.identifier?.trim()), {
     message: 'identifier or email is required',
@@ -137,6 +139,9 @@ export type AuthLoginUser = z.infer<typeof authLoginUserSchema>;
 /** Response for POST /auth/login */
 export const authLoginResponseSchema = z.object({
   token: z.string(),
+  refreshToken: z.string().optional(),
+  accessTokenExpiresAt: z.string().datetime().optional(),
+  sessionExpiresAt: z.string().datetime().optional(),
   user: authLoginUserSchema,
 });
 export type AuthLoginResponse = z.infer<typeof authLoginResponseSchema>;
@@ -285,6 +290,7 @@ export const authGoogleRequestSchema = z.object({
   email: z.string().email(),
   name: z.string().optional(),
   image: z.string().optional(),
+  clientType: z.enum(AUTH_CLIENT_TYPES).optional(),
 });
 export type AuthGoogleRequest = z.infer<typeof authGoogleRequestSchema>;
 

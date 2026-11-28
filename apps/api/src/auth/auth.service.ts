@@ -36,6 +36,7 @@ import {
 } from '@yo-te-invito/shared';
 import { LegalSignupService } from '../modules/legal/legal-signup.service';
 import { ProfileRegistrationService } from './profile-registration.service';
+import { AuthSessionService, type SessionRequestMeta } from './auth-session.service';
 import { getAppUrl } from '../email/templates/email-template.util';
 import {
   EMAIL_VERIFICATION_TTL_LABEL,
@@ -89,9 +90,13 @@ export class AuthService {
     private readonly emailQueue: EmailQueueService,
     private readonly profileRegistration: ProfileRegistrationService,
     private readonly legalSignup: LegalSignupService,
+    private readonly authSessions: AuthSessionService,
   ) {}
 
-  async login(body: AuthLoginRequest): Promise<AuthLoginResponse> {
+  async login(
+    body: AuthLoginRequest,
+    meta: SessionRequestMeta = {},
+  ): Promise<AuthLoginResponse> {
     const rawIdentifier = (body.identifier ?? body.email ?? '').trim();
     const isEmailLogin = rawIdentifier.includes('@');
     const normalizedEmail = isEmailLogin ? rawIdentifier.toLowerCase() : null;
@@ -116,6 +121,9 @@ export class AuthService {
         lastName: true,
         passwordHash: true,
         emailVerified: true,
+        sessionsRevokedAt: true,
+        tenant: { select: { isActive: true, deletedAt: true } },
+        scannerAccountAsScanner: { select: { isActive: true } },
       },
     });
 
@@ -133,6 +141,22 @@ export class AuthService {
       });
     }
 
+    const scannerBlocked =
+      user.role === Role.SCANNER &&
+      user.scannerAccountAsScanner !== null &&
+      !user.scannerAccountAsScanner.isActive;
+    if (
+      user.status !== 'ACTIVE' ||
+      !user.tenant.isActive ||
+      user.tenant.deletedAt !== null ||
+      scannerBlocked
+    ) {
+      throw new UnauthorizedException({
+        code: AUTH_LOGIN_ERROR_CODES.UNAUTHORIZED,
+        message: 'Tu cuenta se encuentra suspendida o inactiva.',
+      });
+    }
+
     const isMasterUser =
       normalizedEmail != null && normalizedEmail === MASTER_USER_EMAIL.trim().toLowerCase();
     const skipEmailVerification = user.role === Role.SCANNER || isMasterUser;
@@ -143,80 +167,33 @@ export class AuthService {
       });
     }
 
-    const sessionRole = await this.resolveSessionRole(user.tenantId, user.id, user.role);
-    const payload = { sub: user.id, tenantId: user.tenantId, role: sessionRole };
-    const token = this.jwtService.sign(payload);
+    const issued = await this.authSessions.issueSessionForUser({
+      user: {
+        id: user.id,
+        tenantId: user.tenantId,
+        role: user.role,
+        sessionsRevokedAt: user.sessionsRevokedAt,
+      },
+      clientType: body.clientType,
+      meta,
+    });
 
     return {
-      token,
+      token: issued.token,
+      refreshToken: issued.refreshToken,
+      accessTokenExpiresAt: issued.accessTokenExpiresAt,
+      sessionExpiresAt: issued.sessionExpiresAt,
       user: {
         id: user.id,
         tenantId: user.tenantId,
         email: user.email,
         username: user.username,
-        role: sessionRole as SharedRole,
+        role: issued.effectiveRole as SharedRole,
         status: user.status,
         firstName: user.firstName,
         lastName: user.lastName,
       },
     };
-  }
-
-  /**
-   * Users registered before role fix may have USER + active commercial membership.
-   * Resolve portal/JWT role from membership when stored role is still USER.
-   */
-  private async resolveSessionRole(
-    tenantId: string,
-    userId: string,
-    storedRole: string,
-  ): Promise<string> {
-    if (storedRole !== Role.USER) return storedRole;
-
-    const [producer, gastro, hotel, referrer] = await Promise.all([
-      this.prisma.userProducerMembership.findFirst({
-        where: {
-          tenantId,
-          userId,
-          status: 'ACTIVE',
-          profile: { status: 'ACTIVE' },
-        },
-        select: { id: true },
-      }),
-      this.prisma.userGastroMembership.findFirst({
-        where: {
-          tenantId,
-          userId,
-          status: 'ACTIVE',
-          profile: { status: 'ACTIVE' },
-        },
-        select: { id: true },
-      }),
-      this.prisma.userHotelMembership.findFirst({
-        where: {
-          tenantId,
-          userId,
-          status: 'ACTIVE',
-          profile: { status: 'ACTIVE' },
-        },
-        select: { id: true },
-      }),
-      this.prisma.userReferrerMembership.findFirst({
-        where: {
-          tenantId,
-          userId,
-          status: 'ACTIVE',
-          profile: { status: 'ACTIVE' },
-        },
-        select: { id: true },
-      }),
-    ]);
-
-    if (producer) return Role.PRODUCER_OWNER;
-    if (gastro) return Role.GASTRO_OWNER;
-    if (hotel) return Role.HOTEL_OWNER;
-    if (referrer) return Role.REFERRER;
-    return storedRole;
   }
 
   async register(
@@ -513,7 +490,10 @@ export class AuthService {
     };
   }
 
-  async findOrCreateFromGoogle(body: AuthGoogleRequest) {
+  async findOrCreateFromGoogle(
+    body: AuthGoogleRequest,
+    meta: SessionRequestMeta = {},
+  ) {
     const tenantId = DEFAULT_TENANT_ID;
     const email = body.email.trim().toLowerCase();
     const parts = (body.name ?? '').trim().split(/\s+/);
@@ -537,16 +517,34 @@ export class AuthService {
         },
       });
     }
-    const sessionRole = await this.resolveSessionRole(user.tenantId, user.id, user.role);
-    const payload = { sub: user.id, tenantId: user.tenantId, role: sessionRole };
-    const token = this.jwtService.sign(payload);
+
+    if (user.status !== 'ACTIVE') {
+      throw new UnauthorizedException({
+        code: AUTH_LOGIN_ERROR_CODES.UNAUTHORIZED,
+        message: 'Tu cuenta se encuentra suspendida o inactiva.',
+      });
+    }
+
+    const issued = await this.authSessions.issueSessionForUser({
+      user: {
+        id: user.id,
+        tenantId: user.tenantId,
+        role: user.role,
+        sessionsRevokedAt: user.sessionsRevokedAt,
+      },
+      clientType: body.clientType ?? 'WEB',
+      meta,
+    });
     return {
-      token,
+      token: issued.token,
+      refreshToken: issued.refreshToken,
+      accessTokenExpiresAt: issued.accessTokenExpiresAt,
+      sessionExpiresAt: issued.sessionExpiresAt,
       user: {
         id: user.id,
         tenantId: user.tenantId,
         email: user.email,
-        role: sessionRole as SharedRole,
+        role: issued.effectiveRole as SharedRole,
         status: user.status,
         firstName: user.firstName,
         lastName: user.lastName,

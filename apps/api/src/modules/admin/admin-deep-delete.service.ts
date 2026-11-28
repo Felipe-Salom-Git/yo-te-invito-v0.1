@@ -12,12 +12,13 @@ import type {
   AdminDeepDeletePreflight,
   AdminDeepDeleteResponse,
 } from '@yo-te-invito/shared';
-import { ErrorCode } from '@yo-te-invito/shared';
+import { AUTH_SESSION_REVOKE_REASONS, ErrorCode } from '@yo-te-invito/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { countPartnerSettlementAllocations } from '../benefit-settlements/benefit-settlement-allocation-guards';
 import { AdminUsersService } from './admin-users.service';
 import { buildDeepDeletePreflight } from './admin-deep-delete-preflight.util';
+import { revokeAllUserSessionsInDb } from '../../auth/auth-session-revoke.util';
 
 const CONFIRM_WORD = 'ELIMINAR';
 
@@ -222,17 +223,26 @@ export class AdminDeepDeleteService {
       await this.adminUsers.cleanupAuxiliaryUserDataForDeepDelete(tx, tenantId, userId);
 
       if (hasCritical) {
+        const deletedNow = new Date();
         await tx.user.update({
           where: { id: userId },
           data: {
             status: 'DELETED',
-            deletedAt: new Date(),
+            deletedAt: deletedNow,
+            sessionsRevokedAt: deletedNow,
+            passwordHash: null,
             email: `deleted+${userId}@removed.local`,
             firstName: 'Usuario',
             lastName: 'Eliminado',
             phone: null,
           },
         });
+        await revokeAllUserSessionsInDb(
+          tx,
+          userId,
+          AUTH_SESSION_REVOKE_REASONS.USER_DELETED,
+          deletedNow,
+        );
       } else {
         await tx.user.delete({ where: { id: userId } });
       }

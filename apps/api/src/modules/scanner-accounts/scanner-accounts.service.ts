@@ -13,6 +13,7 @@ import {
   UserStatus,
 } from '@prisma/client';
 import {
+  AUTH_SESSION_REVOKE_REASONS,
   ErrorCode,
   Role,
   canScannerAccessActivityCoupon,
@@ -35,6 +36,7 @@ import { AuditService } from '../audit/audit.service';
 import { generateTemporaryPassword, hashPassword } from '../../common/password.util';
 import { scannerGastroDiscountMatchesParentProfile } from './scanner-gastro-discount-scope.util';
 import { isEventScannableForScanner } from '../../common/utils/scanner-event-eligibility.util';
+import { revokeAllUserSessionsInDb } from '../../auth/auth-session-revoke.util';
 
 type AuthUser = { id: string; tenantId: string; role: string };
 
@@ -667,6 +669,14 @@ export class ScannerAccountsService {
         data: { status: isActive ? UserStatus.ACTIVE : UserStatus.SUSPENDED },
       });
 
+      if (!isActive) {
+        await revokeAllUserSessionsInDb(
+          tx,
+          row.scannerUserId,
+          AUTH_SESSION_REVOKE_REASONS.SCANNER_DEACTIVATED,
+        );
+      }
+
       return account;
     });
 
@@ -745,9 +755,16 @@ export class ScannerAccountsService {
     let temporaryPassword: string | undefined;
     const plainPassword = body.password ?? (temporaryPassword = generateTemporaryPassword());
 
-    await this.prisma.user.update({
-      where: { id: row.scannerUserId },
-      data: { passwordHash: hashPassword(plainPassword) },
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: row.scannerUserId },
+        data: { passwordHash: hashPassword(plainPassword) },
+      });
+      await revokeAllUserSessionsInDb(
+        tx,
+        row.scannerUserId,
+        AUTH_SESSION_REVOKE_REASONS.PASSWORD_RESET,
+      );
     });
 
     const refreshed = await this.prisma.scannerAccount.findUniqueOrThrow({

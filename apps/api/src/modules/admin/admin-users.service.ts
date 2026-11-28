@@ -413,6 +413,7 @@ export class AdminUsersService {
     await tx.userCartItem.deleteMany({ where: { cart: { tenantId, userId } } });
     await tx.userCart.deleteMany({ where: { tenantId, userId } });
     await tx.emailVerificationToken.deleteMany({ where: { userId } });
+    await tx.authSession.deleteMany({ where: { userId } });
 
     await this.purgeOrphanCommercialProfiles(tx, userId);
   }
