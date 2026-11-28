@@ -1,0 +1,118 @@
+/**
+ * V3.4-E3.1 — Gastro category rails vs discounts vs map over real HTTP + PostgreSQL.
+ *
+ * Reproduces the production symptom: a browser whose NextAuth session outlives the API token
+ * (session 30 d, API JWT 7 d) still renders the Gastronomía landing, but `/public/events`
+ * rejects the stale Bearer with 401 while `/public/gastro-discounts` (no auth guard) answers 200.
+ * Reproduce el síntoma de producción: descuentos 200, locales 401 con el mismo token vencido.
+ *
+ * Run (API up, same DB): API_URL=http://localhost:3011 pnpm --filter api run test:v34-e31-gastro-public-http
+ */
+import { JwtService } from '@nestjs/jwt';
+import { withGastroMapDb } from './lib/gastro-map-db-seed';
+
+const API_URL = (process.env.API_URL ?? 'http://localhost:3001').replace(/\/$/, '');
+const JWT_SECRET = process.env.JWT_SECRET ?? 'dev-secret-change-in-production';
+
+let failures = 0;
+function check(cond: boolean, msg: string) {
+  if (!cond) {
+    failures += 1;
+    console.error('FAIL:', msg);
+    return;
+  }
+  console.log('OK:', msg);
+}
+
+type Json = { data?: Array<{ id: string }>; code?: string };
+
+async function get(path: string, token?: string): Promise<{ status: number; body: Json }> {
+  const res = await fetch(`${API_URL}${path}`, {
+    headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+  });
+  const text = await res.text();
+  return { status: res.status, body: text ? (JSON.parse(text) as Json) : {} };
+}
+
+async function apiReachable(): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_URL}/health`);
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function main() {
+  if (!(await apiReachable())) {
+    console.log(`HTTP integration: NOT RUN — API no disponible en ${API_URL}`);
+    return;
+  }
+  const jwt = new JwtService({ secret: JWT_SECRET });
+
+  const result = await withGastroMapDb(async (prisma, seed) => {
+    const t = encodeURIComponent(seed.tenantId);
+    const railsPath = `/public/events?tenantId=${t}&category=gastro&sort=recent&limit=20&page=1`;
+    const discountsPath = `/public/gastro-discounts?tenantId=${t}&limit=50`;
+    const mapPath = `/public/gastro-locations/map?tenantId=${t}`;
+
+    const eventIdOf = async (profileId: string) =>
+      (await prisma.gastroProfile.findUniqueOrThrow({ where: { id: profileId } })).publicEventId!;
+    const visibleEvents = await Promise.all(
+      [seed.visible, seed.visibleTwin, seed.noCoordinates, seed.nullIsland, seed.dataImage].map(eventIdOf),
+    );
+    const hiddenEvents = await Promise.all([seed.draft, seed.pending, seed.suspended].map(eventIdOf));
+
+    const admin = jwt.sign({ sub: 'e31-admin', tenantId: seed.tenantId, role: 'ADMIN' }, { expiresIn: '7d' });
+    const owner = jwt.sign({ sub: seed.ownerId, tenantId: seed.tenantId, role: 'GASTRO_OWNER' }, { expiresIn: '7d' });
+    const expired = jwt.sign(
+      { sub: 'e31-admin', tenantId: seed.tenantId, role: 'ADMIN', iat: Math.floor(Date.now() / 1000) - 8 * 86400 },
+      { expiresIn: '7d' },
+    );
+
+    for (const [label, token] of [['ADMIN', admin], ['GASTRO_OWNER', owner]] as const) {
+      const rails = await get(railsPath, token);
+      const ids = (rails.body.data ?? []).map((e) => e.id);
+      check(rails.status === 200, `${label}: /public/events category=gastro → 200`);
+      check(
+        visibleEvents.every((id) => ids.includes(id)) && ids.length === visibleEvents.length,
+        `${label}: the 5 ACTIVE published locals are listed (got ${ids.length})`,
+      );
+      check(hiddenEvents.every((id) => !ids.includes(id)), `${label}: DRAFT / PENDING / SUSPENDED locals stay hidden`);
+    }
+
+    const anon = await get(railsPath);
+    check(anon.status === 200 && (anon.body.data ?? []).length === 0, 'anonymous: gastro is comingSoon → empty list (gate intact)');
+
+    // Production symptom: same stale token, two endpoints, two outcomes.
+    const staleRails = await get(railsPath, expired);
+    const staleDiscounts = await get(discountsPath, expired);
+    const staleMap = await get(mapPath, expired);
+    console.log(
+      `SYMPTOM: expired token → rails ${staleRails.status}, discounts ${staleDiscounts.status} (${(staleDiscounts.body.data ?? []).length}), map ${staleMap.status}`,
+    );
+    check(staleRails.status === 401, 'expired token: /public/events rejects the stale Bearer (401, never a silent guest downgrade)');
+    check(staleDiscounts.status === 200 && (staleDiscounts.body.data ?? []).length === 1, 'expired token: discounts still 200 (no guard) → rail visible');
+    check(staleMap.status === 200 && (staleMap.body.data ?? []).length === 3, 'expired token: map still 200 (no guard)');
+
+    const otherTenant = await get(
+      `/public/events?tenantId=${encodeURIComponent(seed.otherTenantId)}&category=gastro&limit=20&page=1`,
+      admin,
+    );
+    const foreignEvent = await eventIdOf(seed.otherTenant);
+    const otherIds = (otherTenant.body.data ?? []).map((e) => e.id);
+    check(otherIds.length === 1 && otherIds[0] === foreignEvent, 'cross-tenant: other tenant only lists its own local');
+  });
+
+  if (result === 'NOT_RUN') return;
+  if (failures > 0) {
+    console.error(`\n${failures} check(s) failed`);
+    process.exit(1);
+  }
+  console.log('\nOK: v3.4 E3.1 gastro public HTTP');
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
