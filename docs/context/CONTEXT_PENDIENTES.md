@@ -10,6 +10,22 @@ Lista viva de **pendientes y mejoras**. Marcá con `[x]` lo completado.
 
 ---
 
+## V3.4 — Hotfix E3.1 — Locales gastronómicos ausentes / caché público
+
+Cierre: [`V3_4_E3_1_GASTRO_PUBLIC_CACHE_HOTFIX.md`](../audits/V3_4_E3_1_GASTRO_PUBLIC_CACHE_HOTFIX.md) · local, **sin push / sin deploy / sin migrations** · deploy solo web
+
+- [x] Slices 1–2 `1c958df` — diagnóstico end-to-end y reproducción: token de API vencido con sesión web vigente → `/public/events` 401, descuentos/mapa 200; caché descartada
+- [x] Slice 3 `47b4160` + `32dcbc8` + `a3eae7c` — fin de sesión web al vencer el token (toast, una vez), 401 sin reintento, error ≠ vacío con «Reintentar» dirigido, subcategoría elegida sin umbral ≥5
+- [x] Slice 4 `b399e3c` — regresiones 12 áreas (HTTP+DB 19, web 48)
+- [x] Slice 5 — regresión 34/34, 4 builds PASS, docs
+- [ ] Producción: confirmar en DevTools `/public/events` → 401 `Invalid or expired token` antes del deploy (workaround: cerrar sesión e iniciar de nuevo)
+- [ ] Producción: consulta read-only de drift (perfiles ACTIVE sin evento público aprobado) — cierre §8
+- [ ] (Preexistente) `/public/category-banners` sin filtro de perfil ACTIVE ni gate «Próximamente»
+- [ ] (Preexistente) chips de subcategorías muestran «Todavía no hay subcategorías» cuando `/public/subcategories` falla
+- [ ] (Decisión de producto) alinear duración de sesión NextAuth con el token de API o agregar refresh token
+
+---
+
 ## V3.4 — Etapa 3 — Caché, actualizaciones PWA y experiencia de instalación
 
 Auditoría: [`V3_4_E3_CACHE_PWA_AUDIT.md`](../audits/V3_4_E3_CACHE_PWA_AUDIT.md) · Cierre: [`V3_4_E3_CACHE_PWA_UPDATES_CLOSING.md`](../audits/V3_4_E3_CACHE_PWA_UPDATES_CLOSING.md) · local, **sin push / sin deploy / sin migrations / sin cambios de Nginx**
