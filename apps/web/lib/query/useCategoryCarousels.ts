@@ -179,10 +179,11 @@ export function useCategoryCarousels(
     const exploreSeeMore = (subcategoryId?: string) =>
       getCategoryExploreHref(category, subcategoryId ? { subcategoryId } : undefined);
 
+    // The ≥5 threshold only gates the extra per-subcategory rails of the landing; a subcategory the
+    // visitor picked shows every eligible item. El umbral no aplica a la subcategoría elegida.
     if (filterMode && activeSubcategory) {
       const items = filteredQuery.data ?? [];
       if (!filteredQuery.isLoading && items.length === 0) return [];
-      if (!filteredQuery.isLoading && !shouldRenderSubcategoryRail(items.length)) return [];
       return [
         {
           id: `subcategory-${activeSubcategory.id}`,
