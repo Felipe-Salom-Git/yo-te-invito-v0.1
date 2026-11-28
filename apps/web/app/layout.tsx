@@ -5,6 +5,7 @@ import { Navbar } from '@/components';
 import { RouteAwareFooter } from '@/components/RouteAwareFooter';
 import { SiteOrganizationJsonLd } from '@/components/seo/SiteOrganizationJsonLd';
 import { BRAND_FAVICON_SIZE, BRAND_FAVICON_SRC, OG_SHARE_METADATA } from '@/lib/seo/brandAssets';
+import { PWA_INSTALL_CAPTURE_SCRIPT } from '@/lib/pwa/pwaInstall';
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://yoteinvito.club';
 const SITE_DESCRIPTION =
@@ -32,9 +33,10 @@ export const metadata: Metadata = {
   icons: {
     icon: [{ url: BRAND_FAVICON_SRC, type: 'image/png', sizes: BRAND_FAVICON_SIZE }],
     shortcut: BRAND_FAVICON_SRC,
-    apple: [{ url: BRAND_FAVICON_SRC, type: 'image/png', sizes: BRAND_FAVICON_SIZE }],
+    apple: [{ url: '/pwa/apple-touch-icon.png', type: 'image/png', sizes: '180x180' }],
   },
   manifest: '/manifest.json',
+  appleWebApp: { title: 'Yo Te Invito' },
 };
 
 export default function RootLayout({
@@ -51,6 +53,7 @@ export default function RootLayout({
             __html: `(function(){try{var d=document.documentElement;d.classList.add('dark');d.removeAttribute('data-theme');if(localStorage.getItem('yti:theme')==='light')localStorage.removeItem('yti:theme');}catch(e){}})();`,
           }}
         />
+        <script dangerouslySetInnerHTML={{ __html: PWA_INSTALL_CAPTURE_SCRIPT }} />
       </head>
       <body className="flex min-h-screen flex-col bg-bg text-text antialiased">
         <Providers>

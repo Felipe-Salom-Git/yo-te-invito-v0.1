@@ -1,29 +1,18 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Button, useToast } from '@/components';
 
 const SCANNER_URL =
   process.env.NEXT_PUBLIC_SCANNER_APP_URL ?? 'http://localhost:3002/door';
 
-type BeforeInstallPromptEvent = Event & {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
-};
-
+/**
+ * The scanner is a separate origin: a browser prompt captured here would install Yo Te Invito, not the
+ * scanner. Install instructions only; the scanner app offers its own prompt once opened.
+ */
 export function ScannerPwaCta({ className = '' }: { className?: string }) {
   const { addToast } = useToast();
-  const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
   const [showInstructions, setShowInstructions] = useState(false);
-
-  useEffect(() => {
-    const handler = (e: Event) => {
-      e.preventDefault();
-      setInstallEvent(e as BeforeInstallPromptEvent);
-    };
-    window.addEventListener('beforeinstallprompt', handler);
-    return () => window.removeEventListener('beforeinstallprompt', handler);
-  }, []);
 
   const copyLink = useCallback(async () => {
     try {
@@ -33,16 +22,6 @@ export function ScannerPwaCta({ className = '' }: { className?: string }) {
       addToast('No se pudo copiar. Abrí el scanner y copiá la URL del navegador.', 'error');
     }
   }, [addToast]);
-
-  const installPwa = useCallback(async () => {
-    if (installEvent) {
-      await installEvent.prompt();
-      await installEvent.userChoice;
-      setInstallEvent(null);
-      return;
-    }
-    setShowInstructions((v) => !v);
-  }, [installEvent]);
 
   return (
     <section
@@ -62,8 +41,14 @@ export function ScannerPwaCta({ className = '' }: { className?: string }) {
         >
           Abrir Scanner
         </a>
-        <Button type="button" variant="secondary" size="sm" onClick={() => void installPwa()}>
-          {installEvent ? 'Instalar Scanner PWA' : 'Cómo instalar'}
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          aria-expanded={showInstructions}
+          onClick={() => setShowInstructions((v) => !v)}
+        >
+          Cómo instalar
         </Button>
         <Button type="button" variant="secondary" size="sm" onClick={() => void copyLink()}>
           Copiar link

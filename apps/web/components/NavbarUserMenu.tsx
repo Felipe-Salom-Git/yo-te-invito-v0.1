@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect, useId } from 'react';
+import { Fragment, useState, useRef, useEffect, useId } from 'react';
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
 import { useRole } from '@/hooks/useRole';
@@ -11,6 +11,7 @@ import { useMeNotificationsUnread, useMeAccount } from '@/lib/query/me-portal';
 import { getUserMenuLoggedInItems } from '@/lib/navigation/userNavConfig';
 import { navFocusRing, navTouchTarget } from '@/lib/navigation/navA11yClasses';
 import { UserReviewerAvatar } from '@/components/reviews/UserReviewerAvatar';
+import { PwaInstallButton } from '@/components/pwa/PwaInstallButton';
 
 const menuLinkClass = `block px-3 py-2.5 text-sm text-text transition-colors hover:bg-bg-muted ${navFocusRing}`;
 
@@ -185,15 +186,23 @@ export function NavbarUserMenu() {
                     {email}
                   </div>
                   {menuItems.map((item) => (
-                    <Link
-                      key={item.id}
-                      href={item.href}
-                      role="menuitem"
-                      className={`${menuLinkClass}${item.id === 'logout' ? ' mt-1 border-t border-border' : ''}`}
-                      onClick={() => setOpen(false)}
-                    >
-                      {item.label}
-                    </Link>
+                    <Fragment key={item.id}>
+                      {item.id === 'logout' ? (
+                        <PwaInstallButton
+                          appearance="menuitem"
+                          nativeOnly
+                          onAction={() => setOpen(false)}
+                        />
+                      ) : null}
+                      <Link
+                        href={item.href}
+                        role="menuitem"
+                        className={`${menuLinkClass}${item.id === 'logout' ? ' mt-1 border-t border-border' : ''}`}
+                        onClick={() => setOpen(false)}
+                      >
+                        {item.label}
+                      </Link>
+                    </Fragment>
                   ))}
                 </div>,
                 document.body,

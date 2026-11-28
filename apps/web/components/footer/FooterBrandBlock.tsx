@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Logo } from '@/components/brand/Logo';
 import { FOOTER_INSTITUTIONAL_COPY } from '@/lib/navigation/footerPublicConfig';
 import { navFocusRing } from '@/lib/navigation/navA11yClasses';
+import { PwaInstallButton } from '@/components/pwa/PwaInstallButton';
 
 export function FooterBrandBlock() {
   return (
@@ -23,6 +24,7 @@ export function FooterBrandBlock() {
         </span>
       </Link>
       <p className="text-sm leading-relaxed text-text/85">{FOOTER_INSTITUTIONAL_COPY}</p>
+      <PwaInstallButton />
     </div>
   );
 }
