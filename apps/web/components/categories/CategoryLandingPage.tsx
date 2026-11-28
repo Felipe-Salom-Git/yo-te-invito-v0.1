@@ -15,6 +15,7 @@ import { toContentMainCategory } from '@/lib/categories/categoryLandingConfig';
 import { RENTAL_CATEGORY_EMPTY_MESSAGE } from '@/lib/rentals/publicCopy';
 import { RentalProviderContactCta } from '@/components/rentals/RentalProviderContactCta';
 import { GastroDiscountsRail } from '@/components/gastro/GastroDiscountsRail';
+import { GastroMapEntryLink } from '@/components/gastro/map/GastroMapEntryLink';
 import { EventDiscoveryContent } from '@/components/events/discovery/EventDiscoveryContent';
 
 export interface CategoryLandingPageProps {
@@ -81,6 +82,8 @@ export function CategoryLandingPage({ category, subcategorySlug }: CategoryLandi
         activeSlug={subcategorySlug}
         isLoading={subcategoriesLoading}
       />
+
+      {category === 'gastro' ? <GastroMapEntryLink /> : null}
 
       <div id="category-content" className="mt-4 w-full overflow-visible sm:mt-5">
         {discountsSubcategoryMode ? (
