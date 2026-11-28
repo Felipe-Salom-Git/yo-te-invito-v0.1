@@ -1,8 +1,19 @@
 # Yo Te Invito — Next Chat Handoff
 
-**Actualizado:** 2026-11-02 (G12.1 + G12.2 pusheados en `2cba2db`, sin deploy; G12.3 + G12.4 COMPLETE local, sin push/deploy; G10 + G11 desplegados según el operador) · Rama: `feat/v1-s03-api-foundation` · HEAD: ver `git log -1`
+**Actualizado:** 2026-11-28 (V3.4 Etapa 1 COMPLETE local, sin push/deploy; G12.1 + G12.2 pusheados en `2cba2db`, sin deploy; G12.3 + G12.4 COMPLETE local, sin push/deploy; G10 + G11 desplegados según el operador) · Rama: `feat/v1-s03-api-foundation` · HEAD: ver `git log -1`
 
-Punto de entrada operativo para **V3.3**. Detalle completo: `AI_ENTRYPOINT.md`, `PROJECT_CONTEXT.md`, `CONTEXT_PENDIENTES.md`.
+Punto de entrada operativo para **V3.3 / V3.4**. Detalle completo: `AI_ENTRYPOINT.md`, `PROJECT_CONTEXT.md`, `CONTEXT_PENDIENTES.md`.
+
+---
+
+## 0. V3.4 — estado
+
+| Etapa | Estado |
+|-------|--------|
+| **E1 — QR gastronómicos sin límite comercial** | ✅ **COMPLETE** local, **sin push/deploy** — commits `8a0ab42` (auditoría), `5d020dd` (cupo eliminado), `c992b07` (UX), `dc6df89` (tests) + cierre — [`V3_4_E1_GASTRO_UNLIMITED_QR_CLOSING.md`](../audits/V3_4_E1_GASTRO_UNLIMITED_QR_CLOSING.md). Cada solicitud de un descuento público gastro emite un QR nuevo (sin tope por email). **Migration relajante `20261128120000_gastro_claim_unlimited_requests`** (quita el único `(discountId, email)`, agrega `requestKey` + único `(discountId, email, requestKey)`), aplicada solo en local → repo en **115**. Idempotencia por submit (`requestKey`), ventana antiabuso 20 / 15 min por email (429). Sin cambios: elegibilidad, vigencia, un uso por QR, scanner, shortCode, cortesías, métricas, G10. Tests 57 + 22 (DB) + 13 + regresión 87/87 + HTTP scanner 11/11; 4 builds PASS |
+| **E2** | ⏸ **Esperando confirmación del operador** — no iniciar sin instrucción |
+
+**Reglas V3.4-E1 a respetar:** no reintroducir un único `(discountId, email)`; deduplicar solo por `requestKey`; la ventana antiabuso es protección técnica, no cupo comercial; las solicitudes nunca crean `GastroDiscountValidation` ni importes; cortesías y Actividades conservan su unicidad por email.
 
 ---
 
@@ -104,7 +115,7 @@ User → Next.js → ApiRepository → NestJS Controller → Service → Prisma 
 | Procesos | systemd: `yti-web` (:3000), `yti-api` (:3001), `yti-scanner` (:3002) |
 | Dominios | `yoteinvito.club`, `api.yoteinvito.club`, `scanner.yoteinvito.club` |
 
-**Migraciones:** solo `npx prisma migrate deploy` en producción. **G12.1 agrega la 113** (`20261102150000_review_dispute_gastro_scope`) y **G12.2 la 114** (`20261102170000_event_gastro_promo_owner`), ambas aditivas, sin backfill; aplicadas solo en local — pendientes en producción hasta el deploy de G12.1 + G12.2. El repo tenía **112** desde G10.A (`20261102120000_benefit_agreement_discount_scope`, aplicada solo en local; producción en 111 hasta el deploy G10.A+B+C+D). G10.B, G10.C y G10.D no agregan migrations. Producción (deploy G7.10, 2026-10-22) ya reportó 111 encontradas y ninguna pendiente. Local (G8.12, Docker `yo-te-invito-postgres`, `localhost:5433`): `prisma migrate status` → 111 encontradas, schema up to date. **G7.11–G8.13 agregan cero migrations.** Las de Etapa 3–9 y G3/G4 forman parte de esas 111 (ya no están “sin aplicar” en el Postgres local).
+**Migraciones:** solo `npx prisma migrate deploy` en producción. **V3.4-E1 agrega la 115** (`20261128120000_gastro_claim_unlimited_requests`, relajante: quita un único; sin backfill; rollback de schema = forward-fix), aplicada solo en local. **G12.1 agrega la 113** (`20261102150000_review_dispute_gastro_scope`) y **G12.2 la 114** (`20261102170000_event_gastro_promo_owner`), ambas aditivas, sin backfill; aplicadas solo en local — pendientes en producción hasta el deploy de G12.1 + G12.2. El repo tenía **112** desde G10.A (`20261102120000_benefit_agreement_discount_scope`, aplicada solo en local; producción en 111 hasta el deploy G10.A+B+C+D). G10.B, G10.C y G10.D no agregan migrations. Producción (deploy G7.10, 2026-10-22) ya reportó 111 encontradas y ninguna pendiente. Local (G8.12, Docker `yo-te-invito-postgres`, `localhost:5433`): `prisma migrate status` → 111 encontradas, schema up to date. **G7.11–G8.13 agregan cero migrations.** Las de Etapa 3–9 y G3/G4 forman parte de esas 111 (ya no están “sin aplicar” en el Postgres local).
 
 Runbook: `docs/deploy/DONWEB_PRODUCTION_RUNBOOK.md`.
 
@@ -429,6 +440,9 @@ pnpm --filter api run test:scanner-manual-short-code
 pnpm --filter api run test:gastro-courtesy-portal
 pnpm --filter api run test:admin-gastro-courtesy
 pnpm --filter api run test:gastro-courtesy-accounting   # incluye escenarios en PostgreSQL real (NOT RUN si no hay DB)
+pnpm --filter api run test:gastro-unlimited-claims       # V3.4-E1
+pnpm --filter api run test:v34-gastro-unlimited-claims-db   # V3.4-E1, PostgreSQL real
+pnpm --filter api run test:web-gastro-another-qr         # V3.4-E1
 ```
 
 `test:activity-coupon-scan` PASS = dispatch/unit scope, **≠** DB integration.  
@@ -439,6 +453,8 @@ pnpm --filter api run test:gastro-courtesy-accounting   # incluye escenarios en 
 
 ## 21. Próximo paso recomendado
 
+- **V3.4 Etapa 2:** solo con confirmación explícita del operador.
+- **V3.4-E1:** completo local (`8a0ab42`…cierre), **sin push/deploy**. Cuando el operador lo indique: push (sin force) + deploy con `shared` build antes de la API y **`npx prisma migrate deploy`** (migration 115, junto con 113/114 si aún no están en producción). Después QA manual de [`V3_4_E1_GASTRO_UNLIMITED_QR_CLOSING.md`](../audits/V3_4_E1_GASTRO_UNLIMITED_QR_CLOSING.md) §7.
 - **G12.3 + G12.4:** completos local (commits `9cfd88b`…cierre G12.4), **sin push/deploy, sin migrations**. Cuando el operador lo indique: push (sin force) + deploy web/API junto con G12.1 + G12.2. Después QA manual de [`V3_3_G12_4_EVENT_LOCATION_PICKER_CLOSING.md`](../audits/V3_3_G12_4_EVENT_LOCATION_PICKER_CLOSING.md).
 - **G12.1 + G12.2:** completos en código, pusheados (`2cba2db`), sin deploy. Cuando el operador lo indique: deploy con `shared` build antes de la API y **`npx prisma migrate deploy`** (2 migrations aditivas). Después QA manual de [`V3_3_G12_1_UX_REVIEWS_METRICS_CLOSING.md`](../audits/V3_3_G12_1_UX_REVIEWS_METRICS_CLOSING.md) y [`V3_3_G12_2_GASTRO_PROMOTIONAL_EVENTS_CLOSING.md`](../audits/V3_3_G12_2_GASTRO_PROMOTIONAL_EVENTS_CLOSING.md). Decisión pendiente del operador: habilitar Eventos al público (`event` «comingSoon»).
 - **G11 (visual/UX):** completo en código, sin migrations ni cambios de API; viaja con el próximo deploy web (puede ir junto con G10 A+B+C+D o después). Post-deploy: QA manual de [`V3_3_G11_VISUAL_UX_CLOSING.md`](../audits/V3_3_G11_VISUAL_UX_CLOSING.md).

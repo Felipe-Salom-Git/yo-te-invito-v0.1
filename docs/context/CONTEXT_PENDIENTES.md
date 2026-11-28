@@ -4,9 +4,25 @@ Lista viva de **pendientes y mejoras**. Marcá con `[x]` lo completado.
 
 **Convención:** `- [ ]` pendiente · `- [x]` hecho
 
-**Rama activa:** `feat/v1-s03-api-foundation` · HEAD: ver `git log -1` (2026-11-02)
+**Rama activa:** `feat/v1-s03-api-foundation` · HEAD: ver `git log -1` (2026-11-28)
 
 **Handoff nuevo chat:** [`NEXT_CHAT_HANDOFF.md`](./NEXT_CHAT_HANDOFF.md)
+
+---
+
+## V3.4 — Etapa 1 — QR gastronómicos sin límite comercial
+
+Auditoría: [`V3_4_E1_GASTRO_QR_LIMITS_AUDIT.md`](../audits/V3_4_E1_GASTRO_QR_LIMITS_AUDIT.md) · Cierre: [`V3_4_E1_GASTRO_UNLIMITED_QR_CLOSING.md`](../audits/V3_4_E1_GASTRO_UNLIMITED_QR_CLOSING.md) · local, **sin push / sin deploy**
+
+- [x] E1.1 `8a0ab42` — auditoría: 15 límites clasificados (3 comerciales: único `(discountId, email)`, reutilización del claim activo, error tras usar/vencer/cancelar)
+- [x] E1.2 `5d020dd` — cada solicitud = QR nuevo; migration relajante `20261128120000_gastro_claim_unlimited_requests` (aplicada **solo en local**); `requestKey` por submit (único `(discountId, email, requestKey)`, concurrencia segura); ventana antiabuso 20 / 15 min por email (429)
+- [x] E1.3 `c992b07` — «Solicitar otro QR de este descuento» en `/descuentos/reclamo/:claimId` (solo `PUBLIC_REQUEST`); `QrPreparingOverlay` intacto
+- [x] E1.4 `dc6df89` — `test:gastro-unlimited-claims` 57/57, `test:v34-gastro-unlimited-claims-db` 22/22 (PostgreSQL), `test:web-gastro-another-qr` 13/13; regresión 87/87 + `test:gastro-discount-scan` HTTP 11/11
+- [x] E1.5 — cierre + docs; builds shared/api/web/scanner PASS
+- [ ] Push + deploy con la migration 115 (`migrate deploy`, `shared` antes de la API) cuando el operador lo indique
+- [ ] QA manual post-deploy (lista en el cierre §7)
+- Nota: la ventana antiabuso es en memoria y por proceso (válido con un solo proceso `yti-api`)
+- Nota (preexistente, no V3.4): el Postgres local registra `20260324103000_referrer_self_onboarding_fields`, ausente en el repo; no se tocó
 
 ---
 

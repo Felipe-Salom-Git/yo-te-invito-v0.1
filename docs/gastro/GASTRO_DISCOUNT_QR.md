@@ -24,7 +24,7 @@ yti:gastro-discount:v1:clx9abc123456789:8f3a2b1c9d0e4f5a6b7c8d9e0f1a2b3c
 
 | Origen | Tabla / campo | Uso |
 |--------|----------------|-----|
-| Reclamo público (`POST …/claim`) | `GastroDiscountClaim.qrToken` | QR **único por email** — validación en puerta (Slice 5) |
+| Reclamo público (`POST …/claim`) | `GastroDiscountClaim.qrToken` | QR **único por solicitud** (V3.4-E1: sin tope por email) — un uso en puerta (Slice 5) |
 | Aprobación admin | `GastroDiscount.qrToken` | QR **maestro** del ticket (email al local, referencia) |
 
 Ambos usan el mismo formato v1; la API resuelve tenant y local por `discountId`.
@@ -54,6 +54,21 @@ yti:gastro-discount|<tenantId>|<eventId>|<discountId>|<token>
 2. Admin aprueba → `ACTIVE` + `GastroDiscount.qrToken` (24 bytes hex)
 3. Usuario reclama en `/descuentos/:id` → `GastroDiscountClaim` + payload v1 con `claim.qrToken`
 4. Email / vista `/descuentos/reclamo/:claimId` muestran imagen QR con payload v1
+
+### V3.4-E1 — solicitudes sin tope comercial
+
+- Cada solicitud deliberada emite un claim/QR **nuevo** (aunque el mismo email tenga otro
+  activo, usado, vencido o cancelado). Ya no existe el único `(discountId, email)`
+  (migration `20261128120000_gastro_claim_unlimited_requests`).
+- Body opcional `requestKey` (UUID por submit, `gastroClaimRequestKeySchema`): misma clave +
+  mismo descuento + mismo email ⇒ mismo claim, sin reenviar el email (único
+  `(discountId, email, requestKey)`, seguro ante concurrencia).
+- Ventana antiabuso: 20 solicitudes / 15 min por email normalizado ⇒ HTTP 429
+  (`gastro-claim-request.util.ts`). Los replays no consumen.
+- Sin cambios: elegibilidad, vigencia, un uso por QR, scanner, shortCode, cortesías
+  (`(courtesyCampaignId, email)` sigue único), métricas y contabilidad G10.
+- La vista del claim expone `discountId`; la página del cupón ofrece «Solicitar otro QR».
+- Cierre: `docs/audits/V3_4_E1_GASTRO_UNLIMITED_QR_CLOSING.md`.
 
 ## Slice 5 — validación en puerta (implementado)
 
@@ -112,6 +127,9 @@ texto y formato que el email («Código para ingresar manualmente», `XXX-XXX`):
 pnpm --filter api run test:web-qr-short-code
 pnpm --filter api run test:gastro-discount-qr
 pnpm --filter api run test:gastro-discount-scan   # API en :3001 + DEV_AUTH
+pnpm --filter api run test:gastro-unlimited-claims
+pnpm --filter api run test:v34-gastro-unlimited-claims-db   # PostgreSQL local
+pnpm --filter api run test:web-gastro-another-qr
 ```
 
 ## Smokes sugeridos
