@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { signOut } from 'next-auth/react';
 import { useQuery } from '@tanstack/react-query';
 import {
   PageContainer,
@@ -90,9 +91,13 @@ export default function MeAccountPage() {
       { currentPassword, newPassword },
       {
         onSuccess: () => {
-          addToast('Contraseña actualizada', 'success');
+          addToast(
+            'Contraseña actualizada. Iniciá sesión nuevamente con tu nueva contraseña.',
+            'success',
+          );
           setCurrentPassword('');
           setNewPassword('');
+          void signOut({ callbackUrl: '/login' });
         },
         onError: (err) => addToast(getErrorMessage(err), 'error'),
       },

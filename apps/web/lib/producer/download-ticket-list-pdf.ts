@@ -1,13 +1,9 @@
-import { getSession } from 'next-auth/react';
+import { getFreshWebAccessToken } from '@/lib/auth/clientRefreshCoordinator';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:3001';
 
 export async function downloadProducerTicketListPdf(eventId: string): Promise<void> {
-  const session = await getSession();
-  const token = (session?.user as { accessToken?: string } | undefined)?.accessToken;
-  const userId =
-    (session?.user as { userId?: string; id?: string } | undefined)?.userId ??
-    (session?.user as { id?: string } | undefined)?.id;
+  const { token, userId } = await getFreshWebAccessToken();
 
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;

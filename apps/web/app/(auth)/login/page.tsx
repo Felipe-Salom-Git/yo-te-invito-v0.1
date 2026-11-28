@@ -9,7 +9,6 @@ import {
   AUTH_LOGIN_USER_MESSAGES,
 } from '@yo-te-invito/shared';
 import type { Role } from '@yo-te-invito/shared';
-import { attemptCredentialsLogin } from '@/lib/auth/login-api';
 import { Button, Input, Card, CardHeader, CardContent } from '@/components';
 import { Logo } from '@/components/brand/Logo';
 import { EmailInboxNotice } from '@/components/ux/EmailInboxNotice';
@@ -50,17 +49,6 @@ function LoginForm() {
     const email = (formData.get('email') as string)?.trim()?.toLowerCase() ?? '';
     const password = (formData.get('password') as string) ?? '';
 
-    const preflight = await attemptCredentialsLogin(email, password);
-    if (!preflight.ok) {
-      if (preflight.code === AUTH_LOGIN_ERROR_CODES.EMAIL_NOT_VERIFIED) {
-        setUnverifiedEmail(email);
-        setError(preflight.message || AUTH_LOGIN_USER_MESSAGES.emailNotVerified);
-      } else {
-        setError(AUTH_LOGIN_USER_MESSAGES.invalidCredentials);
-      }
-      return;
-    }
-
     const res = await signIn('credentials', {
       email,
       password,
@@ -68,7 +56,14 @@ function LoginForm() {
     });
 
     if (res?.error) {
-      setError(AUTH_LOGIN_USER_MESSAGES.invalidCredentials);
+      if (res.error === AUTH_LOGIN_ERROR_CODES.EMAIL_NOT_VERIFIED) {
+        setUnverifiedEmail(email);
+        setError(AUTH_LOGIN_USER_MESSAGES.emailNotVerified);
+      } else if (res.error === 'ACCOUNT_INACTIVE') {
+        setError('Tu cuenta se encuentra suspendida o inactiva.');
+      } else {
+        setError(AUTH_LOGIN_USER_MESSAGES.invalidCredentials);
+      }
       return;
     }
 

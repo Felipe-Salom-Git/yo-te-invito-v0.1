@@ -1,11 +1,16 @@
 'use client';
 
-import { createContext, useContext, useMemo } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef } from 'react';
 import { useSession } from 'next-auth/react';
 import type { Repositories } from './interfaces';
 import { ApiRepository } from './ApiRepository';
 import { ApiClient } from '@/lib/api/client';
 import { API_SESSION_REJECTED_EVENT } from '@/lib/auth/apiSessionExpiry';
+import {
+  readLatestCoordinatedAccessToken,
+  requestWebTokenRefresh,
+  syncCoordinatorFromSession,
+} from '@/lib/auth/clientRefreshCoordinator';
 
 function notifyApiSessionRejected() {
   window.dispatchEvent(new Event(API_SESSION_REJECTED_EVENT));
@@ -24,22 +29,38 @@ export function RepositoriesProvider({
 }) {
   const sessionState = useSession();
   const session = sessionState?.data ?? null;
+  const sessionRef = useRef(session);
+  const updateRef = useRef(sessionState?.update);
+
+  sessionRef.current = session;
+  updateRef.current = sessionState?.update;
+
+  useEffect(() => {
+    syncCoordinatorFromSession(session);
+  }, [session]);
 
   const value = useMemo(() => {
     if (reposProp) return reposProp;
     const client = new ApiClient({
       baseUrl: API_BASE,
-      getAuth: async () => ({
-        token: (session?.user as { accessToken?: string })?.accessToken ?? null,
-        userId:
-          (session?.user as { userId?: string })?.userId ??
-          (session?.user as { id?: string })?.id ??
-          null,
-      }),
+      getAuth: async () => {
+        const current = sessionRef.current;
+        const sessionToken = current?.user?.accessToken ?? null;
+        return {
+          token: readLatestCoordinatedAccessToken(sessionToken),
+          userId: current?.user?.userId ?? current?.user?.id ?? null,
+        };
+      },
+      refreshAuth: async ({ reason, staleToken }) =>
+        requestWebTokenRefresh({
+          reason,
+          staleToken,
+          updateSession: updateRef.current,
+        }),
       onBearerRejected: notifyApiSessionRejected,
     });
     return new ApiRepository({ client, defaultTenantId: 'tenant-demo' });
-  }, [reposProp, session]);
+  }, [reposProp]);
 
   return (
     <RepositoriesContext.Provider value={value}>

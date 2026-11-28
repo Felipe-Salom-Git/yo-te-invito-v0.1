@@ -1,13 +1,12 @@
-import { getSession } from 'next-auth/react';
 import type { AdminReviewsReportExportQuery } from '@yo-te-invito/shared';
+import { getFreshWebAccessToken } from '@/lib/auth/clientRefreshCoordinator';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:3001';
 
 export async function downloadAdminReviewsReportCsv(
   query: AdminReviewsReportExportQuery,
 ): Promise<void> {
-  const session = await getSession();
-  const token = (session?.user as { accessToken?: string } | undefined)?.accessToken;
+  const { token } = await getFreshWebAccessToken();
   if (!token) {
     throw new Error('Debés iniciar sesión como administrador.');
   }

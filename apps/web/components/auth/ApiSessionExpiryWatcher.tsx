@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 import { signOut, useSession } from 'next-auth/react';
+import { WEB_PROACTIVE_REFRESH_MARGIN_MS } from '@yo-te-invito/shared';
 import { useToast } from '@/components/ui/Toast';
 import {
   API_SESSION_EXPIRED_TOAST,
@@ -9,56 +10,117 @@ import {
   MAX_TIMER_DELAY_MS,
   msUntilApiTokenExpiry,
 } from '@/lib/auth/apiSessionExpiry';
+import {
+  requestWebTokenRefresh,
+  subscribeWebAuthBroadcast,
+  syncCoordinatorFromSession,
+} from '@/lib/auth/clientRefreshCoordinator';
 
 /**
- * Ends the web session when the API token it carries expires (one timer at `exp`, re-checked when
- * the tab becomes visible) or when the API rejects it. Signing out changes the query identity, so
- * `QueryIdentityReset` refetches everything as a guest. No polling.
+ * V3.4-E3.1 / E3.2 — Renews the short-lived API token transparently before `exp` (one timer +
+ * visibility check, never polling) and ends the web session cleanly with E3.1's toast only when
+ * refresh is definitively unrecoverable or rejected.
  *
- * Cierra la sesión web cuando vence (o la API rechaza) el token de la API. Sin polling: un timer
- * al vencimiento y un chequeo al volver a la pestaña.
+ * Renueva de forma transparente el accessToken antes de vencer (un único timer + chequeo de
+ * visibilidad, sin polling) y cierra sesión sin redirección si la renovación falla definitivamente.
  */
 export function ApiSessionExpiryWatcher() {
-  const { data, status } = useSession();
+  const { data, status, update } = useSession();
   const { addToast } = useToast();
-  const token = (data?.user as { accessToken?: string } | undefined)?.accessToken ?? null;
-  const endedFor = useRef<string | null>(null);
+  const token = data?.user?.accessToken ?? null;
+  const sessionError = data?.error;
+  const endedSessionRef = useRef(false);
+  const updateRef = useRef(update);
+  updateRef.current = update;
 
   const endSession = useCallback(
-    (expiredToken: string) => {
-      if (endedFor.current === expiredToken) return;
-      endedFor.current = expiredToken;
+    (showToast = true) => {
+      if (endedSessionRef.current) return;
+      endedSessionRef.current = true;
       signOut({ redirect: false })
-        .then(() => addToast(API_SESSION_EXPIRED_TOAST, 'info', 6000))
+        .then(() => {
+          if (showToast) {
+            addToast(API_SESSION_EXPIRED_TOAST, 'info', 6000);
+          }
+        })
         .catch(() => {
-          endedFor.current = null;
+          endedSessionRef.current = false;
         });
     },
     [addToast],
   );
 
   useEffect(() => {
+    syncCoordinatorFromSession(data ?? null);
+    if (status === 'authenticated' && token && sessionError !== 'SESSION_EXPIRED') {
+      endedSessionRef.current = false;
+    }
+    if (status === 'authenticated' && sessionError === 'SESSION_EXPIRED') {
+      endSession(true);
+    }
+  }, [data, status, token, sessionError, endSession]);
+
+  useEffect(() => {
+    return subscribeWebAuthBroadcast((msg) => {
+      if (msg.type === 'SESSION_TERMINATED' && status === 'authenticated') {
+        endSession(false);
+      } else if (msg.type === 'TOKEN_REFRESHED' && status === 'authenticated') {
+        void updateRef.current?.();
+      }
+    });
+  }, [status, endSession]);
+
+  useEffect(() => {
     if (status !== 'authenticated' || !token) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const check = () => {
+    let cancelled = false;
+
+    const checkAndRenew = async () => {
       clearTimeout(timer);
       const ms = msUntilApiTokenExpiry(token);
-      if (ms === null) return;
-      if (ms <= 0) {
-        endSession(token);
+      if (ms === null || cancelled) return;
+
+      if (ms <= WEB_PROACTIVE_REFRESH_MARGIN_MS) {
+        const result = await requestWebTokenRefresh({
+          reason: 'watcher',
+          staleToken: token,
+          updateSession: updateRef.current,
+        });
+        if (cancelled) return;
+        if (result.status === 'unrecoverable') {
+          endSession(true);
+          return;
+        }
+        if (result.status === 'transient_failure') {
+          const remainingAfter = msUntilApiTokenExpiry(token) ?? 0;
+          if (remainingAfter <= 0) {
+            timer = setTimeout(() => void checkAndRenew(), 15_000);
+          } else {
+            timer = setTimeout(
+              () => void checkAndRenew(),
+              Math.min(Math.max(remainingAfter, 5_000), 30_000),
+            );
+          }
+        }
         return;
       }
-      timer = setTimeout(check, Math.min(ms, MAX_TIMER_DELAY_MS));
-    };
-    const onRejected = () => endSession(token);
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') check();
+
+      const delay = Math.max(1_000, ms - WEB_PROACTIVE_REFRESH_MARGIN_MS);
+      timer = setTimeout(() => void checkAndRenew(), Math.min(delay, MAX_TIMER_DELAY_MS));
     };
 
-    check();
+    const onRejected = () => endSession(true);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void checkAndRenew();
+      }
+    };
+
+    void checkAndRenew();
     window.addEventListener(API_SESSION_REJECTED_EVENT, onRejected);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
+      cancelled = true;
       clearTimeout(timer);
       window.removeEventListener(API_SESSION_REJECTED_EVENT, onRejected);
       document.removeEventListener('visibilitychange', onVisible);
