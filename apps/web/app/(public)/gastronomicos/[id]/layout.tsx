@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { cache } from 'react';
 import { buildGastroJsonLd } from '@/lib/seo/jsonld';
 import { FALLBACK_OG_IMAGE } from '@/lib/seo/metadata';
+import { PUBLIC_SERVER_FETCH_INIT } from '@/lib/seo/publicServerFetch';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:3001';
 const DEFAULT_TENANT = 'tenant-demo';
@@ -12,13 +13,13 @@ const fetchGastroPublic = cache(async (id: string, tenantId: string): Promise<an
   // Primary: locationId
   const direct = new URL(`/public/gastro-locations/${encodeURIComponent(id)}`, API_BASE);
   direct.searchParams.set('tenantId', tenantId);
-  const res1 = await fetch(direct.toString(), { next: { revalidate: 60 } });
+  const res1 = await fetch(direct.toString(), PUBLIC_SERVER_FETCH_INIT);
   if (res1.ok) return res1.json();
 
   // Fallback: by event id (legacy param naming in some routes)
   const byEvent = new URL(`/public/gastro-locations/by-event/${encodeURIComponent(id)}`, API_BASE);
   byEvent.searchParams.set('tenantId', tenantId);
-  const res2 = await fetch(byEvent.toString(), { next: { revalidate: 60 } });
+  const res2 = await fetch(byEvent.toString(), PUBLIC_SERVER_FETCH_INIT);
   if (res2.ok) return res2.json();
 
   return null;

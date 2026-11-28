@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { PublicContentFreshness } from '@/components/query/PublicContentFreshness';
 
 /**
  * Discovery público (home, explore, categorías, fichas) no debe entrar al
@@ -19,5 +20,10 @@ export default function PublicLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <div className="min-h-full bg-bg text-text">{children}</div>;
+  return (
+    <div className="min-h-full bg-bg text-text">
+      <PublicContentFreshness />
+      {children}
+    </div>
+  );
 }

@@ -21,7 +21,7 @@ they are only counted (`withoutCoordinates`) and shown in a short note.
 ```
 GET /public/gastro-locations/map?tenantId&limit
   → 4 constant queries (2 counts, 1 profile findMany with subcategories/tags, 1 discounts findMany with `in`)
-  → ApiRepository.listMapPoints → useGastroMapPoints (TanStack Query, staleTime 5 min, no refetch on focus)
+  → ApiRepository.listMapPoints → useGastroMapPoints (TanStack Query, staleTime 60 s, public freshness policy)
   → filterGastroMapPoints (client)  → GastroMapStage / GastroMapList / GastroMapCard
 ```
 
@@ -32,6 +32,10 @@ GET /public/gastro-locations/map?tenantId&limit
 - Rating: only when `ratingAvg > 0` and `ratingCount > 0`; shown with the existing `RatingBadge`.
 - `limit` defaults to 500 (max 1000); `truncated` tells the UI when the server cut the list.
 - Filters never hit the API (one cached payload).
+- Freshness (V3.4-E3, `lib/query/publicFreshness.ts`): the payload is refetched on the next visit after 60 s,
+  when the visitor comes back to the tab (only if stale) and after any local edit/approval (mutations mark
+  public queries stale). A local published, edited or archived shows up without clearing any cache; a refetch
+  that removes the selected local just closes its card (selection is resolved against visible ids).
 
 ## Google Maps
 

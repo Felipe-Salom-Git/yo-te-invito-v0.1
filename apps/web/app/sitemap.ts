@@ -1,5 +1,12 @@
 import type { MetadataRoute } from 'next';
 import { PUBLIC_LEGAL_SLUGS } from '@/lib/legal/public-legal-config';
+import { PUBLIC_SERVER_FETCH_INIT } from '@/lib/seo/publicServerFetch';
+
+/**
+ * Built per request: the web build never calls the API (no ECONNREFUSED noise, no sitemap baked
+ * from stale `.next/cache` data). Se genera por request: el build no depende de la API.
+ */
+export const dynamic = 'force-dynamic';
 
 function getBaseUrl(): string {
   const raw = process.env.NEXT_PUBLIC_APP_URL?.trim();
@@ -25,7 +32,7 @@ type PublicGastroLocationsListResponse = {
 
 async function safeFetchJson<T>(url: string): Promise<T | null> {
   try {
-    const res = await fetch(url, { next: { revalidate: 60 } });
+    const res = await fetch(url, PUBLIC_SERVER_FETCH_INIT);
     if (!res.ok) return null;
     return (await res.json()) as T;
   } catch {

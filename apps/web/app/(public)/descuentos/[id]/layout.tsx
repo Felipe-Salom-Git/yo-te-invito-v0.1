@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { cache } from 'react';
 import { FALLBACK_OG_IMAGE, summarize } from '@/lib/seo/metadata';
+import { PUBLIC_SERVER_FETCH_INIT } from '@/lib/seo/publicServerFetch';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:3001';
 const DEFAULT_TENANT = 'tenant-demo';
@@ -13,7 +14,7 @@ const fetchPublishedDiscount = cache(async (discountId: string, tenantId: string
     API_BASE,
   );
   url.searchParams.set('tenantId', tenantId);
-  const res = await fetch(url.toString(), { next: { revalidate: 60 } });
+  const res = await fetch(url.toString(), PUBLIC_SERVER_FETCH_INIT);
   if (!res.ok) return null;
   return res.json() as Promise<{
     title?: string | null;

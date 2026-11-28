@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { cache } from 'react';
 import { buildHotelJsonLd } from '@/lib/seo/jsonld';
 import { FALLBACK_OG_IMAGE } from '@/lib/seo/metadata';
+import { PUBLIC_SERVER_FETCH_INIT } from '@/lib/seo/publicServerFetch';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:3001';
 const DEFAULT_TENANT = 'tenant-demo';
@@ -11,7 +12,7 @@ type Props = { params: Promise<{ id: string }> };
 const fetchPublicHotel = cache(async (id: string) => {
   const url = new URL(`/public/hotel-locations/by-event/${encodeURIComponent(id)}`, API_BASE);
   url.searchParams.set('tenantId', DEFAULT_TENANT);
-  const res = await fetch(url.toString(), { next: { revalidate: 60 } });
+  const res = await fetch(url.toString(), PUBLIC_SERVER_FETCH_INIT);
   if (!res.ok) return null;
   return (await res.json()) as any;
 });

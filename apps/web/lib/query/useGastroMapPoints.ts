@@ -7,8 +7,13 @@ import { publicGastroKeys } from '@/lib/query/keys';
 
 const TENANT_FALLBACK = 'tenant-demo';
 
-/** Map data changes rarely: keep it fresh for a few minutes, no refetch on focus. */
-export const GASTRO_MAP_STALE_TIME_MS = 5 * 60 * 1000;
+/**
+ * V3.4-E3 — The map follows the public freshness policy (`publicFreshness.ts`): a published,
+ * edited or archived local shows up on the next visit, when coming back to the tab, or after a
+ * local edit. One payload, so a refresh is a single cheap request.
+ * El mapa sigue la política pública: se refresca al volver a la pestaña o tras una edición.
+ */
+export const GASTRO_MAP_STALE_TIME_MS = 60_000;
 
 /**
  * V3.4-E2 — The ONE query behind the gastro map. Filters run in the browser over this payload,
@@ -24,6 +29,5 @@ export function useGastroMapPoints() {
     queryFn: () => repos.publicGastro.listMapPoints({ tenantId: t }),
     enabled: !!t,
     staleTime: GASTRO_MAP_STALE_TIME_MS,
-    refetchOnWindowFocus: false,
   });
 }
