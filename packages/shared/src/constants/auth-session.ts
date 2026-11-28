@@ -40,8 +40,14 @@ export const REFRESH_MAX_CONSUMED_HASHES = 32;
 export const WEB_PROACTIVE_REFRESH_MARGIN_MS = 2 * 60 * 1000;
 export const SCANNER_PROACTIVE_REFRESH_MARGIN_MS = 30 * 60 * 1000;
 
-/** Bounded transition sunset for pre-E3.2 JWTs without `sid` (overridable via AUTH_LEGACY_JWT_UNTIL). */
-export const DEFAULT_LEGACY_JWT_WITHOUT_SID_UNTIL_ISO = '2026-12-15T00:00:00.000Z';
+/**
+ * Bounded transition sunset for pre-E3.2 JWTs without `sid` (7d legacy TTL + 1d deploy margin).
+ * Always set `AUTH_LEGACY_JWT_UNTIL` explicitly in production `.env` to `<deploy_utc + 8d>`.
+ */
+export const DEFAULT_LEGACY_JWT_WITHOUT_SID_UNTIL_ISO = '2026-12-06T00:00:00.000Z';
+
+/** Hard ceiling (8 days) from server start so clock skew or misconfiguration cannot leave legacy mode open indefinitely. */
+export const MAX_LEGACY_TRANSITION_HORIZON_MS = 8 * 24 * 60 * 60 * 1000;
 
 /** Maximum lifetime accepted for any legacy JWT without `sid` (7 days + 60 s clock skew). */
 export const MAX_LEGACY_JWT_LIFETIME_SECONDS = 7 * 24 * 60 * 60 + 60;

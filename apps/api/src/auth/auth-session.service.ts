@@ -3,6 +3,7 @@ import {
   HttpStatus,
   Injectable,
   Logger,
+  OnModuleInit,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
@@ -34,6 +35,7 @@ import {
   hashRefreshSecret,
   normalizeStoredHashList,
   parseOpaqueRefreshToken,
+  resolveLegacyJwtWithoutSidSunsetMs,
   resolveSessionTtls,
   timingSafeHashListIncludes,
 } from './auth-session.util';
@@ -75,7 +77,7 @@ const PURGE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
  * Gestión de sesiones `AuthSession` con hashes SHA-256, rotación concurrente y revocación inmediata.
  */
 @Injectable()
-export class AuthSessionService {
+export class AuthSessionService implements OnModuleInit {
   private readonly logger = new Logger(AuthSessionService.name);
   private readonly refreshIpLimiter = new SlidingWindowRateLimiter(
     REFRESH_IP_MAX,
@@ -94,6 +96,24 @@ export class AuthSessionService {
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
   ) {}
+
+  onModuleInit(): void {
+    const effectiveSunsetMs = resolveLegacyJwtWithoutSidSunsetMs();
+    const nowMs = Date.now();
+    const explicitEnv = process.env.AUTH_LEGACY_JWT_UNTIL?.trim();
+    if (nowMs >= effectiveSunsetMs) {
+      this.logger.log(
+        `Legacy sid-less JWT transition CLOSED (cutoff=${new Date(effectiveSunsetMs).toISOString()})`,
+      );
+    } else {
+      const msg = `Legacy sid-less JWT transition ACTIVE until ${new Date(effectiveSunsetMs).toISOString()} (${explicitEnv ? 'AUTH_LEGACY_JWT_UNTIL' : 'default + 8d ceiling'})`;
+      if (!explicitEnv && process.env.NODE_ENV === 'production') {
+        this.logger.warn(`${msg} — set explicit AUTH_LEGACY_JWT_UNTIL in production .env`);
+      } else {
+        this.logger.log(msg);
+      }
+    }
+  }
 
   async issueSessionForUser(params: {
     user: {

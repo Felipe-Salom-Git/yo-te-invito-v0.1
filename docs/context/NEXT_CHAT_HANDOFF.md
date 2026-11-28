@@ -1,6 +1,6 @@
 # Yo Te Invito — Next Chat Handoff
 
-**Actualizado:** 2026-11-28 (V3.4 Etapas 1, 2, 3, Hotfix E3.1 y Etapa 3.2 COMPLETE local, push conjunto pendiente de confirmación, sin deploy; G12.1–G12.4 **desplegados** en producción (deploy G12, migraciones 113 y 114 aplicadas); G10 + G11 desplegados según el operador) · Rama: `feat/v1-s03-api-foundation` · HEAD: ver `git log -1`
+**Actualizado:** 2026-11-28 (V3.4 E1–E3 **desplegados** en producción en `b6e67ff`, incluyendo migración #115; Hotfix E3.1 + Etapa 3.2 + Security Pre-Deploy Review COMPLETE local, sin push ni deploy; única migración pendiente en prod: #116 `20261128150000_auth_refresh_sessions`) · Rama: `feat/v1-s03-api-foundation` · HEAD: ver `git log -1`
 
 Punto de entrada operativo para **V3.3 / V3.4**. Detalle completo: `AI_ENTRYPOINT.md`, `PROJECT_CONTEXT.md`, `CONTEXT_PENDIENTES.md`.
 

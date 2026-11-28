@@ -19,7 +19,7 @@ En E3.1 se detectó y mitigó el desacople entre la cookie de sesión de NextAut
 | # | Condición | Implementación verificada |
 |---|-----------|---------------------------|
 | **1** | **Concurrencia y rotación multi-pestaña / multi-instancia** | Bloqueo `SELECT ... FOR UPDATE` en PostgreSQL + máquina de estados por generación (`generation`, `activeGenerationHashes`, `previousHashes`, `consumedHashes`, `graceUntil = 10s`, tope 5 hermanos) + deduplicación single-flight en servidor Next.js y cliente (`BroadcastChannel` + `localStorage`). Probado con 4 solicitudes simultáneas contra **2 procesos OS separados** de NestJS (`200,200,200,200`, 0 falsas revocaciones). |
-| **2** | **Transición temporal de JWT legacy sin `sid`** | Ventana estrictamente acotada por `AUTH_LEGACY_JWT_UNTIL` (default `2026-12-15T00:00:00.000Z`), tope `(exp - iat) <= 7d + 60s` y corte inmediato por `User.sessionsRevokedAt`. `POST /auth/refresh` rechaza cualquier JWT vencido (`parseOpaqueRefreshToken` exige `<sessionId>.<secret>`). |
+| **2** | **Transición temporal de JWT legacy sin `sid`** | Ventana explícita acotada por `AUTH_LEGACY_JWT_UNTIL` (default `2026-12-06T00:00:00.000Z` + techo duro `<= 8d` desde el arranque del proceso), tope `(exp - iat) <= 7d + 60s`, rechazo de `iat` futuros y corte inmediato por `User.sessionsRevokedAt`. `POST /auth/refresh` rechaza cualquier JWT vencido (`parseOpaqueRefreshToken` exige `<sessionId>.<secret>`). |
 | **3** | **Scanner V3 independiente, busy-safe y offline-safe** | Rutas propias `/api/scanner-auth/{login,refresh,logout}` con cookie `yti_scanner_rt` (`HttpOnly; SameSite=Strict; Path=/api/scanner-auth`). En offline (`!navigator.onLine`) no intenta refresh ni borra `scanner:token` ni `ScannerOfflineDB`. Con `isScannerBusy()` activo posterga el refresh de fondo hasta quedar libre. Al reconectar (`online`), renueva el token **antes** de `POST /scanner/offline-validations/sync`. |
 | **4** | **Revocación y permisos vivos** | `verifyBearerAndLoadActiveUser` (usado por `JwtOrDevAuthGuard` y `OptionalJwtOrDevAuthGuard`), `AuthService.login`, `findOrCreateFromGoogle` y `AuthSessionService.refreshSession` validan `User.status === 'ACTIVE'`, `deletedAt === null`, `Tenant.isActive`, `ScannerAccount.isActive` y resuelven `role` y `tenantId` actuales desde PostgreSQL en cada request y refresh. |
 | **5** | **Seguridad del refresh token** | PostgreSQL almacena únicamente hashes SHA-256 hex de 64 caracteres (`timingSafeEqual`). En Web el `refreshToken` vive solo dentro del JWE cifrado `HttpOnly` de NextAuth (`session()` elimina cualquier propiedad `refreshToken`). En Scanner vive solo en la cookie `HttpOnly` `yti_scanner_rt` con validación CSRF (`X-YTI-Scanner-Auth: 1` + `Origin`). Techo duro `absoluteExpiresAt` no extensible (30d Web / 14d Scanner). |
@@ -91,31 +91,36 @@ Limpieza automática: `@Cron(CronExpression.EVERY_DAY_AT_3AM)` en `AuthSessionSe
 > **No ejecutado por el agente.** Ejecutar únicamente cuando el operador autorice el deploy.
 
 ### Variables de entorno a verificar antes del deploy
-- **Sin secretos obligatorios nuevos:** E3.2 reutiliza `JWT_SECRET` (API) y `NEXTAUTH_SECRET` (Web).
-- **Opcionales con defaults seguros:**
-  - `AUTH_LEGACY_JWT_UNTIL=2026-12-15T00:00:00.000Z` (ajustar en `apps/api/.env` a `fecha_deploy + 8 días` para cerrar la ventana legacy exactamente tras expirar los últimos JWTs de 7 días previos al deploy).
-  - `AUTH_WEB_ACCESS_TTL_SECONDS=900`, `AUTH_SCANNER_ACCESS_TTL_SECONDS=43200`, `AUTH_REFRESH_GRACE_MS=10000`.
+- **Requeridas en producción:** `JWT_SECRET` (`>= 32` caracteres reales; `AuthModule` aborta el arranque en `NODE_ENV=production` si falta o usa placeholder) y `NEXTAUTH_SECRET` en `apps/web`. Si se habilita login con Google, `GOOGLE_CLIENT_ID` debe estar definido también en `apps/api/.env` (`POST /auth/google` falla cerrado `503` si no está configurado). `DEV_AUTH_ENABLED` se ignora forzosamente en `NODE_ENV=production`.
+- **Transición legacy explícita (recomendado fijar en `apps/api/.env`):**
+  - `AUTH_LEGACY_JWT_UNTIL=$(date -u -d '+8 days' +%Y-%m-%dT%H:%M:%SZ)` (default `2026-12-06T00:00:00.000Z`, además acotado por techo duro de máx. 8 días desde el inicio del proceso para evitar ventanas prolongadas por error de configuración o reloj).
+  - Opcionales con defaults: `AUTH_WEB_ACCESS_TTL_SECONDS=900`, `AUTH_SCANNER_ACCESS_TTL_SECONDS=43200`, `AUTH_REFRESH_GRACE_MS=10000`.
 
-### Orden exacto de despliegue (cero downtime de sesiones activas)
-1. **Backup preventivo de PostgreSQL** (`pg_dump -Fc` del esquema/base `yo_te_invito`).
+### Orden exacto de despliegue (cero downtime y ventana mixta mínima)
+> **Estado real de producción confirmado (`b6e67ff`):** V3.4 E1, E2 y E3 **ya están desplegados en producción**, incluyendo la migración `20261128120000_gastro_claim_unlimited_requests` (#115). Por lo tanto, **únicamente falta aplicar 1 migración en producción:** `20261128150000_auth_refresh_sessions` (#116).
+
+1. **Backup preventivo de PostgreSQL** (`pg_dump -Fc` de `yo_te_invito`).
 2. **Verificar estado de migraciones antes de aplicar:**
    - `pnpm --filter api exec prisma migrate status`
-   - Confirmar que solo figuren las migraciones aditivas esperadas de V3.4 (`20261128120000_gastro_claim_unlimited_requests` si E1 aún no fue desplegada, y `20261128150000_auth_refresh_sessions`). **STOP** si aparece drift inesperado.
-3. **Compilar `packages/shared` primero:**
+   - Confirmar que **únicamente** figure pendiente `20261128150000_auth_refresh_sessions` (#116). **STOP** inmediato si aparece otra migración pendiente o error de conexión.
+3. **Compilar los 4 paquetes ANTES de reiniciar servicios (evita ventana mixta entre API nueva y Web/Scanner viejos):**
    - `pnpm --filter shared run build`
-4. **Aplicar migración aditiva en PostgreSQL y compilar API:**
-   - `pnpm --filter api exec prisma migrate deploy`
    - `pnpm --filter api run build`
-   - Reiniciar `yti-api` (`systemctl restart yti-api`) y verificar `curl -fsS https://api.yoteinvito.club/health`.
-   - *Compatibilidad durante la ventana de rolling restart:* la API nueva acepta temporalmente los JWTs legacy sin `sid` aún vigentes de clientes Web/Scanner previos al build nuevo, evitando desconexiones bruscas mientras se despliegan Web y Scanner.
-5. **Compilar y reiniciar Web (`apps/web`) y Scanner (`apps/scanner`):**
-   - Si E3 viaja en el mismo deploy: `rm -rf apps/web/.next/cache/fetch-cache` una sola vez antes del build.
-   - `pnpm --filter web run build` y reiniciar servicio web.
-   - `pnpm --filter scanner run build` y reiniciar servicio scanner.
-6. **Verificación post-deploy inmediata:**
+   - `pnpm --filter web run build`
+   - `pnpm --filter scanner run build`
+4. **Aplicar la única migración aditiva pendiente y reiniciar servicios de forma atómica:**
+   - `pnpm --filter api exec prisma migrate deploy` (aplica solo `20261128150000_auth_refresh_sessions`: columna nullable `User.sessionsRevokedAt` + tabla `AuthSession` e índices, 0 bloqueos destructivos).
+   - `sudo systemctl restart yti-api yti-web yti-scanner`
+   - Verificar `curl -fsS https://api.yoteinvito.club/health` y revisar en `journalctl -u yti-api -n 20` el log `Legacy sid-less JWT transition ACTIVE until ...`.
+5. **Verificación post-deploy inmediata:**
    - Login en Web -> verificar en DevTools (`GET /api/auth/session`) que `user.accessToken` existe y **no** existe `refreshToken` en el JSON ni en `Application > Local Storage`.
-   - Login en Scanner (`scanner.yoteinvito.club`) -> verificar cookie `yti_scanner_rt` marcada `HttpOnly` y `SameSite=Strict`, y ausencia de `refreshToken` en `localStorage`.
+   - Login en Scanner (`scanner.yoteinvito.club`) -> verificar cookie `yti_scanner_rt` marcada `HttpOnly`, `Secure` y `SameSite=Strict`, y ausencia de `refreshToken` en `localStorage`.
    - Verificar `/categoria/gastro` autenticado y anónimo (`200`).
 
-### Plan de rollback seguro
-- Como la migración `20261128150000_auth_refresh_sessions` es **100 % aditiva** (una columna nullable `User.sessionsRevokedAt` y una tabla independiente `AuthSession`), un rollback de código al commit previo de `api` + `web` + `scanner` **no requiere revertir ni borrar tablas en PostgreSQL**: el código anterior ignora `AuthSession` y `sessionsRevokedAt` sin conflictos de esquema.
+### Plan de rollback seguro y comportamiento real de sesiones nuevas
+- **Base de datos (sin rollback destructivo):** La migración `20261128150000_auth_refresh_sessions` es 100 % aditiva (`User.sessionsRevokedAt` nullable y `AuthSession` con `ON DELETE CASCADE`), por lo que el cliente Prisma previo opera sin errores ni conflictos de FK.
+- **Target obligatorio de rollback de código (`1ec401f`, NUNCA `b6e67ff`):**
+  - Las sesiones creadas o rotadas bajo E3.2 tienen `accessToken` de `15m` (Web) / `12h` (Scanner) con claim `sid`.
+  - Si se revirtiera el código a `b6e67ff` (anterior a Hotfix E3.1), al vencer esos `15m` los usuarios Web quedarían con una cookie NextAuth de 30 días y un token API vencido sin `ApiSessionExpiryWatcher`, reproduciendo el fallo E3.1 (`401` en `/public/events` y carruseles vacíos).
+  - Por ello, en caso de necesitar rollback de E3.2 manteniendo corregido E3.1, el checkout debe hacerse al commit **`1ec401f`** (`docs(v3.4): close hotfix e3.1 gastro public rails`), recompilar `shared -> api -> web -> scanner` y ejecutar `sudo systemctl restart yti-api yti-web yti-scanner`.
+  - **Efecto esperado tras rollback a `1ec401f`:** los usuarios con tokens pre-E3.2 (7d) siguen sin interrupción; los usuarios que iniciaron sesión o rotaron durante E3.2 mantendrán sesión hasta vencer su `accessToken` actual (`<= 15m` en Web / `<= 12h` en Scanner), momento en el cual `ApiSessionExpiryWatcher` cerrará su sesión limpiamente una sola vez con aviso para volver a iniciar sesión bajo el esquema de 7 días.

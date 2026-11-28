@@ -2,6 +2,7 @@ import * as crypto from 'crypto';
 import {
   DEFAULT_LEGACY_JWT_WITHOUT_SID_UNTIL_ISO,
   MAX_LEGACY_JWT_LIFETIME_SECONDS,
+  MAX_LEGACY_TRANSITION_HORIZON_MS,
   REFRESH_MAX_CONCURRENT_SIBLINGS,
   REFRESH_MAX_CONSUMED_HASHES,
   REFRESH_ROTATION_GRACE_MS,
@@ -307,16 +308,23 @@ export function computeSlidingExpiresAt(
   return new Date(Math.min(nowMs + idleTtlMs, absoluteExpiresAt.getTime()));
 }
 
-export function resolveLegacyJwtWithoutSidSunsetMs(): number {
+const PROCESS_BOOT_MS = Date.now();
+
+export function resolveLegacyJwtWithoutSidSunsetMs(referenceBootMs = PROCESS_BOOT_MS): number {
   const raw = process.env.AUTH_LEGACY_JWT_UNTIL?.trim() || DEFAULT_LEGACY_JWT_WITHOUT_SID_UNTIL_ISO;
   const parsed = Date.parse(raw);
-  return Number.isFinite(parsed) ? parsed : Date.parse(DEFAULT_LEGACY_JWT_WITHOUT_SID_UNTIL_ISO);
+  const configuredMs = Number.isFinite(parsed)
+    ? parsed
+    : Date.parse(DEFAULT_LEGACY_JWT_WITHOUT_SID_UNTIL_ISO);
+  // Hard-clamp to at most 8 days from server start so neither a misconfigured far-future date
+  // nor a workstation-vs-VPS clock offset can leave `sid`-less acceptance open for months.
+  return Math.min(configuredMs, referenceBootMs + MAX_LEGACY_TRANSITION_HORIZON_MS);
 }
 
 /**
  * Strictly bounded acceptance for pre-E3.2 JWTs without `sid`:
- * 1) Must be before `AUTH_LEGACY_JWT_UNTIL` sunset.
- * 2) Must carry numeric `iat` & `exp` with `(exp - iat) <= 7d + 60s` (blocks forged long-lived tokens).
+ * 1) Must be before `resolveLegacyJwtWithoutSidSunsetMs()` (explicit ISO cutoff AND <= 8d horizon).
+ * 2) Must carry numeric `iat` & `exp` with `iat <= now + 60s` and `(exp - iat) <= 7d + 60s`.
  * 3) Must NOT precede `User.sessionsRevokedAt` (so password change / logout / admin revoke still kills it!).
  */
 export function isLegacyJwtWithoutSidAllowed(params: {
@@ -331,6 +339,7 @@ export function isLegacyJwtWithoutSidAllowed(params: {
   if (nowMs >= sunsetMs) return false;
   if (typeof params.iat !== 'number' || typeof params.exp !== 'number') return false;
   if (params.exp <= params.iat) return false;
+  if (params.iat * 1000 > nowMs + 60_000) return false;
   if (params.exp - params.iat > MAX_LEGACY_JWT_LIFETIME_SECONDS) return false;
   if (params.userSessionsRevokedAt) {
     if (params.iat * 1000 <= params.userSessionsRevokedAt.getTime()) {
