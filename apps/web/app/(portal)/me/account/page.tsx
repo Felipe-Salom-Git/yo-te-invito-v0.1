@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { signOut } from 'next-auth/react';
+import { notifyWebExplicitLogout } from '@/lib/auth/clientRefreshCoordinator';
 import { useQuery } from '@tanstack/react-query';
 import {
   PageContainer,
@@ -97,7 +98,6 @@ export default function MeAccountPage() {
           );
           setCurrentPassword('');
           setNewPassword('');
-          const { notifyWebExplicitLogout } = await import('@/lib/auth/clientRefreshCoordinator');
           notifyWebExplicitLogout();
           void signOut({ callbackUrl: '/login' });
         },

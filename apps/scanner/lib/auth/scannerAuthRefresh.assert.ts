@@ -14,7 +14,10 @@ import { NextRequest } from 'next/server';
 import { POST as scannerLoginRoute } from '../../app/api/scanner-auth/login/route';
 import { POST as scannerRefreshRoute } from '../../app/api/scanner-auth/refresh/route';
 import { POST as scannerLogoutRoute } from '../../app/api/scanner-auth/logout/route';
-import { SCANNER_REFRESH_COOKIE_NAME } from './scanner-cookie.server';
+import {
+  SCANNER_REFRESH_COOKIE_NAME,
+  assertScannerCsrfProtection,
+} from './scanner-cookie.server';
 import { ensureFreshScannerToken, shouldProactivelyRefreshScannerToken } from './scanner-refresh';
 import { getScannerSession, setScannerSession } from './session';
 
@@ -295,6 +298,33 @@ async function main() {
   );
   assert(refreshSrc.includes("params.reason === 'background' && isScannerBusy()"), 'background refresh defers while scanner is busy');
   assert(syncSrc.indexOf('ensureFreshScannerToken') < syncSrc.indexOf('syncOfflineValidations('), 'useOfflineSync refreshes token BEFORE syncing offline queue');
+  assert(syncSrc.includes('byEvent = new Map'), 'useOfflineSync groups pending offline validations per eventId');
+
+  // SEC-E32-08: Referer fallback & multi-value X-Forwarded-Host CSRF checks
+  const csrfEvilReferer = assertScannerCsrfProtection(
+    new NextRequest('https://scanner.yoteinvito.club/api/scanner-auth/refresh', {
+      method: 'POST',
+      headers: {
+        host: 'scanner.yoteinvito.club',
+        referer: 'https://evil.example/phish',
+        'x-yti-scanner-auth': '1',
+      },
+    }),
+  );
+  assert(csrfEvilReferer?.status === 403, 'scanner CSRF rejects cross-origin Referer when Origin is absent');
+
+  const csrfForwardedOk = assertScannerCsrfProtection(
+    new NextRequest('http://127.0.0.1:3002/api/scanner-auth/refresh', {
+      method: 'POST',
+      headers: {
+        host: '127.0.0.1:3002',
+        'x-forwarded-host': 'scanner.yoteinvito.club, 10.0.0.1',
+        origin: 'https://scanner.yoteinvito.club',
+        'x-yti-scanner-auth': '1',
+      },
+    }),
+  );
+  assert(csrfForwardedOk === null, 'scanner CSRF accepts matching leftmost X-Forwarded-Host behind proxy');
 
   console.log('\nALL V3.4 E3.2 SCANNER AUTH & OFFLINE ASSERTIONS PASSED.');
   process.exit(0);

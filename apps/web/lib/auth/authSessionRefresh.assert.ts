@@ -12,6 +12,7 @@ import { API_TOKEN_REJECTED_MESSAGE, shouldProactivelyRefreshApiToken } from './
 import { authOptions } from './config';
 import { maybeRefreshNextAuthJwt, revokeBackendSessionOnSignOut } from './serverRefresh';
 import {
+  notifyWebExplicitLogout,
   publishWebAuthBroadcast,
   readLatestCoordinatedAccessToken,
   requestWebTokenRefresh,
@@ -300,6 +301,33 @@ async function main() {
     tenantId: 'tenant-demo',
   });
   unsub();
+
+  // SEC-E32-07: Transient 502/503 (`updateSession` returning `null`) MUST return `transient_failure`
+  // and NEVER destroy the Web session, whereas an unauthenticated `{}` returns `unrecoverable`!
+  syncCoordinatorFromSession({
+    expires: new Date(Date.now() + 86400_000).toISOString(),
+    user: { userId: 'u-transient', accessToken: NEAR_EXPIRY_ACCESS },
+  } as never);
+  const transientResult = await requestWebTokenRefresh({
+    reason: 'proactive',
+    staleToken: NEAR_EXPIRY_ACCESS,
+    updateSession: async () => null,
+  });
+  assert(
+    transientResult.status === 'transient_failure' && transientResult.token === null,
+    'transient null from updateSession (502/503/network) returns transient_failure without wiping session',
+  );
+
+  // Explicit logout clears cachedAccessToken immediately across tabs (`null` blocks stale fallbackToken!)
+  syncCoordinatorFromSession({
+    expires: new Date(Date.now() + 86400_000).toISOString(),
+    user: { userId: 'u1', accessToken: FRESH_ACCESS_2 },
+  } as never);
+  notifyWebExplicitLogout();
+  assert(
+    readLatestCoordinatedAccessToken(FRESH_ACCESS_2) === null,
+    'notifyWebExplicitLogout immediately invalidates cachedAccessToken across tabs',
+  );
 
   // Query identity: same user+role keeps cache; role change resets cache!
   const idGastro1 = resolveQueryIdentity('authenticated', {

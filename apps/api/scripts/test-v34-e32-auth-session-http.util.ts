@@ -513,6 +513,123 @@ async function main() {
           validateQr.body.status === 'VALID',
         'refreshed SCANNER validates claimed gastro QR end-to-end on restarted API instance',
       );
+
+      // --- PRE-DEPLOY ADVERSARIAL SECURITY CHECKS (SEC-E32-01, 02, 03, 04, 06) ---
+
+      // SEC-E32-01: Unauthenticated account takeover via POST /auth/google MUST fail closed!
+      const adminSessionCountBefore = await prisma.authSession.count({
+        where: { userId: world.users.adminA.id },
+      });
+      const googleNoToken = await httpJson(urlC, 'POST', '/auth/google', {
+        body: { email: world.users.adminA.email },
+      });
+      check(googleNoToken.status === 400, 'POST /auth/google without idToken -> 400 Bad Request');
+
+      const googleForged = await httpJson(urlC, 'POST', '/auth/google', {
+        body: {
+          email: world.users.adminA.email,
+          idToken: 'eyJhbGciOiJSUzI1NiIsImtpZCI6ImZha2UifQ.eyJlbWFpbCI6ImFkbWluQGUzMi50ZXN0In0.forgedsignature12345',
+        },
+      });
+      check(
+        googleForged.status === 401 || googleForged.status === 503,
+        `POST /auth/google with forged idToken blocked (${googleForged.status})`,
+      );
+      const adminSessionCountAfter = await prisma.authSession.count({
+        where: { userId: world.users.adminA.id },
+      });
+      check(
+        adminSessionCountAfter === adminSessionCountBefore,
+        'POST /auth/google zero unauthorized AuthSession minted for ADMIN',
+      );
+
+      // SEC-E32-03: POST /scanner/validate requires authentication & GET /scanner/events/:eventId/logs blocks cross-owner access
+      const unauthValidate = await httpJson(
+        urlC,
+        'POST',
+        `/scanner/validate?tenantId=${encodeURIComponent(world.tenantA)}`,
+        {
+          body: { eventId: world.gastroPublicEventId, qrPayload: 'any-qr' },
+        },
+      );
+      check(unauthValidate.status === 401, 'unauthenticated POST /scanner/validate -> 401');
+
+      const producerLoginC = await httpJson<AuthLoginResponse>(urlC, 'POST', '/auth/login', {
+        body: { email: world.users.producerOwnerA.email, password: world.password, tenantId: world.tenantA },
+      });
+      const crossProducerLogs = await httpJson(
+        urlC,
+        'GET',
+        `/scanner/events/${world.gastroPublicEventId}/logs?tenantId=${encodeURIComponent(world.tenantA)}`,
+        { token: producerLoginC.body.token },
+      );
+      check(
+        crossProducerLogs.status === 403,
+        'PRODUCER_OWNER cannot read scan logs of another owner event (403)',
+      );
+
+      const unauthorizedOfflineSync = await httpJson(
+        urlC,
+        'POST',
+        '/scanner/offline-validations/sync',
+        {
+          token: scannerRefreshed.body.token,
+          body: {
+            snapshotVersion: '1',
+            contentId: randomUUID(),
+            contentType: 'EVENT',
+            validations: [{ localId: 'loc-1', qrPayload: 'qr-1', scannedAt: new Date().toISOString() }],
+          },
+        },
+      );
+      check(
+        unauthorizedOfflineSync.status === 403 || unauthorizedOfflineSync.status === 404,
+        `SCANNER cannot sync offline validations for unassigned event (${unauthorizedOfflineSync.status})`,
+      );
+
+      // SEC-E32-06: Admin cannot self-demote via PATCH /admin/users/:userId/role
+      const adminBackupLogin = await httpJson<AuthLoginResponse>(urlC, 'POST', '/auth/login', {
+        body: { email: world.users.adminBackupA.email, password: world.password, tenantId: world.tenantA },
+      });
+      const selfDemote = await httpJson(
+        urlC,
+        'PATCH',
+        `/admin/users/${world.users.adminBackupA.id}/role`,
+        {
+          token: adminBackupLogin.body.token,
+          body: { role: 'USER' },
+        },
+      );
+      check(selfDemote.status === 403, 'ADMIN self-demotion blocked with 403');
+
+      // SEC-E32-02: Live HTTP replay after >32 rotations (`consumedHashes` eviction) STILL revokes session!
+      const evictionLogin = await httpJson<AuthLoginResponse>(urlC, 'POST', '/auth/login', {
+        body: { email: world.users.referrerA.email, password: world.password, tenantId: world.tenantA },
+      });
+      const evictedTokenR1 = evictionLogin.body.refreshToken!;
+      const evictionSid = decodeJwtPayload(evictionLogin.body.token).sid!;
+      // Fast-forward session to generation=36 with empty consumedHashes (simulating >32 rotations evicting R_1)
+      await prisma.authSession.update({
+        where: { id: evictionSid },
+        data: {
+          generation: 36,
+          tokenHash: 'f'.repeat(64),
+          activeGenerationHashes: ['f'.repeat(64)],
+          previousHashes: [],
+          graceUntil: null,
+          consumedHashes: [],
+        },
+      });
+      const evictedReplayHttp = await httpJson<{ code?: string }>(urlC, 'POST', '/auth/refresh', {
+        body: { refreshToken: evictedTokenR1 },
+      });
+      const evictedRow = await prisma.authSession.findUniqueOrThrow({ where: { id: evictionSid } });
+      check(
+        evictedReplayHttp.status === 401 &&
+          evictedReplayHttp.body.code === AUTH_REFRESH_ERROR_CODES.REFRESH_TOKEN_REUSED &&
+          evictedRow.revokeReason === AUTH_SESSION_REVOKE_REASONS.TOKEN_REUSE,
+        'live HTTP replay of R_1 after >32 rotations (consumedHashes empty) triggers 401 REFRESH_TOKEN_REUSED and revokes session',
+      );
     });
 
   console.log(`\nALL ${passed} V3.4 E3.2 HTTP + POSTGRESQL + MULTI-INSTANCE CHECKS PASSED.`);

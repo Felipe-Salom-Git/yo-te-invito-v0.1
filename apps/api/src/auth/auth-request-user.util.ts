@@ -159,11 +159,11 @@ export async function verifyBearerAndLoadActiveUser(
  * - Outside production, enabled ONLY when `NODE_ENV=development` or `DEV_AUTH_ENABLED=true`
  *   (never fails open when `NODE_ENV` is unset or `staging`).
  */
-export function isDevAuthHeaderAllowed(): boolean {
-  if (process.env.NODE_ENV === 'production') {
+export function isDevAuthHeaderAllowed(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.NODE_ENV === 'production') {
     return false;
   }
-  return process.env.NODE_ENV === 'development' || process.env.DEV_AUTH_ENABLED === 'true';
+  return env.NODE_ENV === 'development' || env.DEV_AUTH_ENABLED === 'true';
 }
 
 export async function loadActiveDevHeaderUser(

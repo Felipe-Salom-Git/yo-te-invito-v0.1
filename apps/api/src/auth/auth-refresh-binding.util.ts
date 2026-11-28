@@ -65,14 +65,15 @@ export function verifyBoundRefreshSecretGeneration(
   sessionId: string,
   explicitSecret?: string,
 ): number | null {
-  const lastSep = secret.lastIndexOf('_');
-  if (lastSep <= 0) return null;
-  const prevSep = secret.lastIndexOf('_', lastSep - 1);
-  if (prevSep !== 32) return null;
+  // Format: `<nonce32>_<genBase36(1..6)>_<mac22>` — note base64url itself may contain `_`,
+  // so slice by exact fixed boundary positions rather than `indexOf('_')` / `lastIndexOf('_')`.
+  if (secret.length < 56 || secret.length > 61) return null;
+  const macSepIdx = secret.length - 23;
+  if (secret[32] !== '_' || secret[macSepIdx] !== '_') return null;
 
   const nonce = secret.slice(0, 32);
-  const genBase36 = secret.slice(33, lastSep);
-  const macProvided = secret.slice(lastSep + 1);
+  const genBase36 = secret.slice(33, macSepIdx);
+  const macProvided = secret.slice(macSepIdx + 1);
 
   if (
     !NONCE_REGEX.test(nonce) ||
