@@ -256,33 +256,33 @@ Discovery: [`V3_3_G10_DISCOUNT_COMMERCIAL_ACCOUNTING_DISCOVERY.md`](../audits/V3
 
 ### G12.1 — QR loading UX, ficha mobile, denunciar valoraciones, vistas por local
 
-Cierre: [`V3_3_G12_1_UX_REVIEWS_METRICS_CLOSING.md`](../audits/V3_3_G12_1_UX_REVIEWS_METRICS_CLOSING.md) · local, **sin push / sin deploy**
+Cierre: [`V3_3_G12_1_UX_REVIEWS_METRICS_CLOSING.md`](../audits/V3_3_G12_1_UX_REVIEWS_METRICS_CLOSING.md) · **desplegado** (deploy G12)
 
 - [x] 12.1-A `f004f47` — `QrPreparingOverlay` en claims, cortesías, envío admin y QR Studio
 - [x] 12.1-B `8e58196` — modales públicos bajo navbar / safe area en mobile (`public-modal-viewport` / `public-modal-panel`)
-- [x] 12.1-C `dff5c4a` — «Denunciar» valoración gastro por local (mismo `ReviewDisputeRequest` + `/admin/review-disputes`); migration aditiva `20261102150000_review_dispute_gastro_scope` aplicada **solo en local**
+- [x] 12.1-C `dff5c4a` — «Denunciar» valoración gastro por local (mismo `ReviewDisputeRequest` + `/admin/review-disputes`); migration aditiva `20261102150000_review_dispute_gastro_scope` aplicada en producción (deploy G12)
 - [x] 12.1-D `797299f` — `viewCount` por local (`GastroProfileView`) en `/gastro/local`
 - [x] 12.1-E — regresión 33 suites PASS, builds shared/api/web/scanner PASS
-- [ ] Push + deploy G12.1 — incluye `prisma migrate deploy` (1 migration aditiva, sin backfill); `shared` build antes de la API
+- [x] Push + deploy G12.1 — `prisma migrate deploy` aplicó `20261102150000_review_dispute_gastro_scope` (deploy G12)
 - [ ] QA manual G12.1 post-deploy (lista en el cierre)
 - [ ] `smoke:reviews` HTTP con credenciales — NO EJECUTADO
 
 ### G12.2 — Eventos publicitarios de locales gastro
 
-Cierre: [`V3_3_G12_2_GASTRO_PROMOTIONAL_EVENTS_CLOSING.md`](../audits/V3_3_G12_2_GASTRO_PROMOTIONAL_EVENTS_CLOSING.md) · local, **sin push / sin deploy**
+Cierre: [`V3_3_G12_2_GASTRO_PROMOTIONAL_EVENTS_CLOSING.md`](../audits/V3_3_G12_2_GASTRO_PROMOTIONAL_EVENTS_CLOSING.md) · **desplegado** (deploy G12)
 
-- [x] 12.2-A `272646a` — `Event.gastroProfileId` (FK RESTRICT, CHECK productora XOR local); migration aditiva `20261102170000_event_gastro_promo_owner` aplicada **solo en local**
+- [x] 12.2-A `272646a` — `Event.gastroProfileId` (FK RESTRICT, CHECK productora XOR local); migration aditiva `20261102170000_event_gastro_promo_owner` aplicada en producción (deploy G12)
 - [x] 12.2-B `bbc642a` — `/gastro/promo-events*` + pestañas Publicaciones / Eventos en `/gastro/contenido`
 - [x] 12.2-C `8ac7571` — discovery / búsqueda / detalle público (organizador = local, sin compra)
 - [x] 12.2-D `b1ba75e` — bloque Eventos en `/gastronomicos/:id` + galería del evento
 - [x] 12.2-E — admin (origen, filtro, aprobar / rechazar, notificaciones), 36 suites + DB + HTTP 21/21, builds PASS
-- [ ] Push + deploy G12.1 + G12.2 (2 migrations aditivas) cuando el operador lo indique
+- [x] Push + deploy G12.1 + G12.2 (2 migrations aditivas aplicadas en el deploy G12)
 - [ ] QA manual G12.2 post-deploy (lista en el cierre)
 - [ ] Decisión operador: habilitar Eventos al público (`event` sigue «comingSoon»; hasta entonces solo roles preview ven el catálogo)
 
 ### G12.3 + G12.4 — Ficha mobile bajo navbar + selector moderno de ubicación para eventos
 
-Cierre: [`V3_3_G12_4_EVENT_LOCATION_PICKER_CLOSING.md`](../audits/V3_3_G12_4_EVENT_LOCATION_PICKER_CLOSING.md) · local, **sin push / sin deploy, sin migrations**
+Cierre: [`V3_3_G12_4_EVENT_LOCATION_PICKER_CLOSING.md`](../audits/V3_3_G12_4_EVENT_LOCATION_PICKER_CLOSING.md) · **desplegado** (deploy G12, rama en `878a205`), **sin migrations**
 
 - [x] G12.3 `9cfd88b` — hero público con min-height (`publicHeroLayout`), contenido mobile bajo la navbar
 - [x] 12.4-A `92364ee` — validación por campo compartida + errores inline en `EventLocationFields`; perfil gastro sin errores en Provincia, ciudad obligatoria
@@ -290,7 +290,7 @@ Cierre: [`V3_3_G12_4_EVENT_LOCATION_PICKER_CLOSING.md`](../audits/V3_3_G12_4_EVE
 - [x] 12.4-C `6b1ed19` — productora new / edit con reglas modernas, precarga lat / lng, legacy compatible
 - [x] 12.4-D `1f71cc6` — compatibilidad + HTTP 10/10
 - [x] 12.4-E — 18 suites + DB, QA mobile 320–430, builds shared/api/web/scanner PASS
-- [ ] Push + deploy G12.3 + G12.4 (sin migrations) cuando el operador lo indique
+- [x] Push + deploy G12.3 + G12.4 (sin migrations; deploy G12)
 - [ ] QA manual G12.4 post-deploy (lista en el cierre)
 
 ### G8.9 + G8.10 — Portal Gastro y Admin de cortesías
