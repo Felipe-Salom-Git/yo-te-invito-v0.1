@@ -23,6 +23,7 @@ import {
 } from '@/lib/api/scanner';
 import { scanOffline, type OfflineScanResult } from '@/lib/scan/offline-scan';
 import { useOfflineSync } from '@/lib/hooks/use-offline-sync';
+import { useReportScannerBusy } from '@/lib/scanner-busy';
 import {
   clearTicketsForEvent,
   saveSnapshot,
@@ -126,6 +127,7 @@ export function DoorScannerClient({ userLabel, userEmail, onLogout }: DoorScanne
   scanModeRef.current = scanMode;
 
   const { sync, syncing, lastSummary } = useOfflineSync();
+  useReportScannerBusy(scanMode === 'scanning' || scanMode === 'validating' || loading || scanModalOpen || syncing);
 
   const payloadFamily = classifyQrScanPayload(qrPayload);
   const isProducer = targets?.parentProfileType === 'PRODUCER';

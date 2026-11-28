@@ -6,6 +6,7 @@ import { RouteAwareFooter } from '@/components/RouteAwareFooter';
 import { SiteOrganizationJsonLd } from '@/components/seo/SiteOrganizationJsonLd';
 import { BRAND_FAVICON_SIZE, BRAND_FAVICON_SRC, OG_SHARE_METADATA } from '@/lib/seo/brandAssets';
 import { PWA_INSTALL_CAPTURE_SCRIPT } from '@/lib/pwa/pwaInstall';
+import { AppUpdateNotifier } from '@/components/app-update/AppUpdateNotifier';
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://yoteinvito.club';
 const SITE_DESCRIPTION =
@@ -60,6 +61,7 @@ export default function RootLayout({
           <Navbar />
           <main className="min-w-0 flex-1 overflow-x-clip">{children}</main>
           <RouteAwareFooter />
+          <AppUpdateNotifier />
         </Providers>
       </body>
     </html>

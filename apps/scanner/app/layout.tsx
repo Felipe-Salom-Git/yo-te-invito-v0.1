@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { SCANNER_APP_NAME, SCANNER_COLORS, SCANNER_TAGLINE, SCANNER_LOGO_SRC } from '@/lib/scanner-brand';
+import { ScannerUpdateBanner } from '@/components/ScannerUpdateBanner';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -32,7 +33,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="es">
-      <body className="min-h-screen bg-scanner-bg text-white antialiased">{children}</body>
+      <body className="min-h-screen bg-scanner-bg text-white antialiased">
+        {children}
+        <ScannerUpdateBanner />
+      </body>
     </html>
   );
 }
