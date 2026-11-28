@@ -10,6 +10,20 @@ Lista viva de **pendientes y mejoras**. Marcá con `[x]` lo completado.
 
 ---
 
+## V3.4 — Etapa 3.2 — Renovación segura del token y continuidad de sesión
+
+Auditoría: [`V3_4_E3_2_AUTH_SESSION_AUDIT.md`](../audits/V3_4_E3_2_AUTH_SESSION_AUDIT.md) · Cierre y runbook: [`V3_4_E3_2_SECURE_SESSION_REFRESH_CLOSING.md`](../audits/V3_4_E3_2_SECURE_SESSION_REFRESH_CLOSING.md) · local, **sin push / sin deploy**
+
+- [x] Slice 1 `c684aba` — auditoría extremo a extremo de ciclo de vida de sesión Web, API y Scanner
+- [x] Slice 2 `579c825` — migración aditiva `20261128150000_auth_refresh_sessions` (116), `AuthSessionService` con hashes SHA-256, rotación concurrente multi-instancia (`SELECT ... FOR UPDATE` + `graceUntil`), detección de replay (`TOKEN_REUSE`), `POST /auth/refresh`, `POST /auth/logout`, revocación en cambio de clave/suspensión/baja y verificación viva de roles en ambos guards
+- [x] Slice 3 `0eb698b` — custodia server-side en JWE `HttpOnly` de NextAuth (`serverRefresh.ts`), login credenciales en 1 sola llamada, coordinador single-flight + multi-pestaña (`clientRefreshCoordinator.ts`), estabilidad de `RepositoriesProvider`, sin reintento automático de mutaciones sensibles y fallback E3.1
+- [x] Slice 4 `f263ab0` — Scanner V3 independiente con rutas `/api/scanner-auth/{login,refresh,logout}`, cookie `yti_scanner_rt` (`HttpOnly; SameSite=Strict`), protección CSRF, postergación con `isScannerBusy()` y preservación de cola offline (`ScannerOfflineDB`) + refresh previo a `syncOfflineValidations`
+- [x] Slice 5 — suites automatizadas (`test:v34-e32-auth-unit` 33/33, `test:web-e32-auth-refresh` 38/38, `test:v34-e32-auth-http` 70/70 multi-instancia + PostgreSQL), regresiones G10–G12 y E1–E3.1 PASS, 4 builds PASS y runbook de deploy seguro
+- [ ] Producción: ejecutar deploy siguiendo orden de [`V3_4_E3_2_SECURE_SESSION_REFRESH_CLOSING.md`](../audits/V3_4_E3_2_SECURE_SESSION_REFRESH_CLOSING.md) §6 (`shared` build -> `prisma migrate deploy` migración 116 -> `api` -> `web` + `scanner`) y fijar `AUTH_LEGACY_JWT_UNTIL` a `fecha_deploy + 8 días`
+- [ ] QA manual post-deploy en navegador/dispositivo real: continuidad tras >15 min en Web, logout entre pestañas y reconexión offline en Scanner PWA
+
+---
+
 ## V3.4 — Hotfix E3.1 — Locales gastronómicos ausentes / caché público
 
 Cierre: [`V3_4_E3_1_GASTRO_PUBLIC_CACHE_HOTFIX.md`](../audits/V3_4_E3_1_GASTRO_PUBLIC_CACHE_HOTFIX.md) · local, **sin push / sin deploy / sin migrations** · deploy solo web
@@ -22,7 +36,7 @@ Cierre: [`V3_4_E3_1_GASTRO_PUBLIC_CACHE_HOTFIX.md`](../audits/V3_4_E3_1_GASTRO_P
 - [ ] Producción: consulta read-only de drift (perfiles ACTIVE sin evento público aprobado) — cierre §8
 - [ ] (Preexistente) `/public/category-banners` sin filtro de perfil ACTIVE ni gate «Próximamente»
 - [ ] (Preexistente) chips de subcategorías muestran «Todavía no hay subcategorías» cuando `/public/subcategories` falla
-- [ ] (Decisión de producto) alinear duración de sesión NextAuth con el token de API o agregar refresh token
+- [x] (Decisión de producto — resuelta en E3.2) alinear duración de sesión NextAuth con el token de API mediante sesiones revocables `AuthSession` y refresh token opaco rotativo
 
 ---
 

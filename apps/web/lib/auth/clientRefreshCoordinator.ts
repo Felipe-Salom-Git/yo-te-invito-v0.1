@@ -77,6 +77,7 @@ function ensureBroadcastTransport(): void {
   if (typeof BroadcastChannel !== 'undefined') {
     try {
       broadcastChannel = new BroadcastChannel(BROADCAST_CHANNEL_NAME);
+      (broadcastChannel as unknown as { unref?: () => void }).unref?.();
       broadcastChannel.onmessage = (event) => handleIncoming(event.data);
     } catch {
       broadcastChannel = null;

@@ -51,6 +51,7 @@ function ensureScannerBroadcast(): void {
   if (typeof BroadcastChannel !== 'undefined') {
     try {
       channel = new BroadcastChannel(SCANNER_BROADCAST_CHANNEL);
+      (channel as unknown as { unref?: () => void }).unref?.();
       channel.onmessage = (event) => {
         const msg = event.data as ScannerAuthBroadcast | undefined;
         if (!msg) return;

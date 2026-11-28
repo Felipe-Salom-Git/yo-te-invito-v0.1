@@ -703,7 +703,7 @@ Runbook: [`docs/deploy/DONWEB_PRODUCTION_RUNBOOK.md`](../deploy/DONWEB_PRODUCTIO
 - **Contenido legal (Markdown):** `pnpm --filter api run seed:legal-content` — ver `docs/legal/README.md`.
 - **Cleanup contenido:** `pnpm db:cleanup-content` (preserva `felipe.e.salom@gmail.com`).
 - **Dev UI:** `/dev/scanner-sim` (simulación escaneo QR).
-- **Login:** NextAuth → `POST /auth/login`; `EMAIL_NOT_VERIFIED` muestra reenvío vía `useResendVerificationEmail` → `auth.resendVerificationEmail` (`POST /auth/resend-verification-email`); `/verify-email` copia unificada de enlace vencido + CTA a login; sin hints `@demo.local`; post-login redirect vía `resolvePostLoginHref` + `rolePortalHome.ts` según `session.user.role` (p. ej. `PRODUCER_OWNER` → `/producer`).
+- **Login y renovación de sesión (V3.4-E3.2):** NextAuth → `POST /auth/login` (1 sola llamada en `authorize`); `refreshToken` opaco custodiado únicamente dentro del JWE `HttpOnly` de NextAuth (`lib/auth/serverRefresh.ts`, jamás en `session.user` ni `localStorage`); renovación proactiva single-flight + sincronización multi-pestaña (`lib/auth/clientRefreshCoordinator.ts` + `ApiSessionExpiryWatcher`); `ApiClient` renueva en pre-flight y reintenta `401` solo una vez en `GET`/`HEAD` (nunca reejecuta mutaciones `POST`/`PUT`/`PATCH`/`DELETE`); si la sesión expira definitivamente, `signOut({ redirect: false })` + toast E3.1 sin perder borradores. Scanner PWA usa rutas `/api/scanner-auth/{login,refresh,logout}` con cookie `HttpOnly; SameSite=Strict` (`yti_scanner_rt`), respeta `isScannerBusy()` y conserva `ScannerOfflineDB` en offline. `EMAIL_NOT_VERIFIED` muestra reenvío vía `useResendVerificationEmail`; post-login redirect vía `resolvePostLoginHref` + `rolePortalHome.ts`.
 
 ### E2E Playwright (`e2e/`)
 
