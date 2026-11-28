@@ -5,6 +5,11 @@ import { useSession } from 'next-auth/react';
 import type { Repositories } from './interfaces';
 import { ApiRepository } from './ApiRepository';
 import { ApiClient } from '@/lib/api/client';
+import { API_SESSION_REJECTED_EVENT } from '@/lib/auth/apiSessionExpiry';
+
+function notifyApiSessionRejected() {
+  window.dispatchEvent(new Event(API_SESSION_REJECTED_EVENT));
+}
 
 const RepositoriesContext = createContext<Repositories | null>(null);
 
@@ -31,6 +36,7 @@ export function RepositoriesProvider({
           (session?.user as { id?: string })?.id ??
           null,
       }),
+      onBearerRejected: notifyApiSessionRejected,
     });
     return new ApiRepository({ client, defaultTenantId: 'tenant-demo' });
   }, [reposProp, session]);

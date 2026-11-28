@@ -10,6 +10,7 @@ import { SubcategoryRail } from './SubcategoryRail';
 import { CrossCategoryRails } from './CrossCategoryRails';
 import { CategoryHeroBanner } from './CategoryHeroBanner';
 import { CategoryLandingEditorial } from './CategoryLandingEditorial';
+import { CategoryLoadError } from './CategoryLoadError';
 import { useCategoryHeroBanner } from '@/lib/query/useCategoryHeroBanner';
 import { toContentMainCategory } from '@/lib/categories/categoryLandingConfig';
 import { RENTAL_CATEGORY_EMPTY_MESSAGE } from '@/lib/rentals/publicCopy';
@@ -31,6 +32,8 @@ export function CategoryLandingPage({ category, subcategorySlug }: CategoryLandi
   const {
     sections,
     isEmpty,
+    isError,
+    retryFailedRails,
     filterMode,
     activeSubcategory,
     subcategories,
@@ -112,7 +115,9 @@ export function CategoryLandingPage({ category, subcategorySlug }: CategoryLandi
           </p>
         ) : null}
 
-        {discountsSubcategoryMode ? null : isEmpty ? (
+        {discountsSubcategoryMode ? null : isError ? (
+          <CategoryLoadError onRetry={retryFailedRails} />
+        ) : isEmpty ? (
           <p className="px-4 text-center text-sm text-white/60 sm:px-6">
             {category === 'rental'
               ? RENTAL_CATEGORY_EMPTY_MESSAGE

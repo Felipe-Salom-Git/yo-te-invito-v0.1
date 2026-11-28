@@ -14,6 +14,7 @@ import {
 } from '@/lib/categories/category-carousel.logic';
 import { getCategoryExploreHref } from '@/lib/categories/categoryLandingConfig';
 import { shouldRenderSubcategoryRail } from '@/lib/categories/subcategoryRailThreshold';
+import { resolveCategoryLandingStatus } from '@/lib/categories/categoryLandingStatus';
 import { RECOMMENDED_LIST_MIN_VALID_REVIEWS } from '@yo-te-invito/shared';
 import type { CategoryCarouselSection } from '@/lib/categories/category-page.types';
 import type {
@@ -307,21 +308,39 @@ export function useCategoryCarousels(
           subcategoryRailQueries.some((q) => q.isLoading));
 
   const visibleSections = sections.filter((s) => s.isLoading || s.items.length > 0);
-  const isEmpty =
-    !isLoading &&
-    visibleSections.length === 0 &&
-    !(discountsSubcategoryMode && (discountsQuery.isLoading || (discountsQuery.data?.data.length ?? 0) > 0));
+  const publishedDiscounts = discountsQuery.data?.data ?? [];
+
+  const railQueries = [
+    filteredQuery,
+    recommendedQuery,
+    topRatedQuery,
+    upcomingQuery,
+    recentQuery,
+    ...subcategoryRailQueries,
+  ];
+  const failedRailQueries = railQueries.filter((q) => q.isError);
+  const status = resolveCategoryLandingStatus({
+    visibleSectionCount: visibleSections.length,
+    isLoading,
+    hasError: failedRailQueries.length > 0,
+    hasOtherContent: discountsQuery.isLoading || publishedDiscounts.length > 0,
+  });
+  const retryFailedRails = () => {
+    failedRailQueries.forEach((q) => void q.refetch());
+  };
 
   return {
     sections: visibleSections,
     isLoading,
-    isEmpty,
+    isEmpty: status === 'empty',
+    isError: status === 'error',
+    retryFailedRails,
     filterMode,
     activeSubcategory,
     subcategories,
     subcategoriesLoading,
     discountsSubcategoryMode,
-    publishedDiscounts: discountsQuery.data?.data ?? [],
+    publishedDiscounts,
     publishedDiscountsLoading: discountsQuery.isLoading,
   };
 }

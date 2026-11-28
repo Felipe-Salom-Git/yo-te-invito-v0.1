@@ -3,10 +3,13 @@
  * - Base URL from NEXT_PUBLIC_API_BASE_URL
  * - Auth: Authorization: Bearer <token> or X-Dev-User-Id (dev)
  */
+import { isApiBearerRejection } from '../auth/apiSessionExpiry';
 
 export interface ApiClientOptions {
   baseUrl: string;
   getAuth?: () => Promise<{ token?: string | null; userId?: string | null }>;
+  /** Called when the API rejects the Bearer that was sent (expired / invalid token). */
+  onBearerRejected?: () => void;
 }
 
 export class ApiClientError extends Error {
@@ -23,10 +26,18 @@ export class ApiClientError extends Error {
 export class ApiClient {
   private baseUrl: string;
   private getAuth?: () => Promise<{ token?: string | null; userId?: string | null }>;
+  private onBearerRejected?: () => void;
 
   constructor(options: ApiClientOptions) {
     this.baseUrl = options.baseUrl.replace(/\/$/, '');
     this.getAuth = options.getAuth;
+    this.onBearerRejected = options.onBearerRejected;
+  }
+
+  private reportBearerRejection(status: number, body: unknown, headers: Record<string, string>) {
+    if (isApiBearerRejection(status, body, !!headers['Authorization'])) {
+      this.onBearerRejected?.();
+    }
   }
 
   private async getHeaders(): Promise<Record<string, string>> {
@@ -75,6 +86,7 @@ export class ApiClient {
       body = text;
     }
     if (!res.ok) {
+      this.reportBearerRejection(res.status, body, headers);
       const msg =
         (body && typeof body === 'object' && 'message' in body
           ? String((body as { message?: string }).message)
@@ -129,6 +141,7 @@ export class ApiClient {
       body = text;
     }
     if (!res.ok) {
+      this.reportBearerRejection(res.status, body, headers);
       const msg =
         (body && typeof body === 'object' && 'message' in body
           ? String((body as { message?: string }).message)
