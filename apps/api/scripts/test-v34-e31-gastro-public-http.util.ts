@@ -5,10 +5,14 @@
  * (session 30 d, API JWT 7 d) still renders the Gastronomía landing, but `/public/events`
  * rejects the stale Bearer with 401 while `/public/gastro-discounts` (no auth guard) answers 200.
  * Reproduce el síntoma de producción: descuentos 200, locales 401 con el mismo token vencido.
+ * Also covers: valid roles list every ACTIVE published local (two per owner = two cards), hidden
+ * states, anonymous comingSoon gate, publish / suspend / edit through the real sync service,
+ * map parity and cross-tenant isolation.
  *
  * Run (API up, same DB): API_URL=http://localhost:3011 pnpm --filter api run test:v34-e31-gastro-public-http
  */
 import { JwtService } from '@nestjs/jwt';
+import { GastroPublicEventSyncService } from '../src/modules/gastro/gastro-public-event-sync.service';
 import { withGastroMapDb } from './lib/gastro-map-db-seed';
 
 const API_URL = (process.env.API_URL ?? 'http://localhost:3001').replace(/\/$/, '');
@@ -94,6 +98,40 @@ async function main() {
     check(staleRails.status === 401, 'expired token: /public/events rejects the stale Bearer (401, never a silent guest downgrade)');
     check(staleDiscounts.status === 200 && (staleDiscounts.body.data ?? []).length === 1, 'expired token: discounts still 200 (no guard) → rail visible');
     check(staleMap.status === 200 && (staleMap.body.data ?? []).length === 3, 'expired token: map still 200 (no guard)');
+
+    // Locals and discounts coexist for the same valid session.
+    const [okRails, okDiscounts] = await Promise.all([get(railsPath, owner), get(discountsPath, owner)]);
+    check(
+      (okRails.body.data ?? []).length === 5 && (okDiscounts.body.data ?? []).length === 1,
+      'valid token: 5 locals and 1 discount load together (discounts never hide locals)',
+    );
+    const railIds = (okRails.body.data ?? []).map((e) => e.id);
+    const [visibleEvent, twinEvent] = [await eventIdOf(seed.visible), await eventIdOf(seed.visibleTwin)];
+    check(railIds.includes(visibleEvent) && railIds.includes(twinEvent), 'same owner: both locals listed as separate cards');
+
+    // Lifecycle through the real sync service: publish, suspend, edit.
+    const sync = new GastroPublicEventSyncService(prisma);
+    const pendingEvent = await eventIdOf(seed.pending);
+    const published = await prisma.gastroProfile.update({ where: { id: seed.pending }, data: { status: 'ACTIVE' } });
+    await sync.syncVisibilityForProfile(published);
+    const afterPublish = (await get(railsPath, owner)).body.data?.map((e) => e.id) ?? [];
+    check(afterPublish.includes(pendingEvent), 'publish: an approved (ACTIVE) local appears on the next request');
+
+    const suspended = await prisma.gastroProfile.update({ where: { id: seed.visibleTwin }, data: { status: 'SUSPENDED' } });
+    await sync.syncVisibilityForProfile(suspended);
+    const afterSuspend = (await get(railsPath, owner)).body.data?.map((e) => e.id) ?? [];
+    check(!afterSuspend.includes(twinEvent), 'suspend: the suspended local disappears');
+    check(afterSuspend.includes(visibleEvent), 'suspend: the other local of the same owner stays visible');
+
+    const edited = await prisma.gastroProfile.update({ where: { id: seed.visible }, data: { displayName: 'E31 Nombre Editado' } });
+    await sync.syncPublicEvent(edited, seed.ownerId, undefined);
+    const afterEdit = (await get(railsPath, owner)).body.data as Array<{ id: string; title?: string }>;
+    check(afterEdit.find((e) => e.id === visibleEvent)?.title === 'E31 Nombre Editado', 'edit: the rail shows the edited name');
+    const mapAfter = (await get(mapPath)).body.data as Array<{ id: string; name?: string }>;
+    check(
+      mapAfter.some((p) => p.id === seed.visible && p.name === 'E31 Nombre Editado') && !mapAfter.some((p) => p.id === seed.visibleTwin),
+      'map: follows the same publish / suspend / edit',
+    );
 
     const otherTenant = await get(
       `/public/events?tenantId=${encodeURIComponent(seed.otherTenantId)}&category=gastro&limit=20&page=1`,
