@@ -146,7 +146,9 @@ export function evaluateRefreshRotationState(params: {
   state: StoredRotationState;
   incomingSecretHash: string;
   nextSecretHash: string;
+  siblingSecretHash?: string;
   nowMs: number;
+  authenticatedSecretGeneration?: number | null;
   graceWindowMs?: number;
   maxConcurrentSiblings?: number;
   maxConsumedHashes?: number;
@@ -155,7 +157,9 @@ export function evaluateRefreshRotationState(params: {
     state,
     incomingSecretHash,
     nextSecretHash,
+    siblingSecretHash,
     nowMs,
+    authenticatedSecretGeneration = null,
     graceWindowMs = REFRESH_ROTATION_GRACE_MS,
     maxConcurrentSiblings = REFRESH_MAX_CONCURRENT_SIBLINGS,
     maxConsumedHashes = REFRESH_MAX_CONSUMED_HASHES,
@@ -191,12 +195,13 @@ export function evaluateRefreshRotationState(params: {
     const withinGrace = state.graceUntilMs !== null && nowMs <= state.graceUntilMs;
     const withinSiblingCap = activeSet.length < maxConcurrentSiblings;
     if (withinGrace && withinSiblingCap) {
+      const effectiveSiblingHash = siblingSecretHash ?? nextSecretHash;
       return {
         kind: 'issue_concurrent_sibling',
         nextState: {
           generation: state.generation,
-          tokenHash: nextSecretHash,
-          activeGenerationHashes: [...activeSet, nextSecretHash],
+          tokenHash: effectiveSiblingHash,
+          activeGenerationHashes: [...activeSet, effectiveSiblingHash],
           previousGeneration: state.previousGeneration,
           previousHashes: [...state.previousHashes],
           consumedHashes: [...state.consumedHashes],
@@ -208,6 +213,17 @@ export function evaluateRefreshRotationState(params: {
   }
 
   if (inConsumed) {
+    return { kind: 'revoke_token_reuse' };
+  }
+
+  // Cryptographic fallback: if HMAC proves this secret was genuinely minted for this `sessionId`
+  // at an older generation that rotated past `consumedHashes` (e.g. >32 attacker rotations),
+  // deterministically revoke the compromised session while keeping forged secrets DoS-safe.
+  if (
+    typeof authenticatedSecretGeneration === 'number' &&
+    authenticatedSecretGeneration >= 1 &&
+    authenticatedSecretGeneration < state.generation
+  ) {
     return { kind: 'revoke_token_reuse' };
   }
 

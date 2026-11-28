@@ -45,19 +45,45 @@ export function resendVerificationAction(
 
 export type RateLimitConsumeResult = { ok: true } | { ok: false; retryAfterMs: number };
 
+export const DEFAULT_RATE_LIMIT_MAX_BUCKETS = 10_000;
+
 export class SlidingWindowRateLimiter {
   private readonly buckets = new Map<string, { count: number; windowStart: number }>();
+  private opsSinceSweep = 0;
 
   constructor(
     private readonly max: number,
     private readonly windowMs: number,
     private readonly now: () => number = () => Date.now(),
+    private readonly maxBuckets: number = DEFAULT_RATE_LIMIT_MAX_BUCKETS,
   ) {}
+
+  private sweepExpired(t: number): void {
+    for (const [k, v] of this.buckets) {
+      if (t - v.windowStart >= this.windowMs) {
+        this.buckets.delete(k);
+      }
+    }
+  }
 
   consume(key: string): RateLimitConsumeResult {
     const t = this.now();
+    this.opsSinceSweep += 1;
+    if (this.opsSinceSweep >= 256) {
+      this.opsSinceSweep = 0;
+      this.sweepExpired(t);
+    }
+
     const bucket = this.buckets.get(key);
     if (!bucket || t - bucket.windowStart >= this.windowMs) {
+      if (!bucket && this.buckets.size >= this.maxBuckets) {
+        this.sweepExpired(t);
+        while (this.buckets.size >= this.maxBuckets) {
+          const oldestKey = this.buckets.keys().next().value;
+          if (oldestKey === undefined) break;
+          this.buckets.delete(oldestKey);
+        }
+      }
       this.buckets.set(key, { count: 1, windowStart: t });
       return { ok: true };
     }
@@ -66,5 +92,9 @@ export class SlidingWindowRateLimiter {
     }
     bucket.count += 1;
     return { ok: true };
+  }
+
+  get bucketCount(): number {
+    return this.buckets.size;
   }
 }

@@ -21,10 +21,14 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import type { AccessTokenJwtPayload } from './auth-request-user.util';
 import { resolveEffectiveUserRole } from './auth-role-resolution.util';
+import {
+  createAuthSessionId,
+  createBoundOpaqueRefreshSecret,
+  verifyBoundRefreshSecretGeneration,
+} from './auth-refresh-binding.util';
 import { revokeAllUserSessionsInDb } from './auth-session-revoke.util';
 import {
   computeSlidingExpiresAt,
-  createOpaqueRefreshSecret,
   evaluateRefreshRotationState,
   formatOpaqueRefreshToken,
   hashRefreshSecret,
@@ -62,6 +66,8 @@ const REFRESH_IP_MAX = 60;
 const REFRESH_IP_WINDOW_MS = 60_000;
 const REFRESH_SID_MAX = 30;
 const REFRESH_SID_WINDOW_MS = 60_000;
+const LOGOUT_IP_MAX = 60;
+const LOGOUT_IP_WINDOW_MS = 60_000;
 const PURGE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
@@ -78,6 +84,10 @@ export class AuthSessionService {
   private readonly refreshSidLimiter = new SlidingWindowRateLimiter(
     REFRESH_SID_MAX,
     REFRESH_SID_WINDOW_MS,
+  );
+  private readonly logoutIpLimiter = new SlidingWindowRateLimiter(
+    LOGOUT_IP_MAX,
+    LOGOUT_IP_WINDOW_MS,
   );
 
   constructor(
@@ -113,22 +123,27 @@ export class AuthSessionService {
     );
 
     const rawNowMs = Date.now();
+    // Anchor hard ceiling strictly to `rawNowMs` so `sessionsRevokedAt` skew can never extend max lifetime.
+    const absoluteExpiresAt = new Date(rawNowMs + ttls.absoluteTtlMs);
     const minAfterRevokeMs = params.user.sessionsRevokedAt
       ? params.user.sessionsRevokedAt.getTime() + 1
       : 0;
-    const createdAt = new Date(Math.max(rawNowMs, minAfterRevokeMs));
-    const absoluteExpiresAt = new Date(createdAt.getTime() + ttls.absoluteTtlMs);
+    const createdAt = new Date(
+      Math.min(Math.max(rawNowMs, minAfterRevokeMs), absoluteExpiresAt.getTime() - 1_000),
+    );
     const expiresAt = computeSlidingExpiresAt(
-      createdAt.getTime(),
+      rawNowMs,
       ttls.idleTtlMs,
       absoluteExpiresAt,
     );
 
-    const secret = createOpaqueRefreshSecret();
+    const sessionId = createAuthSessionId();
+    const secret = createBoundOpaqueRefreshSecret(sessionId, 1);
     const secretHash = hashRefreshSecret(secret);
 
     const session = await this.prisma.authSession.create({
       data: {
+        id: sessionId,
         tenantId: params.user.tenantId,
         userId: params.user.id,
         clientType,
@@ -200,8 +215,10 @@ export class AuthSessionService {
       );
     }
 
-    const nextSecret = createOpaqueRefreshSecret();
-    const nextSecretHash = hashRefreshSecret(nextSecret);
+    const authenticatedSecretGeneration = verifyBoundRefreshSecretGeneration(
+      parsed.secret,
+      parsed.sessionId,
+    );
 
     const outcome = await this.prisma.$transaction(async (tx) => {
       const rows = await tx.$queryRaw<LockedAuthSessionRow[]>`
@@ -344,6 +361,11 @@ export class AuthSessionService {
         };
       }
 
+      const rotateSecret = createBoundOpaqueRefreshSecret(row.id, row.generation + 1);
+      const siblingSecret = createBoundOpaqueRefreshSecret(row.id, row.generation);
+      const nextSecretHash = hashRefreshSecret(rotateSecret);
+      const siblingSecretHash = hashRefreshSecret(siblingSecret);
+
       const decision = evaluateRefreshRotationState({
         state: {
           generation: row.generation,
@@ -356,6 +378,8 @@ export class AuthSessionService {
         },
         incomingSecretHash: parsed.secretHash,
         nextSecretHash,
+        siblingSecretHash,
+        authenticatedSecretGeneration,
         nowMs,
         graceWindowMs: ttls.graceWindowMs,
       });
@@ -388,6 +412,8 @@ export class AuthSessionService {
 
       const nextExpiresAt = computeSlidingExpiresAt(nowMs, ttls.idleTtlMs, row.absoluteExpiresAt);
       const { nextState } = decision;
+      const issuedSecret =
+        decision.kind === 'issue_concurrent_sibling' ? siblingSecret : rotateSecret;
 
       await tx.authSession.update({
         where: { id: row.id },
@@ -422,7 +448,7 @@ export class AuthSessionService {
         ok: true as const,
         response: {
           token,
-          refreshToken: formatOpaqueRefreshToken(row.id, nextSecret),
+          refreshToken: formatOpaqueRefreshToken(row.id, issuedSecret),
           accessTokenExpiresAt: new Date(nowMs + ttls.accessTtlSeconds * 1000).toISOString(),
           sessionExpiresAt: nextExpiresAt.toISOString(),
           user: {
@@ -453,7 +479,19 @@ export class AuthSessionService {
     refreshToken?: string;
     bearerToken?: string;
     allSessions?: boolean;
+    meta?: SessionRequestMeta;
   }): Promise<AuthLogoutResponse> {
+    const ipKey = (params.meta?.ipAddress ?? 'unknown').trim() || 'unknown';
+    if (!this.logoutIpLimiter.consume(`logout-ip:${ipKey}`).ok) {
+      throw new HttpException(
+        {
+          code: AUTH_REFRESH_ERROR_CODES.TOO_MANY_REQUESTS,
+          message: 'Demasiadas solicitudes. Intentá de nuevo en unos segundos.',
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
     let revoked = false;
     const now = new Date();
 
@@ -479,15 +517,16 @@ export class AuthSessionService {
             ...normalizeStoredHashList(session.previousHashes),
             ...normalizeStoredHashList(session.consumedHashes),
           ];
-          if (timingSafeHashListIncludes(knownHashes, parsed.secretHash)) {
+          const boundGen = verifyBoundRefreshSecretGeneration(parsed.secret, parsed.sessionId);
+          if (timingSafeHashListIncludes(knownHashes, parsed.secretHash) || boundGen !== null) {
             if (params.allSessions) {
               await this.revokeAllSessionsForUser(
                 session.userId,
                 AUTH_SESSION_REVOKE_REASONS.LOGOUT,
               );
             } else if (session.revokedAt === null) {
-              await this.prisma.authSession.update({
-                where: { id: session.id },
+              await this.prisma.authSession.updateMany({
+                where: { id: session.id, revokedAt: null },
                 data: {
                   revokedAt: now,
                   revokeReason: AUTH_SESSION_REVOKE_REASONS.LOGOUT,

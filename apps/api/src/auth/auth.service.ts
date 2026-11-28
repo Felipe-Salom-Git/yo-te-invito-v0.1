@@ -57,6 +57,10 @@ export type RegisterRequestMeta = {
 };
 
 const DEFAULT_TENANT_ID = 'tenant-demo';
+const LOGIN_IP_MAX = 60;
+const LOGIN_IP_WINDOW_MS = 60_000;
+const LOGIN_IDENTIFIER_MAX = 15;
+const LOGIN_IDENTIFIER_WINDOW_MS = 60_000;
 
 function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16);
@@ -83,6 +87,14 @@ export class AuthService {
     RESEND_IP_MAX,
     RESEND_IP_WINDOW_MS,
   );
+  private readonly loginIpLimiter = new SlidingWindowRateLimiter(
+    LOGIN_IP_MAX,
+    LOGIN_IP_WINDOW_MS,
+  );
+  private readonly loginIdentifierLimiter = new SlidingWindowRateLimiter(
+    LOGIN_IDENTIFIER_MAX,
+    LOGIN_IDENTIFIER_WINDOW_MS,
+  );
 
   constructor(
     private readonly prisma: PrismaService,
@@ -101,6 +113,21 @@ export class AuthService {
     const isEmailLogin = rawIdentifier.includes('@');
     const normalizedEmail = isEmailLogin ? rawIdentifier.toLowerCase() : null;
     const normalizedUsername = isEmailLogin ? null : normalizeScannerUsername(rawIdentifier);
+
+    const ipKey = (meta.ipAddress ?? 'unknown').trim() || 'unknown';
+    const idKey = (normalizedEmail ?? normalizedUsername ?? 'empty').slice(0, 160);
+    if (
+      !this.loginIpLimiter.consume(`login-ip:${ipKey}`).ok ||
+      !this.loginIdentifierLimiter.consume(`login-id:${idKey}`).ok
+    ) {
+      throw new HttpException(
+        {
+          code: 'TOO_MANY_REQUESTS',
+          message: 'Demasiados intentos de inicio de sesión. Intentá de nuevo en un minuto.',
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
 
     const where = isEmailLogin
       ? body.tenantId

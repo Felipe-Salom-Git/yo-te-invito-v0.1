@@ -17,24 +17,19 @@ import {
 } from '@yo-te-invito/shared';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { AuthService } from './auth.service';
+import { extractTrustedClientIp } from './auth-refresh-binding.util';
 import { AuthSessionService } from './auth-session.service';
 
 type AuthHttpRequest = {
   headers: Record<string, string | string[] | undefined>;
   ip?: string;
+  socket?: { remoteAddress?: string };
 };
 
 function extractRequestMeta(req: AuthHttpRequest) {
-  const forwarded = req.headers['x-forwarded-for'];
-  const firstForwarded =
-    typeof forwarded === 'string'
-      ? forwarded.split(',')[0]?.trim()
-      : Array.isArray(forwarded)
-        ? forwarded[0]?.trim()
-        : undefined;
   const uaHeader = req.headers['user-agent'];
   return {
-    ipAddress: firstForwarded || req.ip || null,
+    ipAddress: extractTrustedClientIp(req),
     userAgent: typeof uaHeader === 'string' ? uaHeader : null,
   };
 }
@@ -78,6 +73,7 @@ export class AuthController {
       refreshToken: body?.refreshToken,
       bearerToken,
       allSessions: body?.allSessions,
+      meta: extractRequestMeta(req),
     });
   }
 
