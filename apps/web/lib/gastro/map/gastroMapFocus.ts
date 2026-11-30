@@ -36,7 +36,7 @@ export type GastroMapScrollInput = {
   /** `getBoundingClientRect()` of the map section. */
   mapTop: number;
   mapBottom: number;
-  /** Space taken by the sticky navbar (scroll-margin-top of the map section). */
+  /** Space taken by the sticky navbar (`scroll-padding-top` of `html` + the section's `scroll-margin-top`). */
   topOffset: number;
 };
 

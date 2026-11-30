@@ -34,7 +34,11 @@ Listado y pines usaban el mismo `handleSelectPoint`: no había centrado explíci
 | `pnpm --filter api run test:web-gastro-map-focus` | PASS |
 | `test:web-gastro-map-geometry` / `layout` / `filters-card` | PASS |
 | `pnpm --filter web exec tsc --noEmit` | Solo el error PREEXISTENTE de `vitest` |
-| Scroll, centrado y zoom reales en navegador (móvil/tablet, reduced motion) | **PENDIENTE** (ver QA en el informe de cierre de etapa) |
+| QA en Chromium (Playwright 1.58, SDK de Google **simulado** con proyección Web-Mercator real, API simulada por intercepción de red, sesión ADMIN simulada) en 390/820/1440 px, con y sin `prefers-reduced-motion`: filtros y pines nunca hacen scroll; el listado sí (solo < `lg`); `behavior` smooth/auto; mapa justo bajo la navbar; punta del pin centrada; zoom ≥ 14; pin elevado sobre la tarjeta en móvil; `setCenter` (sin `panTo`) con movimiento reducido; selección consecutiva; «Ver local»; portada rota → placeholder | PASS 75/75 (arnés fuera del repo; capturas en el scratchpad de la sesión) |
+| Mapa de Google REAL (tiles, gestos, animación de `panTo`) | **PENDIENTE** (sin API key) |
+
+## Corrección encontrada con la QA en navegador
+`html` ya define `scroll-padding-top: var(--public-navbar-height)` (`styles/globals.css`). El primer `scroll-mt` (navbar + 0,5 rem) descontaba la navbar dos veces: el mapa quedaba a ~2× navbar del borde. Corregido en el commit de S4: la sección usa `scroll-mt-2` y el hook calcula el offset como `scroll-padding-top` de `html` + `scroll-margin-top`.
 
 ## Decisiones / límites
 - Umbral de zoom 14 y visibilidad mínima 60 %: valores elegidos en esta etapa, ajustables con QA visual.

@@ -90,7 +90,7 @@ function assert(cond: unknown, msg: string): asserts cond {
   assert((view.match(/requestFocus\(/g) ?? []).length === 1, 'requestFocus has a single caller (the list handler)');
   assert(!/scrollIntoView|scrollTo\(/.test(canvas) && !/scrollIntoView|scrollTo\(/.test(view), 'filters / map interactions never scroll the page');
   assert(/scrollIntoView/.test(hook) && /prefers-reduced-motion/.test(hook), 'scroll lives in the hook and honours reduced motion');
-  assert(/scroll-mt-\[calc\(var\(--public-navbar-height\)/.test(view), 'map section keeps a scroll offset below the sticky navbar');
+  assert(/scroll-mt-2/.test(view) && /scrollPaddingTop/.test(hook), 'scroll offset = global scroll-padding-top (navbar) + a small section margin (no double count)');
   assert(/href=\{model\.href\}/.test(read('components/gastro/map/GastroMapCard.tsx')), '«Ver local» stays an independent link to the ficha');
   assert(/prefers-reduced-motion/.test(canvas), 'canvas centering respects reduced motion (no animated pan)');
 }

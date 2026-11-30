@@ -5,6 +5,7 @@
  */
 import type { GastroMapPoint } from '../../../../../packages/shared/src/schemas/gastro-map';
 import { buildGastroMapCardHref, buildGastroMapCardModel, formatGastroMapDiscountLabel } from './gastroMapCard';
+import { buildGastroMapNotice, formatGastroMapUnlocatedNotice } from './gastroMapNotice';
 import {
   EMPTY_GASTRO_MAP_FILTERS,
   buildGastroMapFilterOptions,
@@ -129,6 +130,22 @@ assert(toggleGastroMapFilterValue(['a', 'b'], 'a').join() === 'b', 'toggle remov
     point({ id: 'prof-3', discounts: { activeCount: 1, highlight: { title: null, type: 'PERCENT', value: 0 } } }),
   );
   assert(!JSON.stringify(zero.discount).includes('0%'), 'a 0% benefit is never advertised');
+}
+
+// ---------- S4: note about locals without a location ----------
+{
+  assert(formatGastroMapUnlocatedNotice(0) === null, 'zero unlocated locals → no note');
+  assert(formatGastroMapUnlocatedNotice(-3) === null && formatGastroMapUnlocatedNotice(Number.NaN) === null, 'negative / NaN counts → no note');
+  assert(formatGastroMapUnlocatedNotice(1) === '1 local todavía no tiene ubicación en el mapa.', 'singular copy');
+  assert(formatGastroMapUnlocatedNotice(2) === '2 locales todavía no tienen ubicación en el mapa.', 'plural copy');
+  assert(formatGastroMapUnlocatedNotice(37)?.startsWith('37 locales') === true, 'the real count is shown as is');
+  assert(buildGastroMapNotice({ withoutCoordinates: 0, truncated: false }) === null, 'nothing to say → note not rendered');
+  assert(buildGastroMapNotice({ withoutCoordinates: 1, truncated: false })?.length === 1, 'one sentence for one unlocated local');
+  assert(
+    buildGastroMapNotice({ withoutCoordinates: 0, truncated: true })?.[0] === 'Se muestran los primeros resultados.',
+    'truncated feed is still announced without the unlocated sentence',
+  );
+  assert(buildGastroMapNotice({ withoutCoordinates: 2, truncated: true })?.length === 2, 'both sentences when both apply');
 }
 
 console.log('OK: gastro map filters and card');

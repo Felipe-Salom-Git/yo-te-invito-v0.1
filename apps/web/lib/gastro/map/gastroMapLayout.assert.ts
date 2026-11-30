@@ -86,6 +86,16 @@ const read = (rel: string) => readFileSync(join(webRoot, rel), 'utf8');
   assert(/GastroMapCardImage/.test(read('components/gastro/map/GastroMapList.tsx')), 'list and card share the same image component');
 }
 
+// ---------- S4: the note lives in the grid flow (no overlay) ----------
+{
+  const view = read('components/gastro/map/GastroMapView.tsx');
+  const notice = read('components/gastro/map/GastroMapNotice.tsx');
+  assert(/<GastroMapNotice/.test(view) && /lg:grid-rows-\[auto_auto_minmax\(0,1fr\)\]/.test(view), 'the note is a grid item with its own row');
+  assert(!/absolute|fixed|sticky/.test(notice), 'the note is never positioned over other controls');
+  assert(/lg:max-h-\[calc/.test(view) && /lg:overflow-y-auto/.test(view), 'tall filter sets scroll inside their own box');
+  assert(!/withoutCoordinates\s*>\s*0/.test(view), 'the visibility rule lives in the pure helper, not in the page');
+}
+
 // ---------- Route wiring ----------
 {
   const routeDir = join(webRoot, 'app', '(public)', 'gastronomicos', 'mapa');

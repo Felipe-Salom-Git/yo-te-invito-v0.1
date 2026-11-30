@@ -90,7 +90,7 @@ No dependency was added: `gastroMapCluster.ts` implements Web-Mercator pixel-gri
   local (above the card on maps < 640 px), zooms in only when the current zoom is < 14 (never zooms out), uses
   `setCenter` instead of an animated pan under `prefers-reduced-motion`, and re-centers when the same local is picked
   again. The page scrolls to the map section only below `lg` and only when < 60 % of the map is visible
-  (`scroll-margin-top` = navbar height + 0.5 rem; `behavior: auto` under reduced motion). On desktop the list is beside
+  (offset = `html { scroll-padding-top }` (navbar) + the section's `scroll-mt-2`; `behavior: auto` under reduced motion). On desktop the list is beside
   the map, so the page never scrolls. A pin click, filters and any other map interaction never scroll the page. The
   selected local is its own marker (`pinnedId`), so clustering cannot hide it. The request is stored in state, so if
   Google is still loading it is applied when the canvas mounts. «Ver local» stays an independent link. The list only
@@ -107,6 +107,8 @@ No dependency was added: `gastroMapCluster.ts` implements Web-Mercator pixel-gri
 ## Mobile (320 / 375 / 390 / 430 px)
 
 - Map height `calc(100dvh - var(--public-navbar-height) - 14rem)`, min 300 px (the navbar is sticky and in flow).
+- From `lg` the left column is a 3-row grid (`auto auto minmax(0,1fr)`: filters, note, list); a tall filter set scrolls
+  inside a box capped at 45 % of the grid height, so it never squeezes the list to 0 or spills over the note.
 - Filters collapse behind a «Filtros» button under `md`; every control ≥ 44 px.
 - The card is compact on phones (56 px image, one-line location, tags hidden) and the map recenters so the selected
   pin stays visible above the card (`centerAbovePoint`, only when the map is < 640 px wide).
@@ -126,7 +128,8 @@ pnpm --filter api run test:web-gastro-map-focus         # list→map focus reque
 ## Edge cases
 
 - No local with valid coordinates → empty panel (no map drawn); if some published locals lack coordinates, a note
-  below the map says how many.
+  (`GastroMapNotice`, a grid item between the filters and the list — never an overlay) says how many: singular /
+  plural copy and hidden at 0 (`gastroMapNotice.ts`); the count is the API `withoutCoordinates`, untouched.
 - One local → a single pin, the map fits it with a sensible zoom.
 - Identical coordinates → chooser instead of overlapped pins.
 - Image missing/`data:` → placeholder.

@@ -22,6 +22,7 @@ import { GastroMapCard } from './GastroMapCard';
 import { GastroMapFilters } from './GastroMapFilters';
 import { GastroMapGroupChooser } from './GastroMapGroupChooser';
 import { GastroMapList } from './GastroMapList';
+import { GastroMapNotice } from './GastroMapNotice';
 import { GastroMapStage } from './GastroMapStage';
 import { GastroMapStatePanel } from './GastroMapStatePanel';
 import { useGastroMapFocus } from './useGastroMapFocus';
@@ -89,9 +90,9 @@ export function GastroMapView() {
         </Link>
       </header>
 
-      <div className="mx-auto w-full max-w-7xl px-4 py-3 sm:px-6 lg:grid lg:h-[calc(100dvh-var(--public-navbar-height)-6rem)] lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-6">
+      <div className="mx-auto w-full max-w-7xl px-4 py-3 sm:px-6 lg:grid lg:h-[calc(100dvh-var(--public-navbar-height)-6rem)] lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:grid-rows-[auto_auto_minmax(0,1fr)] lg:gap-x-6">
         {allPoints.length > 0 ? (
-          <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+          <div className="min-w-0 lg:col-start-1 lg:row-start-1 lg:max-h-[calc((100dvh-var(--public-navbar-height)-6rem)*0.45)] lg:overflow-y-auto">
             <GastroMapFilters
               options={options}
               filters={filters}
@@ -104,7 +105,7 @@ export function GastroMapView() {
 
         <div
           ref={mapSectionRef}
-          className="relative mt-2 scroll-mt-[calc(var(--public-navbar-height)+0.5rem)] h-[calc(100dvh-var(--public-navbar-height)-14rem)] min-h-[300px] min-w-0 overflow-hidden rounded-xl lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:h-full"
+          className="relative mt-2 scroll-mt-2 h-[calc(100dvh-var(--public-navbar-height)-14rem)] min-h-[300px] min-w-0 overflow-hidden rounded-xl lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:mt-0 lg:h-full"
         >
           {isLoading ? (
             <GastroMapStatePanel variant="loading" />
@@ -163,22 +164,20 @@ export function GastroMapView() {
         {models.length > 0 ? (
           <section
             aria-label="Listado de locales"
-            className="mt-3 min-w-0 overflow-hidden rounded-xl border border-white/10 bg-white/[0.03] lg:col-start-1 lg:row-start-2 lg:mt-0 lg:overflow-y-auto"
+            className="mt-3 min-w-0 overflow-hidden rounded-xl border border-white/10 bg-white/[0.03] lg:col-start-1 lg:row-start-3 lg:mt-0 lg:overflow-y-auto"
           >
             <GastroMapList models={models} selectedId={selection.selectedId} onSelect={handleSelectFromList} />
           </section>
         ) : null}
 
+        {data ? (
+          <GastroMapNotice
+            withoutCoordinates={data.withoutCoordinates}
+            truncated={data.truncated}
+            className="mt-3 lg:col-start-1 lg:row-start-2 lg:my-2"
+          />
+        ) : null}
       </div>
-
-      {data && (data.withoutCoordinates > 0 || data.truncated) ? (
-        <p className="mx-auto w-full max-w-7xl px-4 text-xs text-white/50 sm:px-6">
-          {data.withoutCoordinates > 0
-            ? `${data.withoutCoordinates} ${data.withoutCoordinates === 1 ? 'local todavía no tiene' : 'locales todavía no tienen'} ubicación en el mapa. `
-            : ''}
-          {data.truncated ? 'Se muestran los primeros resultados.' : ''}
-        </p>
-      ) : null}
     </div>
   );
 }

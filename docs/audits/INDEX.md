@@ -33,6 +33,7 @@ Convención de nombres: `*_CLOSING` = cierre de etapa (resultado, tests, pendien
 - [MAPA_UX_S1_PORTADAS](./MAPA_UX_S1_PORTADAS.md) — Mapa gastronómico (mejoras UX) — Slice 1 — Portadas de locales
 - [MAPA_UX_S2_MARCADOR](./MAPA_UX_S2_MARCADOR.md) — Mapa gastronómico (mejoras UX) — Slice 2 — Marcador personalizado
 - [MAPA_UX_S3_SELECCION](./MAPA_UX_S3_SELECCION.md) — Mapa gastronómico (mejoras UX) — Slice 3 — Selección y scroll automático
+- [MAPA_UX_S4_AVISO_LAYOUT](./MAPA_UX_S4_AVISO_LAYOUT.md) — Mapa gastronómico (mejoras UX) — Slice 4 — Aviso de locales sin ubicación y layout responsive
 - [V3_4_E2_GASTRO_MAP_CLOSING](./V3_4_E2_GASTRO_MAP_CLOSING.md) — V3.4 — Etapa 2 — Mapa gastronómico interactivo con pins personalizados — CIERRE
 - [V3_4_E2_GASTRO_MAP_DISCOVERY](./V3_4_E2_GASTRO_MAP_DISCOVERY.md) — V3.4 — Etapa 2 — Slice 1 — Discovery y contrato público del mapa gastronómico
 - [V3_4_E3_1_GASTRO_PUBLIC_CACHE_HOTFIX](./V3_4_E3_1_GASTRO_PUBLIC_CACHE_HOTFIX.md) — V3.4 — Hotfix E3.1 — Locales gastronómicos ausentes / caché público — CIERRE
