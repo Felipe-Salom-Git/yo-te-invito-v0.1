@@ -49,20 +49,27 @@ GET /public/gastro-locations/map?tenantId&limit
 
 ## Pin asset
 
-`apps/web/public/maps/yti-gastro-pin.png` — 120×163 px, lossless RGBA (transparent), 29,499 bytes
-(source art: 1024×1024, 591,366 bytes).
+`apps/web/public/maps/yti-gastro-pin.png` — 120×172 px, lossless RGBA with real transparency, 28,149 bytes.
+Source art (client, "laughing face" pin, delivered 2026-11-28 as a **JPEG 1278×1230 with a baked-in
+checkerboard**, no alpha). It replaced the previous calm-smile pin (120×163, 29,499 bytes) in V3.5-UX S2.
 
-Optimization process (no colors, face or border touched; no redraw):
+Optimization process (no colors, face or border redrawn; script kept outside the repo, reference JPEG in the
+untracked `.workbench/`):
 
-1. Crop the source to the pin silhouette: `extract { left: 194, top: 90, width: 623, height: 844 }`
-   (silhouette bbox on the source: x 196–814, y 92–931).
-2. `resize { width: 120 }` (≈ 3× the 40 px default display size → sharp on retina).
-3. `png { compressionLevel: 9, palette: false }` (a 256-color palette variant is 9.5 KB but alters colors; not used).
+1. Flood fill of the checkerboard (near-white/grey, low saturation) from the image border; only the silhouette
+   connected to the pin centre is kept (stray JPEG specks at the image edge are discarded).
+2. Edge antialiasing is "unmixed" against the brown outline colour (rgb 73,51,34): edge pixels get partial alpha
+   and the outline colour, so there is no light fringe on any background (checked on #222 and #eee).
+3. Crop to the silhouette bbox + 2 source px (source x 266–991, y 93–1133).
+4. `resize { width: 120, kernel: lanczos3 }` (≈ 3× the 40 px default display size) and
+   `png { compressionLevel: 9, palette: false }`.
 
-Anchor: the tip of the artwork sits at 48.56 % of the width (source tip row x = 490–503 inside the 623 px crop
-starting at x = 194) and on the bottom edge → `GASTRO_MAP_PIN_ANCHOR_RATIO = { x: 0.4856, y: 1 }`. Displayed at
-40×54 (anchor 19,54) and 52×71 when selected. If the asset changes, update the constants in `gastroMapPin.ts`;
-`gastroMapLayout.assert.ts` checks the PNG dimensions against them.
+Verified: corners alpha 0, centre alpha 255, 32.7 % transparent pixels.
+
+Anchor: the tip of the artwork sits at 49.58 % of the width (centroid of the lowest silhouette rows) and on the
+bottom edge (99.42 %) → `GASTRO_MAP_PIN_ANCHOR_RATIO = { x: 0.4958, y: 0.9942 }`. Displayed at 40×57 (anchor 20,57)
+and 52×75 when selected (sizes unchanged: 40 / 52 px wide). If the asset changes, update the constants in
+`gastroMapPin.ts`; `gastroMapLayout.assert.ts` checks the PNG dimensions against them.
 
 ## Clustering and close locals
 

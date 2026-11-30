@@ -24,7 +24,8 @@ La portada canónica del local (`GastroProfile.bannerUrl`) debe verse en el list
 | `pnpm --filter api run test:web-gastro-map-layout` | PASS |
 | `pnpm --filter api run test:web-gastro-map-filters-card` | PASS |
 | `pnpm --filter web exec tsc --noEmit` | Solo el error PREEXISTENTE de `vitest` |
-| `pnpm --filter api run test:v34-gastro-map-db` | **NO EJECUTADO** (sin PostgreSQL local) |
+| `pnpm --filter api run test:v34-gastro-map-db` | PASS (2026-11-30, PostgreSQL local `localhost:5433/yo_te_invito`, migraciones al día; tenants descartables) |
+| Diagnóstico de `bannerUrl` en la base local (solo conteos) | 2 perfiles ACTIVE, ambos con `bannerUrl` nula → no hay portadas reales; **no representativo**, el diagnóstico de datos reales sigue pendiente de staging |
 | QA visual con navegador / tiles reales | **PENDIENTE** |
 
 ## Causa raíz — qué está y qué no está comprobado

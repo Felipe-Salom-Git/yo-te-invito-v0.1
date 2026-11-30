@@ -2,23 +2,24 @@
  * V3.4-E2 — Official Yo Te Invito map pin (real asset, never recreated in CSS/SVG/emoji).
  * Pin oficial de Yo Te Invito: el archivo real, nunca recreado con CSS/SVG/emoji.
  *
- * Asset: `public/maps/yti-gastro-pin.png` — cropped to the pin silhouette (no empty canvas),
- * transparent background, 120×163 px (≈3× the default display size, sharp on retina).
- * Source art 1024×1024 → optimized without touching colors, face or border.
- * Process and measurements: docs/components/gastro-map.md.
+ * Asset: `public/maps/yti-gastro-pin.png` — cropped to the pin silhouette (2 source px of margin),
+ * real transparency (RGBA; the delivered JPEG had a checkerboard baked in, removed by flood fill),
+ * 120×172 px (≈3× the default display size, sharp on retina).
+ * Source art (client, 2026-11-28 "laughing face" pin, JPEG 1278×1230) → optimized without touching
+ * colors, face or border. Process and measurements: docs/components/gastro-map.md.
  */
 
 export const GASTRO_MAP_PIN_SRC = '/maps/yti-gastro-pin.png';
 
 /** Intrinsic pixel size of the optimized asset. */
-export const GASTRO_MAP_PIN_INTRINSIC = { width: 120, height: 163 } as const;
+export const GASTRO_MAP_PIN_INTRINSIC = { width: 120, height: 172 } as const;
 
 /**
- * The tip of the artwork sits at 48.56% of the width (measured on the source: tip row
- * x = 490–503 inside a 623 px crop starting at x = 194) and on the very bottom edge.
- * La punta del dibujo está al 48,56 % del ancho y en el borde inferior.
+ * The tip of the artwork sits at 49.58% of the width (centroid of the lowest silhouette rows,
+ * measured on the 120 px output) and on the very bottom edge (99.42%: the last row of the tip).
+ * La punta del dibujo está al 49,58 % del ancho y en el borde inferior.
  */
-export const GASTRO_MAP_PIN_ANCHOR_RATIO = { x: 0.4856, y: 1 } as const;
+export const GASTRO_MAP_PIN_ANCHOR_RATIO = { x: 0.4958, y: 0.9942 } as const;
 
 export type GastroMapPinState = 'default' | 'selected';
 
