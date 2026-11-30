@@ -58,4 +58,6 @@ Etapas 1–9 (UX pública, avatar, Scanner V3, gastro multi-local, descuentos V3
 
 ## 6. Próximo paso
 
+**Etapa en curso — Mapa gastronómico (mejoras UX), S1→S5 (S1→S5 autorizados por el operador).** S1 Portadas: implementada (`485cb42`), causa raíz en datos reales NO VERIFICADA ([`MAPA_UX_S1_PORTADAS`](../audits/MAPA_UX_S1_PORTADAS.md)). Siguen S2 marcador (arte nuevo en `.workbench/assets/`, no versionar), S3 selección + scroll, S4 aviso/responsive, S5 modos expandido/pantalla completa. QA visual con tiles reales pendiente.
+
 No hay un único «siguiente paso» decidido. Líneas abiertas para que el operador y ChatGPT elijan: [`BACKLOG.md`](../roadmap/BACKLOG.md) (A. deploy E3.1/E3.2 con migración 116; B. QA acumulada; D. decisiones de Eventos y pasarela). No iniciar ninguna etapa funcional sin instrucción explícita; no hacer push/deploy desde el agente.
