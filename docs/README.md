@@ -33,6 +33,7 @@
 ## Guías de desarrollo y QA — `guides/`, `dev/`
 
 - [guides/README.md](guides/README.md) — índice de guías vigentes
+- [guides/CLAUDE_CODE_WORKFLOW.md](guides/CLAUDE_CODE_WORKFLOW.md) — trabajar con Claude Code (etapas, skills, permisos, handoffs)
 - [guides/DEVELOPER_SCRIPTS_GUIDE.md](guides/DEVELOPER_SCRIPTS_GUIDE.md) — manual de comandos (español)
 - [guides/SMOKE_TESTS_GUIDE.md](guides/SMOKE_TESTS_GUIDE.md) — smokes API + E2E Playwright
 - [dev/SCRIPTS.md](dev/SCRIPTS.md) — referencia técnica breve

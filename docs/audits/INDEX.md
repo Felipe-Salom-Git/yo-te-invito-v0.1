@@ -235,8 +235,9 @@ Convención de nombres: `*_CLOSING` = cierre de etapa (resultado, tests, pendien
 - [REGISTER_ONBOARDING_AUDIT](./REGISTER_ONBOARDING_AUDIT.md) — Register & Onboarding Audit
 - [SEO_TECHNICAL_AUDIT](./SEO_TECHNICAL_AUDIT.md) — Auditoría SEO técnica — Yo Te Invito (SEO 1)
 
-### Migración a Claude Code (Etapa 3) (3)
+### Migración a Claude Code (Etapa 3) (4)
 
 - [ETAPA3_SLICE1_AUDITORIA_DOCUMENTAL](./ETAPA3_SLICE1_AUDITORIA_DOCUMENTAL.md) — Etapa 3 · Slice 1 — Auditoría del repositorio e inventario documental
 - [ETAPA3_SLICE3_PERFIL_CLAUDE_CODE](./ETAPA3_SLICE3_PERFIL_CLAUDE_CODE.md) — Etapa 3 · Slice 3 — Perfil de Claude Code y medición de contexto
 - [ETAPA3_SLICE4_HERRAMIENTAS_PERMISOS](./ETAPA3_SLICE4_HERRAMIENTAS_PERMISOS.md) — Etapa 3 · Slice 4 — Herramientas, permisos y controlador de consumo
+- [ETAPA3_CIERRE](./ETAPA3_CIERRE.md) — Etapa 3 — Cierre: migración a Claude Code y reorganización

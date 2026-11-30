@@ -1,6 +1,8 @@
 # Yo Te Invito — Handoff activo
 
-**Rama:** `feat/v1-s03-api-foundation` · **HEAD de referencia:** `52033cd` (2026-11-28; ver `git log -1`) · **Reorganización documental (Etapa 3):** rama `chore/claude-code-workspace`.
+**Rama del producto:** `feat/v1-s03-api-foundation` · **HEAD funcional de referencia:** `52033cd` (2026-11-28; sin cambios de código desde entonces).
+**Etapa 3 (migración a Claude Code):** completada en la rama `chore/claude-code-workspace` (commits `a5e305f`, `05ba9d6`, `bda5f95`, `0283cd4` + commit de cierre S5, ver `git log`), solo documentación y configuración; **sin merge ni push** (decisión del operador). Para retomar desarrollo funcional hay que decidir antes cómo incorporar esa rama a `feat/v1-s03-api-foundation`.
+**Entorno de trabajo:** perfil en `CLAUDE.md`, `.claude/rules/` (por ruta) y `.claude/settings.json` (permisos exactos, memoria automática off, plugin `typescript-lsp`); guía: [`../guides/CLAUDE_CODE_WORKFLOW.md`](../guides/CLAUDE_CODE_WORKFLOW.md). Cambios previos del usuario sin commitear en el working tree (`packages/shared/src/benefit-settlement-operations.assert.ts`, `.cursorignore`): no son de la Etapa 3.
 Estado consolidado: [`../roadmap/STATUS.md`](../roadmap/STATUS.md) · Pendientes: [`../roadmap/BACKLOG.md`](../roadmap/BACKLOG.md) · Decisiones: [`../decisions/DECISIONS.md`](../decisions/DECISIONS.md) · Reglas: [`../rules/`](../rules/) · Informes: [`../audits/INDEX.md`](../audits/INDEX.md).
 Versión completa anterior (tablas de commits, Etapas 4–9 de V3.3, G7–G12): [`../archive/context/NEXT_CHAT_HANDOFF_HISTORICO.md`](../archive/context/NEXT_CHAT_HANDOFF_HISTORICO.md).
 
@@ -47,6 +49,13 @@ Tests por área (`pnpm --filter api run <script>`), según el cierre de cada eta
 
 Etapas 1–9 (UX pública, avatar, Scanner V3, gastro multi-local, descuentos V3, QR Studio, Actividades + cupones, campañas, liquidaciones/ledger), expansión Gastro G1–G12 (cortesías G8, UX G9, acuerdos por descuento G10, UX G11, G12.1–G12.4). Producción: G7.11–G9 y G10/G11 desplegados según el operador (2026-11-02); G12 desplegado con migraciones 113 y 114. QA manual de todo lo anterior sigue acumulada ([`BACKLOG.md`](../roadmap/BACKLOG.md) §B). Handoff de pagos: [`NEXT_CHAT_GETNET_WEBCHECKOUT_HANDOFF.md`](./NEXT_CHAT_GETNET_WEBCHECKOUT_HANDOFF.md) (ver contradicción en `STATUS.md` §5).
 
-## 5. Próximo paso
+## 5. Riesgos conocidos y verificación de comandos
+
+- `nx test` / `pnpm test` son **no-op** (siempre 0): no sirven de evidencia. Reales: scripts `test*` de `apps/api` (revisar cuáles tocan DB). Autorizados sin prompt: `nx run {shared,api,web,scanner}:lint`, `shared build` y 6 tests puros (ver `.claude/settings.json`).
+- `web:lint` falla por un error preexistente en `lib/categories/subcategoryRailThreshold.test.ts` (sin Vitest).
+- Producción **no verificada**; Getnet/pasarela sin resolver (`STATUS.md` §5); información de acceso al VPS en documentos antiguos (`BACKLOG` E8).
+- Builds `api/web/scanner` y `prisma validate` cargan `.env`: pedirlos con autorización.
+
+## 6. Próximo paso
 
 No hay un único «siguiente paso» decidido. Líneas abiertas para que el operador y ChatGPT elijan: [`BACKLOG.md`](../roadmap/BACKLOG.md) (A. deploy E3.1/E3.2 con migración 116; B. QA acumulada; D. decisiones de Eventos y pasarela). No iniciar ninguna etapa funcional sin instrucción explícita; no hacer push/deploy desde el agente.

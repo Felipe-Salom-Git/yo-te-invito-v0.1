@@ -91,3 +91,13 @@ Conservados en `docs/dev/` sin cambios (conteo crudo de `[ ]`, **no** equivale a
 
 Secciones de `CONTEXT_PENDIENTES_HISTORICO.md` con ítems abiertos de baja actualidad, aún sin reclasificar (conteo crudo): «Jornada 2026-06-15» 43 · «P. Mejoras visuales V3.2» 17 · «A. Infraestructura» 17 · «Getnet Web Checkout» 9 · «Emails transaccionales» 7 · «Legal Admin» 6.
 Propuesta: reclasificarlos en una pasada dedicada con el operador, no en esta etapa.
+
+## K. Entorno Claude Code (Etapa 3, pendientes operativos)
+
+| ID | Pendiente | Fuente |
+|---|---|---|
+| K1 | Decidir cómo incorporar `chore/claude-code-workspace` a `feat/v1-s03-api-foundation` (merge/rebase; sin push desde el agente) | `ETAPA3_CIERRE.md` |
+| K2 | Decidir qué hacer con el cambio previo en `packages/shared/src/benefit-settlement-operations.assert.ts` y con `.cursorignore` (sin commitear) | D3 |
+| K3 | Verificaciones LSP no hechas: Scanner, diagnósticos, versión efectiva de `tsserver`; coste de contexto del plugin | `ETAPA3_SLICE4_HERRAMIENTAS_PERMISOS.md` §8 |
+| K4 | Probar reglas `ask` sobre `Edit(...)` (Prisma/auth/legal/package.json) y notificaciones | idem |
+| K5 | Cada clon nuevo debe ejecutar `claude plugin install typescript-lsp@claude-plugins-official --scope project` y tener `typescript-language-server` global | idem §3 |

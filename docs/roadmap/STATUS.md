@@ -9,7 +9,7 @@ Etiquetas de evidencia: **[código]** verificado en el repositorio · **[doc]** 
 
 | Dato | Valor |
 |---|---|
-| Rama del producto | `feat/v1-s03-api-foundation` (HEAD `52033cd`, 2026-11-28); no tocar `main` |
+| Rama del producto | `feat/v1-s03-api-foundation` (HEAD `52033cd`, 2026-11-28); no tocar `main`. Etapa 3 en `chore/claude-code-workspace` (solo docs/config, sin merge ni push) |
 | Commit documentado como último desplegado (V3.4 E1–E3) | `b6e67ff` [doc]; **es ancestro de HEAD** [código], HEAD tiene 17 commits posteriores |
 | Ref remota local `origin/feat/v1-s03-api-foundation` | = `52033cd` según el último fetch local [código]; el handoff dice «sin push» para E3.1/E3.2: **[NV]** (la ref podría estar desactualizada o el push posterior al handoff) |
 | Migraciones en el repo | 116 directorios + `migration_lock.toml`; última `20261128150000_auth_refresh_sessions` [código] |
