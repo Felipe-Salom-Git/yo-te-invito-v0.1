@@ -1,6 +1,6 @@
 ---
 name: publicar-staging
-description: Commitea y publica en origin/staging el trabajo terminado en la rama staging de Yo Te Invito, tras separar cambios propios y ajenos, validar el estado exacto que se va a publicar y empujar solo ese SHA. No toca main ni deploy.
+description: Commitea y publica en origin/staging el trabajo terminado en la rama staging de Yo Te Invito, tras separar cambios propios y ajenos, validar el contenido exacto del commit candidato y empujar solo ese SHA. No toca main ni deploy.
 when_to_use: "Ejemplos: «sube esto a staging», «haz commit y push», «publica los cambios en staging». No usar para promover a main, preparar releases ni desplegar."
 argument-hint: "[descripción breve del cambio]"
 ---
@@ -9,6 +9,7 @@ argument-hint: "[descripción breve del cambio]"
 
 Alcance: rama local `staging` → `refs/heads/staging` en `origin`. Ni `main`, ni `deploy`, ni tags, ni otras ramas.
 Dentro de este alcance, la publicación puede ser automática si se cumplen todas las condiciones. Esta skill no concede permisos: CLAUDE.md, los permisos de Claude Code y las protecciones de GitHub prevalecen.
+Formato de evidencias e identidad del contenido: `docs/dev/EVIDENCIA_VALIDACION.md` (no se repite aquí).
 
 ## Detenerse (sin intentar corregirlo) si
 
@@ -20,7 +21,7 @@ Dentro de este alcance, la publicación puede ser automática si se cumplen toda
 - Una validación necesitaría instalar dependencias.
 - Hay secretos o ficheros sensibles en el diff.
 - Hay commits pendientes de publicar que no se reconocen como parte de esta tarea.
-- El árbol o HEAD cambian entre la validación y el push, el push es rechazado o la verificación no cuadra.
+- La comprobación de identidad (paso 4) no coincide, el push es rechazado o la verificación no cuadra.
 
 Al detenerse: informar del estado, la causa y el procedimiento recomendado. No ejecutar `pull`, `rebase`, `merge`, `stash`, `reset`, `restore`, `checkout`/`switch`, `git rm --cached` ni `git add -p` por iniciativa propia.
 
@@ -49,15 +50,38 @@ La cuarta salida es `<adelante> <detrás>`. Si `detrás > 0`, detenerse:
 - **Fichero mixto**: si estaba modificado antes de la primera edición de Claude, o su diff contiene cambios que Claude no hizo, es mixto. Ante la duda, también. No separar fragmentos automáticamente.
 - Commits pendientes: `git log --oneline origin/staging..staging`. Cada uno debe reconocerse como publicable.
 
-### 3. Validaciones sobre el estado exacto a publicar
+### 3. Commit local (aún sin publicar)
 
-Lista de ficheros cambiados respecto a `origin/staging` = ficheros de los commits pendientes (`git diff --name-only origin/staging...staging`) + ficheros propios staged, unstaged y untracked.
+Según la metodología de CLAUDE.md.
 
 ```
-pnpm nx show projects --affected --files=<lista separada por comas>
+git add -- <rutas propias>
+git diff --cached --name-only
+git commit -m "<mensaje>"
+git rev-parse HEAD
+git rev-parse HEAD^{tree}
 ```
 
-Después, `pnpm nx run-many -t <target> -p <proyectos>` solo con targets que existan (`pnpm nx show project <p>`) o scripts del `package.json` raíz. No inventar comandos. `nx test` es no-op: no cuenta como prueba.
+`V` = SHA y `T` = árbol resultantes. Se valida el commit, no el estado previo a él. Si falla una validación, la corrección es un commit nuevo `V2` (sin `--amend` ni `reset`) y se repite desde el paso 4; el registro de `V` no se hereda.
+
+### 4. Identidad y validaciones
+
+**Antes** de validar:
+
+```
+git status --porcelain=v1 -uall
+git diff --binary V | git hash-object --stdin
+```
+
+La primera salida (`E0`) debe contener exactamente las entradas ajenas del paso 2, sin cambios propios residuales; `HEAD` debe ser `V`. La segunda es `H0`. Si no cuadra, el contenido del disco no es `V` → detenerse.
+
+**Validaciones.** Lista de ficheros = los de `git diff --name-only origin/staging...V` (commits pendientes incluidos).
+
+```
+pnpm exec nx show projects --affected --files=<lista separada por comas>
+```
+
+Después, `pnpm exec nx run-many -t <target> -p <proyectos>` solo con targets que existan (`pnpm exec nx show project <p>`) o scripts del `package.json` raíz. No inventar comandos. `nx test` y `pnpm test` son no-op: no cuentan como prueba (véase el documento de evidencias).
 
 | Cambio | Validación mínima |
 |---|---|
@@ -67,35 +91,29 @@ Después, `pnpm nx run-many -t <target> -p <proyectos>` solo con targets que exi
 | Configuración raíz (`nx.json`, `tsconfig.base.json`, `.eslintrc*`, workspace) | Los targets anteriores en todos los proyectos que dependen de ella |
 | `schema.prisma` o migraciones | Lo anterior más la validación o generación de Prisma, si hay un script; señalar la migración |
 | `package.json` o `pnpm-lock.yaml` | Comprobar que el lockfile refleja el cambio. No instalar sin autorización explícita |
+| Skills, settings o docs de `.claude/` | Revisión de contenido y de frontmatter; no hay build |
 
 Fallos:
 - Solo es **preexistente** un error documentado (CLAUDE.md o un registro de incidencias) cuyo mensaje y ubicación coinciden. Hay que mencionarlo en el informe.
 - Cualquier otro error es una **regresión** → detenerse.
 - No desactivar reglas ni filtrar salida para que pase.
 
-### 4. Commit
+**Después** de validar, repetir `git status --porcelain=v1 -uall` (`E1`), `git diff --binary V | git hash-object --stdin` (`H1`) y `git rev-parse HEAD`. Debe cumplirse `E1 == E0`, `H1 == H0` y `HEAD == V`. Cualquier diferencia (cambio concurrente, fichero generado sin ignorar, modificación ajena) significa que lo validado no es `V`: no registrar ni publicar, e informar.
 
-Según la metodología de CLAUDE.md.
+### 5. Registro de evidencia
 
-```
-git add -- <rutas propias>
-git diff --cached --name-only
-git commit -m "<mensaje>"
-git rev-parse HEAD
-```
+Escribir `.validation/<V completo>.json` con el formato de `docs/dev/EVIDENCIA_VALIDACION.md` (`env: "local"`, comandos, resultados, preexistentes, omitidas y pendientes). Es un fichero ignorado por Git: **no se hace commit** para registrarlo. Nunca marcar `vps-staging` sin confirmación del operador.
 
-`V` = SHA resultante. Después, `git status --porcelain=v1 -uall` debe mostrar exactamente las entradas ajenas inventariadas en el paso 2, sin cambios propios residuales. Si no, el estado validado no es `V` → detenerse.
-
-### 5. Publicación de `V`
+### 6. Publicación de `V`
 
 ```
-git log --oneline origin/staging..<V>
-git push origin <V>:refs/heads/staging
+git log --oneline origin/staging..V
+git push origin V:refs/heads/staging
 ```
 
-Antes del push, `git rev-parse HEAD` debe seguir siendo `V`. Prohibido: `-f`, `--force`, `--force-with-lease`, `+` en el refspec, `--all`, `--mirror`, `--tags`, `--delete` y `push` sin refspec. Si el push se rechaza, detenerse y copiar el mensaje literal.
+Antes del push, `git rev-parse HEAD` debe seguir siendo `V`. Prohibido: `-f`, `--force`, `--force-with-lease`, `+` en el refspec, `--all`, `--mirror`, `--tags`, `--delete`, un segundo refspec y `push` sin refspec. Si el push se rechaza, detenerse y copiar el mensaje literal.
 
-### 6. Verificación e informe
+### 7. Verificación e informe
 
 ```
 git fetch origin staging
@@ -104,8 +122,8 @@ git status -sb
 ```
 
 `origin/staging` debe coincidir con `V`. Informar de:
-- `V` y los commits publicados;
-- las validaciones ejecutadas, omitidas y por qué;
+- `V`, `T` y los commits publicados;
+- las validaciones ejecutadas, omitidas y por qué (entorno: local; VPS staging no verificado);
 - los errores preexistentes;
 - los cambios ajenos que quedan sin commitear;
 - los pendientes.

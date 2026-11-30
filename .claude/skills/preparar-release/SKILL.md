@@ -46,7 +46,9 @@ git fetch origin main deploy
 - `R` = `$ARGUMENTS` si se indicó; si no, `origin/main`. `git rev-parse --verify "R^{commit}"` → SHA completo.
 - `git merge-base --is-ancestor <R> origin/main` → debe devolver 0.
 - `git merge-base --is-ancestor origin/deploy <R>` → debe devolver 0; si no, mostrar `git log --oneline <R>..origin/deploy` y detenerse.
-- `D` = `git rev-parse origin/deploy` (punto de rollback de código).
+- Tres versiones distintas (`docs/dev/EVIDENCIA_VALIDACION.md` §3): `P` = `git rev-parse origin/deploy` (publicado), `vps_repo` (en el repo del VPS) y `D` = `deployed_verified.sha` de `.validation/production.json` (desplegado y verificado). Los dos últimos solo los aporta el operador.
+- `D` es el punto de rollback y la base del análisis `D..R`. Si el registro no existe o `D` es `null`: **no asumir `P`**; preguntar al operador qué versión corre y qué hay en el VPS. Hasta entonces el rollback queda **NO VERIFICADO** (se puede analizar `P..R` indicándolo). Si `D` no es ancestro de `R`, detenerse.
+- El registro de producción solo se actualiza tras confirmación expresa del operador; esta skill no lo infiere del push a `deploy`.
 
 ### 2. Automatización remota (antes de nada más)
 
@@ -76,20 +78,21 @@ git diff --stat <D> <R> -- '*package.json' pnpm-lock.yaml pnpm-workspace.yaml nx
 - **Dependencias y runtime**: versiones relevantes, `engines`/`packageManager`, imágenes.
 - **Compatibilidad**: contrato Next↔Nest si no se despliegan a la vez, orden migración/código, claves y formatos en Redis, jobs en cola, sesiones o caché.
 - **Rollback**: si basta con volver a desplegar `D` o si las migraciones o los datos lo impiden; qué copia de seguridad debe existir antes de migrar.
-- **Evidencia de validación de `R` exacto**: checks de CI sobre ese SHA (`gh api repos/{owner}/{repo}/commits/<R>/check-runs`), completados y en éxito, o la evidencia aceptada en promover-main para el mismo SHA. Sin evidencia → detenerse.
+- **Evidencia de validación de `R` exacto**: registro `.validation/<R>.json` con los criterios de `docs/dev/EVIDENCIA_VALIDACION.md` (`sha`, `tree`, identidad, resultados), o checks de CI sobre ese SHA (`gh api repos/{owner}/{repo}/commits/<R>/check-runs`), completados y en éxito. Sin evidencia → detenerse. Informar del `env` (`local` o `vps-staging`), lo omitido o pendiente y que `nx test` no cuenta.
 - **Protecciones**, si se pueden leer: `gh api repos/{owner}/{repo}/rules/branches/deploy`. Si exigen PR → detenerse.
 
 ### 4. Borrador para el operador
 
 ```
 Release <R completo> (<fecha>) — PENDIENTE DE PUBLICACIÓN en deploy · NO desplegado
-Rango: <D>..<R> · <n> commits
+Versiones: publicado en deploy <P> · en repo del VPS <sha | NO VERIFICADO> · desplegado y verificado <D | NO VERIFICADO>
+Rango: <D o P>..<R> · <n> commits
 Validación: <checks sobre R y resultado>
 Migraciones: <lista con clasificación | ninguna>
 Variables de entorno: <nuevas/cambiadas/eliminadas | ninguna>
 Dependencias/runtime: <cambios | ninguno>
 Compatibilidad: <riesgos>
-Rollback: punto de código <D>; <viable / limitado por …>; copia de seguridad previa: <sí/no requerida>
+Rollback: punto de código <D verificado | NO VERIFICADO: confirmar con el operador>; <viable / limitado por …>; copia de seguridad previa: <sí/no requerida>
 Operaciones del operador (orden sugerido): <lista>
 Automatización detectada: <ninguna | detalle> · externa confirmada por el usuario: <sí/no>
 ```
@@ -120,4 +123,5 @@ git rev-parse --abbrev-ref HEAD
 Entregar el resumen final:
 - cambiar la cabecera a «PUBLICADO en deploy · NO desplegado»;
 - incluir el commit de release;
-- repetir que el despliegue y las operaciones listadas corresponden al operador.
+- repetir que el despliegue y las operaciones listadas corresponden al operador;
+- indicar que `production.json` no se ha modificado: solo se actualizará cuando el operador confirme qué hay en el VPS y qué se desplegó y verificó.

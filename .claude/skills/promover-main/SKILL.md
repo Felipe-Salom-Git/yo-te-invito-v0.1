@@ -54,10 +54,10 @@ git diff --stat origin/main <C>
 
 - Señalar migraciones Prisma, variables de entorno, dependencias, workflows y ficheros sensibles.
 - **Evidencia de validación de `C` exacto**, por una de estas vías:
-  - checks de CI sobre ese SHA (`gh api repos/{owner}/{repo}/commits/<C>/check-runs`), todos completados y en éxito; indicar qué ejecutan;
-  - un informe de publicar-staging de esta sesión con `V` == `C`.
+  - registro `.validation/<C>.json` (formato y criterios de aceptación en `docs/dev/EVIDENCIA_VALIDACION.md`): `sha` == `C`, `tree` == `git rev-parse <C>^{tree}`, identidad coincidente y comandos en `PASS`/`PREEXISTENTE`. Sirve de conversaciones anteriores;
+  - checks de CI sobre ese SHA (`gh api repos/{owner}/{repo}/commits/<C>/check-runs`), todos completados y en éxito; indicar qué ejecutan.
 
-  La evidencia sobre otro SHA (anterior o posterior) no vale. Sin evidencia → detenerse.
+  La evidencia sobre otro SHA (anterior o posterior) no vale. Sin evidencia → detenerse. Informar siempre del `env` que la respalda (`local` o `vps-staging`), de lo omitido o pendiente y de que `nx test` no cuenta. Una validación en el VPS de staging solo existe si el registro la contiene; no se presume.
 - Protecciones, si se pueden leer: `gh api repos/{owner}/{repo}/rules/branches/main`. Si exigen PR → detenerse.
 
 ### 4. Confirmación

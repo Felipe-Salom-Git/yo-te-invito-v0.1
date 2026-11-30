@@ -29,3 +29,6 @@ apps/web/ts_validation.txt
 
 # Claude Code: archivo personal opcional (no versionar)
 CLAUDE.local.md
+
+# Evidencias locales de validación y registro de producción (docs/dev/EVIDENCIA_VALIDACION.md)
+/.validation/
