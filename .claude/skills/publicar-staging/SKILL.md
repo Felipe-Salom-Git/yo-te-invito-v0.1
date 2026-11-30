@@ -71,9 +71,10 @@ git rev-parse HEAD^{tree}
 ```
 git status --porcelain=v1 -uall
 git diff --binary V | git hash-object --stdin
+git ls-files -o --exclude-standard | git hash-object --stdin-paths
 ```
 
-La primera salida (`E0`) debe contener exactamente las entradas ajenas del paso 2, sin cambios propios residuales; `HEAD` debe ser `V`. La segunda es `H0`. Si no cuadra, el contenido del disco no es `V` → detenerse.
+La primera salida (`E0`) debe contener exactamente las entradas ajenas del paso 2, sin cambios propios residuales; `HEAD` debe ser `V`. La segunda es `H0` y la tercera `U0` (contenido de los untracked). Si no cuadra, el contenido del disco no es `V` → detenerse.
 
 **Validaciones.** Lista de ficheros = los de `git diff --name-only origin/staging...V` (commits pendientes incluidos).
 
@@ -98,11 +99,11 @@ Fallos:
 - Cualquier otro error es una **regresión** → detenerse.
 - No desactivar reglas ni filtrar salida para que pase.
 
-**Después** de validar, repetir `git status --porcelain=v1 -uall` (`E1`), `git diff --binary V | git hash-object --stdin` (`H1`) y `git rev-parse HEAD`. Debe cumplirse `E1 == E0`, `H1 == H0` y `HEAD == V`. Cualquier diferencia (cambio concurrente, fichero generado sin ignorar, modificación ajena) significa que lo validado no es `V`: no registrar ni publicar, e informar.
+**Después** de validar, repetir los tres comandos (`E1`, `H1`, `U1`) y `git rev-parse HEAD`. Debe cumplirse `E1 == E0`, `H1 == H0`, `U1 == U0` y `HEAD == V`. Cualquier diferencia (cambio concurrente, fichero generado sin ignorar, modificación ajena) significa que lo validado no es `V`: no registrar ni publicar, e informar.
 
 ### 5. Registro de evidencia
 
-Escribir `.validation/<V completo>.json` con el formato de `docs/dev/EVIDENCIA_VALIDACION.md` (`env: "local"`, comandos, resultados, preexistentes, omitidas y pendientes). Es un fichero ignorado por Git: **no se hace commit** para registrarlo. Nunca marcar `vps-staging` sin confirmación del operador.
+Escribir `.validation/<V completo>.json` con el formato de `docs/dev/EVIDENCIA_VALIDACION.md` (`env: "local"`, comandos, resultados, preexistentes, omitidas y pendientes). Es un fichero ignorado por Git: **no se hace commit** para registrarlo. Nunca marcar `vps-staging` sin confirmación del operador. Marcar `required: true` en toda validación obligatoria de la tabla que se omita y listar en `pending` lo que falte: un registro así no es promovible (y, si algo obligatorio quedó sin ejecutar, no se publica sin que el usuario lo decida).
 
 ### 6. Publicación de `V`
 

@@ -78,7 +78,7 @@ git diff --stat <D> <R> -- '*package.json' pnpm-lock.yaml pnpm-workspace.yaml nx
 - **Dependencias y runtime**: versiones relevantes, `engines`/`packageManager`, imágenes.
 - **Compatibilidad**: contrato Next↔Nest si no se despliegan a la vez, orden migración/código, claves y formatos en Redis, jobs en cola, sesiones o caché.
 - **Rollback**: si basta con volver a desplegar `D` o si las migraciones o los datos lo impiden; qué copia de seguridad debe existir antes de migrar.
-- **Evidencia de validación de `R` exacto**: registro `.validation/<R>.json` con los criterios de `docs/dev/EVIDENCIA_VALIDACION.md` (`sha`, `tree`, identidad, resultados), o checks de CI sobre ese SHA (`gh api repos/{owner}/{repo}/commits/<R>/check-runs`), completados y en éxito. Sin evidencia → detenerse. Informar del `env` (`local` o `vps-staging`), lo omitido o pendiente y que `nx test` no cuenta.
+- **Evidencia de validación de `R` exacto**: registro `.validation/<R>.json` con los criterios de `docs/dev/EVIDENCIA_VALIDACION.md` (`sha`, `tree`, identidad coincidente, comandos en `PASS`/`PREEXISTENTE`, `pending` vacío y sin omisiones obligatorias; un `FAIL`, pendiente u omisión obligatoria lo rechaza), o checks de CI sobre ese SHA (`gh api repos/{owner}/{repo}/commits/<R>/check-runs`), completados y en éxito. Sin evidencia → detenerse. Informar del `env` (`local` o `vps-staging`), lo omitido o pendiente y que `nx test` no cuenta.
 - **Protecciones**, si se pueden leer: `gh api repos/{owner}/{repo}/rules/branches/deploy`. Si exigen PR → detenerse.
 
 ### 4. Borrador para el operador
