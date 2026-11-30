@@ -73,6 +73,19 @@ const read = (rel: string) => readFileSync(join(webRoot, rel), 'utf8');
   assert(/aria-label|<ul/.test(list), 'accessible list of locals exists as a fallback');
 }
 
+// ---------- Cover (S1): canonical bannerUrl, shared image component, load-failure fallback ----------
+{
+  const apiService = readFileSync(
+    resolve(webRoot, '../api/src/public/public-gastro-map.service.ts'),
+    'utf8',
+  );
+  assert(/resolveGastroMapCoverUrl\(r\.bannerUrl\)/.test(apiService), 'map cover comes from the canonical bannerUrl');
+  assert(!/logoUrl|galleryUrls/.test(apiService), 'map feed never falls back to logo or gallery');
+  const card = read('components/gastro/map/GastroMapCard.tsx');
+  assert(/onError=/.test(card) && /GASTRO_MAP_PIN_SRC/.test(card), 'cover that fails to load falls back to the placeholder');
+  assert(/GastroMapCardImage/.test(read('components/gastro/map/GastroMapList.tsx')), 'list and card share the same image component');
+}
+
 // ---------- Route wiring ----------
 {
   const routeDir = join(webRoot, 'app', '(public)', 'gastronomicos', 'mapa');

@@ -5,6 +5,7 @@
  */
 import {
   isValidGastroMapCoordinate,
+  resolveGastroMapCoverUrl,
   toGastroMapImageUrl,
 } from '../../../../../packages/shared/src/schemas/gastro-map';
 import { resolveGastroMapUnavailableReason } from './gastroMapAvailability';
@@ -137,5 +138,8 @@ assert(!isValidGastroMapCoordinate(Number.NaN, 10), 'NaN is invalid');
 assert(toGastroMapImageUrl('data:image/png;base64,AAAA') === null, 'data: images never travel in the payload');
 assert(toGastroMapImageUrl('https://cdn.example.com/a.jpg') === 'https://cdn.example.com/a.jpg', 'https images pass');
 assert(toGastroMapImageUrl('  ') === null, 'blank image → null');
+assert(resolveGastroMapCoverUrl('https://cdn.example.com/cover.jpg') === 'https://cdn.example.com/cover.jpg', 'cover = bannerUrl');
+assert(resolveGastroMapCoverUrl(null) === null && resolveGastroMapCoverUrl(undefined) === null, 'no banner → null (no logo fallback)');
+assert(resolveGastroMapCoverUrl('/uploads/rel.jpg') === null, 'relative banner → null (placeholder)');
 
 console.log('OK: gastro map geometry');

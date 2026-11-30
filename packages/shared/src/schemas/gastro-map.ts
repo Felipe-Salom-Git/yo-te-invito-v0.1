@@ -96,3 +96,12 @@ export function toGastroMapImageUrl(value: string | null | undefined): string | 
   if (!url) return null;
   return /^https?:\/\//i.test(url) ? url : null;
 }
+
+/**
+ * Cover shown for a local on the map: the canonical `GastroProfile.bannerUrl` only.
+ * Never the logo, the gallery or avatars (the UI renders a placeholder when this is null).
+ * Portada del local en el mapa: solo `bannerUrl`; sin fallback al logo.
+ */
+export function resolveGastroMapCoverUrl(bannerUrl: string | null | undefined): string | null {
+  return toGastroMapImageUrl(bannerUrl);
+}

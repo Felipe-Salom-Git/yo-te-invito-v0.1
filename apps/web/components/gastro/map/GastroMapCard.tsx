@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { RatingBadge } from '@/components/home/RatingBadge';
 import { GASTRO_MAP_PIN_SRC } from '@/lib/gastro/map/gastroMapPin';
 import {
@@ -11,10 +11,25 @@ import {
 
 const CHIP = 'rounded-md border border-white/15 bg-white/[0.06] px-2 py-0.5 text-[11px] text-white/80';
 
+/**
+ * Cover of the local (canonical `bannerUrl`) shared by the list rows and the selected card.
+ * Falls back to the brand-pin placeholder when there is no cover or it fails to load.
+ * Portada compartida por listado y tarjeta; placeholder si falta o no carga.
+ */
 export function GastroMapCardImage({ model, className }: { model: GastroMapCardModel; className: string }) {
-  return model.imageUrl ? (
+  // Remember WHICH url failed, so a different cover (after a refetch) gets a fresh attempt.
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const showCover = Boolean(model.imageUrl) && failedUrl !== model.imageUrl;
+  return showCover ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={model.imageUrl} alt="" loading="lazy" decoding="async" className={`${className} object-cover`} />
+    <img
+      src={model.imageUrl as string}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailedUrl(model.imageUrl)}
+      className={`${className} object-cover`}
+    />
   ) : (
     <div className={`${className} flex items-center justify-center bg-black/40`}>
       {/* Real brand pin as placeholder, never an emoji. */}
