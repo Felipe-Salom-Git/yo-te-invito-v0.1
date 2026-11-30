@@ -2,7 +2,7 @@
 ## AI Self-Review Checklist
 ### Ticketera – Yo Te Invito
 
-This document defines the mandatory self-review process that AI assistants (Cursor, Antigravity, or similar) must perform **before** proposing code changes, generating patches, or opening PRs.
+This document defines the mandatory self-review process that AI assistants (currently Claude Code) must perform **before** proposing code changes, generating patches, or opening PRs.
 
 It complements:
 - `docs/rules/PROJECT_RULES.md`

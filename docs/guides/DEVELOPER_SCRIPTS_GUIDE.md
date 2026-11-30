@@ -549,7 +549,7 @@ pnpm --filter api run storage:cleanup-orphans -- --confirm # borra (revisar audi
 | **Riesgo** | Alto con `--confirm` |
 | **Toca DB** | Lectura |
 | **Toca GCS** | Delete solo con `--confirm` en bucket público |
-| **Precaución** | Ejecutar `storage:audit-orphans` antes; nunca `--confirm` en prod desde CI/Cursor |
+| **Precaución** | Ejecutar `storage:audit-orphans` antes; nunca `--confirm` en prod desde CI/agente IA |
 
 ### `pnpm --filter api run smoke:storage-global`
 
@@ -590,7 +590,7 @@ Antes de `db:cleanup-content --confirm`, `db:reset-dangerous`, `smoke:user-porta
 - [ ] Para cleanup: confirmé que **preserva** `felipe.e.salom@gmail.com`
 - [ ] Tengo backup o acepto perder datos locales de prueba
 - [ ] Para `storage:migrate-data-urls --confirm`: backup PostgreSQL manual reciente (GCS backups ≠ rollback de URLs en BD)
-- [ ] Para `storage:cleanup-orphans --confirm`: ejecuté `storage:audit-orphans` y revisé sample; **no** en producción desde CI/Cursor
+- [ ] Para `storage:cleanup-orphans --confirm`: ejecuté `storage:audit-orphans` y revisé sample; **no** en producción desde CI/agente IA
 - [ ] Para smokes: tengo `SMOKE_USER_EMAIL` / `SMOKE_USER_PASSWORD` (no `@demo.local`)
 - [ ] Sé si el smoke puede crear usuarios `@smoke.yo-te-invito.test` y que `smoke:cleanup` los quita
 

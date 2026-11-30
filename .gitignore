@@ -14,3 +14,15 @@ packages/shared/src/**/*.d.ts
 *.tsbuildinfo
 .nx/cache
 .nx/workspace-data
+
+# Claude Code: configuracion personal local (no versionar)
+.claude/settings.local.json
+
+# Salidas generadas de Playwright
+playwright-report/
+test-results/
+
+# Capturas ad hoc de errores de tsc (apps/web)
+apps/web/ts_errors.txt
+apps/web/ts_val.txt
+apps/web/ts_validation.txt

@@ -1,6 +1,6 @@
 # Inventario de endpoints — API Yo Te Invito
 
-Listado detallado por path: ver **tabla §2.5** en [ROADMAP_INTEGRACION_BASE_DE_DATOS.md](../guides/ROADMAP_INTEGRACION_BASE_DE_DATOS.md).
+Listado detallado por path: ver **tabla §2.5** en [ROADMAP_INTEGRACION_BASE_DE_DATOS.md](../archive/legacy/guides/roadmaps/ROADMAP_INTEGRACION_BASE_DE_DATOS.md).
 
 ## Base URL y autenticación
 

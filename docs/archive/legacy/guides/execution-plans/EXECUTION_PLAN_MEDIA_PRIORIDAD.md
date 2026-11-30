@@ -1,6 +1,6 @@
 # Execution Plan — Media Prioridad (4 Slides)
 
-> **Histórico:** referencias a LocalDB / `demo-users` no aplican. Ver [DEMO_REMOVAL.md](./DEMO_REMOVAL.md).
+> **Histórico:** referencias a LocalDB / `demo-users` no aplican. Ver [DEMO_REMOVAL.md](../../../../guides/DEMO_REMOVAL.md).
 
 ## Objetivo general
 

@@ -1,5 +1,7 @@
 # Yo Te Invito — Especificación de Objetivos por Rol
 
+> **Nota (Etapa 3, 2026-11-30):** los objetivos por rol siguen vigentes como especificación, pero las columnas «Estado actual» y menciones como «Reventa oficial: no existe» o «Pagos: solo demo» están **desactualizadas** (p. ej. el marketplace de reventa fue eliminado por decisión cerrada; ver `docs/decisions/DECISIONS.md` D-TIC-1). Estado real: `docs/roadmap/STATUS.md`.
+
 Documento canónico que define qué debe lograr la plataforma para cada rol de usuario.  
 Sirve como referencia para el roadmap y el desarrollo.
 
@@ -207,7 +209,7 @@ Siguiendo `docs/rules/PROJECT_RULES.md`: plan antes de implementar, cambios mín
 
 # 9. Referencias
 
-- **`docs/legacy/guides/execution-plans/EXECUTION_PLAN_PRODUCER_PHASE.md`** — Plan histórico Fase Productora (payouts, tandas, referidos)
+- **`docs/archive/legacy/guides/execution-plans/EXECUTION_PLAN_PRODUCER_PHASE.md`** — Plan histórico Fase Productora (payouts, tandas, referidos)
 - `docs/frontend/ROADMAP_FRONTEND_MAQUETA.md`
 - `docs/context/FRONTEND_CONTEXT.md`
 - `docs/guides/DEVELOPER_USERS.md`

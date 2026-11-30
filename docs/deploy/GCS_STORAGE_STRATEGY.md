@@ -689,7 +689,7 @@ pnpm --filter api run storage:cleanup-orphans -- --confirm # borra (solo tras re
 | Path seguro | Solo keys que matchean layout conocido `public/{scope}/{entityId}/…` |
 | Incertidumbre | Key fuera de layout → audit only, no borrar |
 | Logs | `objectKey`, edad (h), motivo; en delete real hash corto del key |
-| Producción | **No** ejecutar `--confirm` desde CI/Cursor; ops manual post-audit |
+| Producción | **No** ejecutar `--confirm` desde CI/agente IA; ops manual post-audit |
 
 ### Smoke global (`smoke:storage-global`)
 

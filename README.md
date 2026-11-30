@@ -2,17 +2,16 @@
 
 Ticketing platform monorepo — Nx + pnpm.
 
-## Read First (Documentation Index)
+## Documentación
 
-Before writing any code or making architectural changes, please review the following documents in order:
+No hace falta leer toda la documentación antes de trabajar: se consulta lo relevante a cada tarea.
 
-1. [AI Entrypoint](docs/context/AI_ENTRYPOINT.md) · [Project Context](docs/context/PROJECT_CONTEXT.md)
-2. [Project Rules](docs/rules/PROJECT_RULES.md)
-3. [AI Workflow Rules](docs/rules/AI_WORKFLOW_RULES.md)
-4. [Project Architecture](docs/architecture/PROJECT_ARCHITECTURE.md)
-5. [System Overview](docs/architecture/SYSTEM_OVERVIEW.md)
-6. [Folder Structure](docs/architecture/FOLDER_STRUCTURE.md)
-7. [API Contracts](docs/api/API_CONTRACTS.md)
+- Índice de documentación: [docs/README.md](docs/README.md)
+- Estado actual y pendientes: [docs/roadmap/STATUS.md](docs/roadmap/STATUS.md) · [docs/roadmap/BACKLOG.md](docs/roadmap/BACKLOG.md)
+- Reglas del proyecto: [docs/rules/](docs/rules/) (permanentes: [PROJECT_INVARIANTS.md](docs/rules/PROJECT_INVARIANTS.md))
+- Decisiones cerradas: [docs/decisions/DECISIONS.md](docs/decisions/DECISIONS.md)
+- Handoff activo: [docs/context/NEXT_CHAT_HANDOFF.md](docs/context/NEXT_CHAT_HANDOFF.md)
+- Arquitectura: [docs/architecture/](docs/architecture/) · Contratos de API: [docs/api/API_CONTRACTS.md](docs/api/API_CONTRACTS.md)
 
 ## Quick start
 
@@ -42,4 +41,4 @@ pnpm db:down     # Stop containers
 
 ## Slice 01 Smoke Tests
 
-Checklist histórico (legacy): [docs/legacy/guides/slices-smoke/BOOTSTRAP_SMOKE_TEST.md](docs/legacy/guides/slices-smoke/BOOTSTRAP_SMOKE_TEST.md). Guías vigentes: [docs/guides/README.md](docs/guides/README.md).
+Checklist histórico (legacy): [docs/archive/legacy/guides/slices-smoke/BOOTSTRAP_SMOKE_TEST.md](docs/archive/legacy/guides/slices-smoke/BOOTSTRAP_SMOKE_TEST.md). Guías vigentes: [docs/guides/README.md](docs/guides/README.md).

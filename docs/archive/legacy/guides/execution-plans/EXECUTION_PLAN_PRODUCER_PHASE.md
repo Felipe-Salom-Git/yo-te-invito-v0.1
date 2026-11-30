@@ -1,6 +1,6 @@
 # Execution Plan — Fase Productora (Alta prioridad)
 
-> **Histórico:** referencias a `LocalRepository` / `@demo.local` no aplican. Ver [DEMO_REMOVAL.md](./DEMO_REMOVAL.md).
+> **Histórico:** referencias a `LocalRepository` / `@demo.local` no aplican. Ver [DEMO_REMOVAL.md](../../../../guides/DEMO_REMOVAL.md).
 
 ## Objetivo
 

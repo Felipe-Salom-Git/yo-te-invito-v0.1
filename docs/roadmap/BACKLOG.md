@@ -1,0 +1,93 @@
+# Backlog vigente — Yo Te Invito
+
+Reemplaza el uso cotidiano de `CONTEXT_PENDIENTES.md` (ahora histórico: [`../archive/context/CONTEXT_PENDIENTES_HISTORICO.md`](../archive/context/CONTEXT_PENDIENTES_HISTORICO.md), 850 ítems: 618 marcados, 232 abiertos al 2026-11-30). Consolidado en la Etapa 3 (Slice 2). Estado general: [`STATUS.md`](./STATUS.md).
+
+Reglas de uso:
+- Ningún ítem se da por cerrado por antigüedad. Los ítems de versiones anteriores sin evidencia de cierre figuran como **NV** (no verificado) y se conservan.
+- «Fuente» = sección de `CONTEXT_PENDIENTES_HISTORICO.md` (abreviada «CP §») o cierre de auditoría. Detalle por ítem en esa fuente.
+- Este documento no inicia trabajo: priorizar es decisión del operador/ChatGPT.
+
+## A. Deploy y operación pendientes (los ejecuta el operador)
+
+| ID | Pendiente | Fuente |
+|---|---|---|
+| A1 | Deploy de Hotfix E3.1 (solo web) y Etapa 3.2 (migración #116, orden `shared → api → web → scanner`, `migrate deploy`). Antes de E3.1: confirmar `/public/events` → 401 en DevTools de prod | `audits/V3_4_E3_2_SECURE_SESSION_REFRESH_CLOSING.md` §6; `V3_4_E3_1_GASTRO_PUBLIC_CACHE_HOTFIX.md` §8 |
+| A2 | Antes del deploy web de E3: `rm -rf apps/web/.next/cache/fetch-cache` una vez + curls del cierre §8; confirmar que no hay CDN/caché delante de Nginx | `V3_4_E3_CACHE_PWA_UPDATES_CLOSING.md` §8; CP §V3.4 E3 |
+| A3 | Consulta read-only de drift en prod (perfiles ACTIVE sin evento público aprobado) | `V3_4_E3_1…` §8 |
+| A4 | Verificar en prod el estado real de E1/E2/E3 y de las migraciones #115/#116 (`migrate status`): **NV** | `STATUS.md` §2 |
+| A5 | Deploy V3.2 y hotfixes (`15f2776`…`920c5d7`) «si no están en prod» **NV**; migraciones antiguas condicionales (`20260615120000`, `20260625120000`, `20260623140000`, `20260624140000`) «si no aplicadas» **NV** | CP §Hotfixes V3.2, §Jornada 2026-06-15 |
+
+## B. QA manual pendiente (acumulada)
+
+| ID | Alcance | Fuente |
+|---|---|---|
+| B1 | V3.4: E1 (cierre §7), E2 con Google Maps real, E3 en dispositivos reales (cierre §9), E3.2 continuidad >15 min / logout entre pestañas / reconexión offline en Scanner | cierres V3.4 |
+| B2 | G10 (checklist único `audits/V3_3_G10_MANUAL_QA_CHECKLIST.md`), G11, G12.1, G12.2, G12.4 post-deploy; G8 + G7.11 + G7.12 | cierres V3.3 G7–G12 |
+| B3 | V3.3 Etapas 1–9 (UX mobile/desktop, avatar, scanner, multi-local, descuentos, QR Studio, Actividades, campañas, liquidaciones) | CP §V3.3 Mejoras funcionales |
+| B4 | QA prod de hotfixes V3.2 (caché `curl -I`, roles Próximamente, auth resend, horarios overnight) y QA manual V3.2/V3.1 | CP §Hotfixes V3.2, §P |
+| B5 | Rails secundarios (QA 4): pendiente por falta de datos (no es bug) | CP §Expansión Gastro |
+| B6 | QA de puerta real (móvil, offline, multi-fecha, gastro QR) y banners editoriales en prod | CP §Jornada 2026-06-15 |
+
+## C. Verificaciones técnicas «NO EJECUTADO»
+
+| ID | Pendiente | Fuente |
+|---|---|---|
+| C1 | DB integration: lifecycle/scanner/portal/emails/Studio/shortCode de cortesías (solo Prisma falso); Scanner DB de Actividades; escenario seed de `test:benefit-settlement-operations` y `test:benefit-commercial-agreements` | CP §Expansión Gastro, §Etapas 7/9 |
+| C2 | Concurrencia de funding/crédito/materialización BARTER; scripts `benefit-settlements:materialize-barter-credits`/`audit-integrity` en datos reales | CP §Etapa 9 |
+| C3 | Redis end-to-end del worker `campaign-emails`; SMTP live (a propósito no ejecutado) | CP §Etapa 8 |
+| C4 | `smoke:reviews` HTTP con credenciales; `smoke:v31-scanner-accounts`/`scope`; fixtures de `test:door-scan`/legales; assert previo de `test:auth-resend-verification` | CP §Expansión Gastro, §Etapa 3 |
+| C5 | Test `subcategoryRailThreshold.test.ts` preparado sin runner (web sin Vitest); `tsc` suelto de web con error preexistente (`vitest`) | CP §Etapa 1; H §0 |
+
+## D. Decisiones pendientes del operador
+
+| ID | Decisión | Fuente |
+|---|---|---|
+| D1 | Habilitar Eventos al público (`event` «comingSoon») | CP §G12 |
+| D2 | **Pasarela de pagos:** definir proveedor y reactivar ticketera; resolver la contradicción Getnet (ver `STATUS.md` §5) | CP §Hotfixes V3.2, §B |
+| D3 | Qué hacer con el cambio previo local en `packages/shared/src/benefit-settlement-operations.assert.ts` (fuera de esta etapa) | Etapa 3 |
+| D4 | Retiro de endpoints legacy `RoleApplication`/`/admin/applications` y `POST /me/commissions/request` (opcional) | CP §Perfiles, §J |
+
+## E. Deuda técnica y hallazgos (no corregidos)
+
+| ID | Ítem | Fuente |
+|---|---|---|
+| E1 | `/public/category-banners` sin filtro de perfil ACTIVE ni gate «Próximamente» (preexistente) | CP §Hotfix E3.1 |
+| E2 | Chips de subcategorías muestran «Todavía no hay subcategorías» cuando `/public/subcategories` falla | idem |
+| E3 | Rail «Nuevos» de la home: `dateFrom=YYYY-MM-DD` → API 400 `Invalid datetime` (`lib/query/home.ts`) | CP §E3 |
+| E4 | `google.maps.Marker` deprecado → `AdvancedMarkerElement` (requiere `mapId`); altura de tarjeta del mapa en ≤568 px | CP §E2 |
+| E5 | `ScannerAccountsService.getManagedGastroProfileIds` duplica lógica de ownership; `cleanup-content.ts` sin guard de allocations (solo dev) | CP §Etapas 4, 9 |
+| E6 | Rate limit del reenvío de verificación en memoria; rate limiting Nginx/Nest, health check extendido | CP §Hotfixes V3.2, §A |
+| E7 | Artefactos versionados retirados del índice en esta etapa (`apps/web/ts_*.txt`, `playwright-report/`, `test-results/`); confirmar que ya no se regeneran en rutas versionadas | Etapa 3 |
+| E8 | Información operativa de acceso al VPS (host/puerto/usuario SSH) presente en documentos versionados (`archive/context/*`, `deploy/*`): evaluar depuración con el operador | Hallazgo Etapa 3 |
+
+## F. Funcionalidad diferida (documentada, no iniciada)
+
+QR Studio: editor admin completo, export PNG/PDF server-side, autosave/versionado, copiar template entre descuentos · Actividades: Studio custom, self-service/memberships de operador, scoping por ocurrencia, reservas/cupos/multi-uso, consumo de crédito de cortesía · Campañas: adaptador WhatsApp (Meta/Twilio/BSP), test-send admin, imagen custom en GCS, audit `CAMPAIGN_COMPLETED` · Liquidaciones: upload privado de comprobantes, export CSV, portal de partner, auto-refund, ajuste por validación tardía, reversa de `DEBIT_COURTESY` · Avatar: cropper, lifecycle de huérfanos GCS · E2: «Cerca de mí» (solo con interacción explícita) · E3: SW offline para la web (descartado; reevaluar solo con necesidad) · UI de preferencias de email granulares · «Guardar para después» · Tema claro · Sidebar móvil de portales. Fuentes: CP §V3.3, §G, §H.
+
+## G. Infraestructura y operación no bloqueantes (NV de estado actual)
+
+Budget alerts GCP; auditoría/migración de data-URL legacy (`storage:audit-data-urls`, `storage:migrate-data-urls`); huérfanos GCS; CDN fase 2; signed URLs `private/*`; GSC (cobertura, CWV, Rich Results); bind de `yti-*` a `127.0.0.1`; revisión de `postfix`/`snmpd`; monitoreo/alertas (disco, servicios, TLS); `certbot renew --dry-run` documentado; plantilla de variables de entorno por app. Fuentes: CP §A, §Getnet Web Checkout, §Jornada 2026-06-15.
+
+## H. Legales y contenido
+
+Publicar en `/admin/legales` los documentos `producer_terms`, `gastro_terms`, `hotel_terms`, `referrer_terms` y reemplazar el bootstrap temporal por contenido aprobado; aclaraciones productor↔referido; disclaimers hardcodeados (transferencia, referidos) a documentos publicados; bloqueos duros por vertical. Fuente: CP §Legal Admin; `legal/`.
+
+## I. Pagos, emails y facturación (dependen de D2)
+
+Proveedor de pago real, webhooks/reconciliación, política de reembolsos, facturación; plantillas de checkout/pagos/factura, `AUTH_PASSWORD_RESET`, `REVIEW_PENDING_REMINDER`, `OperationalAlertsEmailService`, `EmailOutboundLog`; Getnet: re-prueba de pago y antifraude (si Getnet sigue vigente). Fuente: CP §B, §Emails, §Getnet.
+
+## J. Checklists históricos con ítems abiertos — NV
+
+Conservados en `docs/dev/` sin cambios (conteo crudo de `[ ]`, **no** equivale a trabajo pendiente verificado; muchos se solapan con A–I):
+
+| Archivo | Abiertos | Marcados |
+|---|---|---|
+| `Yo_Te_Invito_Checklist_Unificada_Depurada.md` | 90 | 101 |
+| `Yo_Te_Invito_Checklist_V2_2_Pendientes_Produccion.md` | 181 | 47 |
+| `Yo_Te_Invito_Checklist_V2_Produccion.md` | 161 | 252 |
+| `Yo_Te_Invito_Checklist_V3_1_Mejoras_Cliente.md` | 135 | 403 |
+| `Yo_Te_Invito_Checklist_V3_2_Mejoras_Visuales.md` | 118 | 358 |
+| `Yo_Te_Invito_Checklist_V3_3_Funcional_Operativa.md` | 90 | 194 |
+
+Secciones de `CONTEXT_PENDIENTES_HISTORICO.md` con ítems abiertos de baja actualidad, aún sin reclasificar (conteo crudo): «Jornada 2026-06-15» 43 · «P. Mejoras visuales V3.2» 17 · «A. Infraestructura» 17 · «Getnet Web Checkout» 9 · «Emails transaccionales» 7 · «Legal Admin» 6.
+Propuesta: reclasificarlos en una pasada dedicada con el operador, no en esta etapa.

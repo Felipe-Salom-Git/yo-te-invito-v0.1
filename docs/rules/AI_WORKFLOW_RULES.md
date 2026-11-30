@@ -2,7 +2,7 @@
 ## AI Development Workflow
 ### Ticketera – Yo Te Invito
 
-This document defines how AI assistants (Antigravity, Cursor, or similar tools) must operate when working inside this repository.
+This document defines how AI assistants (currently Claude Code) must operate when working inside this repository.
 
 The purpose of these rules is to ensure:
 
@@ -17,15 +17,22 @@ These rules must always be followed together with `PROJECT_RULES.md`.
 
 # 1. Always Read Documentation First
 
-Before starting any task, the AI must read the documentation available in the `docs/` folder.
+Before starting any task, the AI must read the documentation **relevant to the task** (not the whole `docs/` folder), and must not re-read documents already understood in the session.
 
-Priority order:
+Always applicable:
 
 1. docs/rules/PROJECT_RULES.md
 2. docs/rules/AI_WORKFLOW_RULES.md
-3. docs/architecture/*
-4. docs/modules/*
-5. docs/components/*
+3. docs/rules/PROJECT_INVARIANTS.md (permanent product and safety rules)
+4. docs/roadmap/STATUS.md (current state) and docs/roadmap/BACKLOG.md (open work)
+
+By task, on demand:
+
+- docs/architecture/* (architecture, domain, guardrails)
+- docs/decisions/DECISIONS.md (closed decisions: do not reopen without technical evidence)
+- docs/modules/*, docs/components/*, docs/backend/*, docs/frontend/*
+- docs/audits/INDEX.md to locate the closing report of a stage
+- docs/context/NEXT_CHAT_HANDOFF.md (active handoff)
 
 If a module or component already exists, it must be reused instead of creating a new one.
 

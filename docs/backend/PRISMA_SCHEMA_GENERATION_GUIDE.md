@@ -4,7 +4,7 @@ Project: Tiketera "Yo Te Invito"
 This document defines how the **Prisma database schema** must be generated
 based on the platform's domain model.
 
-Its purpose is to guide AI tools (Cursor, Antigravity) and developers to:
+Its purpose is to guide AI tools (e.g. Claude Code) and developers to:
 
 - generate the correct `schema.prisma`
 - avoid introducing unexpected entities
@@ -388,7 +388,7 @@ Recommended seed scripts:
 
 ---
 
-# AI Tool Rules (Cursor / Antigravity)
+# AI Tool Rules (e.g. Claude Code)
 
 When generating Prisma models:
 

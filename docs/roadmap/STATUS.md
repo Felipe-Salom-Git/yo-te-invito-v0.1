@@ -1,0 +1,61 @@
+# Estado actual del proyecto — Yo Te Invito
+
+**Fuente de verdad del estado.** Consolidada el 2026-11-30 (Etapa 3, Slice 2) desde `NEXT_CHAT_HANDOFF` (actualizado 2026-11-28), los cierres de auditoría y evidencia local (Git, `schema.prisma`, código). Backlog abierto: [`BACKLOG.md`](./BACKLOG.md). Decisiones: [`../decisions/DECISIONS.md`](../decisions/DECISIONS.md). Handoff activo: [`../context/NEXT_CHAT_HANDOFF.md`](../context/NEXT_CHAT_HANDOFF.md).
+
+Etiquetas de evidencia: **[código]** verificado en el repositorio · **[doc]** declarado por documentación, no contrastado · **[NV]** no verificado.
+«Implementado» = en el código local. «Validado» = tests/QA ejecutados y registrados en un cierre. «Desplegado» = según el operador/doc; **el estado real de producción no se ha verificado** (sin acceso a VPS).
+
+## 1. Referencia Git y entorno [código]
+
+| Dato | Valor |
+|---|---|
+| Rama del producto | `feat/v1-s03-api-foundation` (HEAD `52033cd`, 2026-11-28); no tocar `main` |
+| Commit documentado como último desplegado (V3.4 E1–E3) | `b6e67ff` [doc]; **es ancestro de HEAD** [código], HEAD tiene 17 commits posteriores |
+| Ref remota local `origin/feat/v1-s03-api-foundation` | = `52033cd` según el último fetch local [código]; el handoff dice «sin push» para E3.1/E3.2: **[NV]** (la ref podría estar desactualizada o el push posterior al handoff) |
+| Migraciones en el repo | 116 directorios + `migration_lock.toml`; última `20261128150000_auth_refresh_sessions` [código] |
+| Stack | Nx 20 + pnpm 9.14.2, Node 22; `apps/api` (NestJS + Prisma 5.22 + PostgreSQL + BullMQ/Redis), `apps/web` (Next.js 15), `apps/scanner` (Next.js PWA), `packages/shared` |
+
+## 2. Producción [NV: sin acceso]
+
+Según el handoff (cabecera, 2026-11-28): V3.4 E1–E3 **desplegados** en `b6e67ff` con la migración #115; Hotfix E3.1, Etapa 3.2 y la revisión de seguridad pre-deploy están **completos solo en local**; única migración pendiente en producción: #116 (`20261128150000_auth_refresh_sessions`).
+Contradicciones internas del handoff (el cuerpo, §4 y §21, conserva texto previo que da por pendiente el deploy de E1–E3 y a producción en 114): el cuerpo es anterior a la cabecera. **Tomar la cabecera como la declaración más reciente, sin tratarla como verificada.**
+Pasarela de pagos: ver §5.
+
+## 3. Funcionalidad por área
+
+| Área | Implementado [código/doc] | Validado | Desplegado (doc) | Pendiente / deshabilitado |
+|---|---|---|---|---|
+| Descubrimiento público, navbar, footer, SEO, branding, GEO/Maps | Sí (V2–V3.2) | QA parcial; V3.2/V3.3 QA manual acumulada | Sí (según cierres 2026-05/06 y operador) | QA manual pendiente, ver BACKLOG |
+| Eventos / ticketera | Sí (multi-fecha, cambio de fecha, transferencia personal) | Smokes por etapa | Sí | **Ticketera de usuario/productora deshabilitada** (`TICKETING_CREATION_ENABLED=false`) [código]; categoría `event` «comingSoon» [código]; decisión de habilitar Eventos pendiente |
+| Gastronomía multi-local, descuentos V3, cortesías, QR Studio, métricas por local | Sí (V3.3 E4–E6, G1–G12) | Tests locales; DB integration parcial; QA manual pendiente | G7.11–G12.4 desplegados según operador (2026-11-02) | QA manual post-deploy; categoría `gastro` «comingSoon» en el test de matriz [código] |
+| QR gastro sin límite comercial (V3.4-E1) | Sí | Tests + HTTP scanner 11/11 (cierre) | Sí (cabecera handoff, NV) | QA manual §7 del cierre |
+| Mapa gastro interactivo (V3.4-E2) | Sí | Con SDK simulado | Sí (cabecera, NV) | Smoke manual con API key real de Google |
+| Caché / PWA / instalación (V3.4-E3) | Sí | Tests + builds | Sí (cabecera, NV) | QA en dispositivos reales; deploy requiere limpiar `fetch-cache` |
+| Hotfix E3.1 (locales gastro / sesión vencida) | Sí | Tests + builds | **No** (local) | Confirmar 401 en DevTools de prod; deploy solo web |
+| Sesión segura con refresh (V3.4-E3.2) + revisión pre-deploy | Sí | 33 unit + 38 web/scanner + 70 HTTP/PostgreSQL (cierre) | **No** (local) | Deploy con migración #116; QA manual en navegador/dispositivo |
+| Scanner V3 (username, short codes, offline, PDF) | Sí | Parcial (Scanner DB de Actividades **NO EJECUTADO**) | Sí | QA de puerta real |
+| Actividades + cupones QR | Sí (admin-only V1) | Dispatch/unit; DB **NO EJECUTADO** | Parte de la tanda V3.3 desplegada [NV] | Diferidos: Studio custom, self-service operador |
+| Campañas Email / WhatsApp | Email sí; WhatsApp **NOT CONFIGURED** | Redis/SMTP live **NO EJECUTADO** | [NV] | Proveedor WhatsApp, `CAMPAIGN_COMPLETED` audit |
+| Liquidaciones / acuerdos por descuento / ledger (Etapa 9 + G10) | Sí | G10: DB integration PASS, ensayo de migración PASS; concurrencia de funding sin script | G10 + G11 + G12 desplegados según operador (2026-11-02) | QA manual G10; cargar contrato de 5 descuentos sin cobertura (dato operativo) |
+| Legales (admin, aceptación, footer) | Módulo sí | Smoke legal | Sí | **Contenido legal real por publicar**; hoy bootstrap temporal en prod (doc) |
+| Emails transaccionales (DonWeb SMTP) | Sí (catálogo parcial) | Smokes | Sí | Plantillas de pagos/facturación/reset pendientes |
+| Reviews V2, referidos V2, portal usuario `/me/*`, notificaciones in-app/PUSH | Sí | Smokes | Sí | Ver BACKLOG |
+
+## 4. Decisiones cerradas relevantes por etapa
+
+Ver [`DECISIONS.md`](../decisions/DECISIONS.md) (arquitectura/tenancy, auth y sesión, gastro, QR/Scanner, actividades, tickets, liquidaciones, marketing, pagos, legales, DB, producción).
+
+## 5. Pasarela de pagos — contradicción abierta [NV]
+
+- Checkout con provider `DEMO` operativo y no eliminable [código/doc].
+- Getnet Web Checkout Redirect: código implementado con webhook, reconciliación y fulfillment único; documentación de `payments/` lo describe como integrado con deploy/re-prueba pendientes.
+- `Checklist_Unificada_Depurada`, `AI_ENTRYPOINT` (histórico) y `CONTEXT_PENDIENTES` (histórico) afirman «Getnet abandonado como implementación activa — nueva pasarela TBD», y la ticketera de usuario está deshabilitada.
+- No hay evidencia local para decidir cuál rige en producción. Requiere confirmación del operador antes de planificar pagos.
+
+## 6. Próximo trabajo funcional previsto
+
+No definido por este documento (decisión del operador y ChatGPT). Líneas abiertas identificadas en las fuentes, sin priorizar: deploy de E3.1 + E3.2 con migración #116; QA manual acumulada (V3.2, V3.3, G7–G12, V3.4); habilitar Eventos al público; definir pasarela de pagos; publicar legales; deuda diferida de Etapas 6–9. Detalle: [`BACKLOG.md`](./BACKLOG.md).
+
+## 7. Cómo mantener este archivo
+
+Actualizar al cerrar cada hito: mover filas entre «Implementado / Validado / Desplegado» solo con evidencia citada (commit, cierre de auditoría, confirmación del operador con fecha).

@@ -1,6 +1,6 @@
 # Roadmap y análisis — Integración a base de datos real y salida del modo demo
 
-> **Estado 2026:** integración API completada; seeds demo y LocalDB retirados. Ver [DEMO_REMOVAL.md](./DEMO_REMOVAL.md).
+> **Estado 2026:** integración API completada; seeds demo y LocalDB retirados. Ver [DEMO_REMOVAL.md](../../../../guides/DEMO_REMOVAL.md).
 
 **Fecha:** 2025-03-06  
 **Objetivo:** Conectar el frontend a la API/PostgreSQL, eliminar LocalStorage como persistencia y dejar de depender del modo demo (usuarios/seed en memoria).

@@ -291,7 +291,7 @@ Script cleanup: `apps/api/prisma/scripts/cleanup-content.ts` (preserva `felipe.e
 
 **Limpieza demo (hecho):** eliminados seeds masivos, LocalDB web, rutas `/dev/seed`, marketplace reventa, Next.js API routes locales de auth/admin. Scripts unificados bajo prefijos `user:*`, `smoke:*`, `seed:subcategories`.
 
-Guías: `docs/guides/README.md`, `DEVELOPER_SCRIPTS_GUIDE.md`, `SMOKE_TESTS_GUIDE.md`, `DEMO_REMOVAL.md`. Histórico: `docs/legacy/guides/`.
+Guías: `docs/guides/README.md`, `DEVELOPER_SCRIPTS_GUIDE.md`, `SMOKE_TESTS_GUIDE.md`, `DEMO_REMOVAL.md`. Histórico: `docs/archive/legacy/guides/`.
 
 **GEO / Maps (etapa Georef 2026-06-23 + hotfixes):** provincias/localidades desde Georef Argentina (`GET /geo/provinces`, `GET /geo/localities`); dedupe por nombre normalizado; Google Geocoding solo para pin/coords (`POST /geo/resolve-address` con `query` compuesta incluyendo calle/altura); formularios con provincia/ciudad dinámica + localidad manual; dirección = calle/altura; pin actualizable (`mapEpoch` + `panTo`); fichas públicas sin duplicar ubicación. Commits hotfix: `ea53f72`, `5353ae2`. Doc: `docs/audits/GEO_MAPS_STAGE_CLOSING.md`. **Cerrado prod 2026-06-23:** keys VPS, restricciones IP, migrate deploy, QA Bariloche + «Ubicar en el mapa».
 

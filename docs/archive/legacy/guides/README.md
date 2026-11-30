@@ -16,11 +16,11 @@ Documentación movida aquí durante la limpieza documental (2026): slices de smo
 
 | Tema | Ruta |
 |------|------|
-| Índice de guías | [guides/README.md](../../guides/README.md) |
-| Scripts developer | [guides/DEVELOPER_SCRIPTS_GUIDE.md](../../guides/DEVELOPER_SCRIPTS_GUIDE.md) |
-| Smokes y E2E | [guides/SMOKE_TESTS_GUIDE.md](../../guides/SMOKE_TESTS_GUIDE.md) |
-| Eliminación demo datos | [guides/DEMO_REMOVAL.md](../../guides/DEMO_REMOVAL.md) |
-| Contexto IA | [context/AI_ENTRYPOINT.md](../../context/AI_ENTRYPOINT.md) |
+| Índice de guías | [guides/README.md](../../../guides/README.md) |
+| Scripts developer | [guides/DEVELOPER_SCRIPTS_GUIDE.md](../../../guides/DEVELOPER_SCRIPTS_GUIDE.md) |
+| Smokes y E2E | [guides/SMOKE_TESTS_GUIDE.md](../../../guides/SMOKE_TESTS_GUIDE.md) |
+| Eliminación demo datos | [guides/DEMO_REMOVAL.md](../../../guides/DEMO_REMOVAL.md) |
+| Contexto IA | [context/AI_ENTRYPOINT.md](../../../context/AI_ENTRYPOINT.md) |
 
 ## Contenido de este archivo
 

@@ -6,7 +6,7 @@ This document provides a high-level overview of the **API structure and endpoint
 Purpose:
 
 - Help developers understand API responsibilities
-- Help AI tools (Cursor / Antigravity) generate correct code
+- Help AI tools (e.g. Claude Code) generate correct code
 - Define consistent patterns for endpoints
 - Avoid breaking contracts during development
 

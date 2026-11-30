@@ -1,6 +1,6 @@
 # PROJECT_RULES.md
 ## Ticketera – Yo Te Invito
-### Development Rules for Antigravity & Cursor
+### Development rules for AI assistants (Claude Code) and human developers
 
 ---
 
@@ -14,7 +14,7 @@ These rules ensure:
 - Maintainability
 - Predictable commits
 - Minimal technical debt
-- Stable collaboration between Antigravity, Cursor, and human developers
+- Stable collaboration between AI assistants and human developers
 
 If a task requires breaking any rule, approval must be requested during the execution plan phase before proceeding.
 

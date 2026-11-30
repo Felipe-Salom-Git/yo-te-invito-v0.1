@@ -1,6 +1,6 @@
 # Guías vigentes — Yo Te Invito
 
-Índice de documentación **operativa** para desarrollo y QA. Todo lo histórico está en [docs/legacy/guides/](../legacy/guides/README.md).
+Índice de documentación **operativa** para desarrollo y QA. Todo lo histórico está en [docs/archive/legacy/guides/](../archive/legacy/guides/README.md).
 
 ## Reglas del proyecto
 
@@ -52,7 +52,7 @@ Datos demo automáticos no.
 
 ## Plantillas de código / IA
 
-[templates/TEMPLATES_GUIDE_ES.md](./templates/TEMPLATES_GUIDE_ES.md) — plantillas para endpoints, servicios, componentes y prompts.
+[templates/README.md](./templates/README.md) — plantillas técnicas (endpoints, servicios, repositorios, componentes, hooks, errores, docs).
 
 ---
 

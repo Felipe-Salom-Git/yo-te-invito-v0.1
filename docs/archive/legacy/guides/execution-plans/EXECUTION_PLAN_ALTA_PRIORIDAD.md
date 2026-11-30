@@ -1,6 +1,6 @@
 # Execution Plan — Alta Prioridad (5 Slides)
 
-> **Histórico:** referencias a `LocalRepository` / LocalDB no aplican. Ver [DEMO_REMOVAL.md](./DEMO_REMOVAL.md).
+> **Histórico:** referencias a `LocalRepository` / LocalDB no aplican. Ver [DEMO_REMOVAL.md](../../../../guides/DEMO_REMOVAL.md).
 
 ## Objetivo general
 

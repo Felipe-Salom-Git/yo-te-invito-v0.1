@@ -113,7 +113,7 @@ Fuera de la transacción: `referralEmails.notifyCommissionGenerated` si hubo com
 
 - `apps/api/scripts/smoke-user-portal.ts` — carrito API + `demo-confirm` → tickets.
 - `apps/api/scripts/smoke-referrals-v2.ts` — orden con `referralCode` + `demo-confirm` → comisión.
-- `docs/legacy/guides/slices-smoke/SLICE_07_SMOKE_TESTS.md` — idempotencia de `demo-confirm`.
+- `docs/archive/legacy/guides/slices-smoke/SLICE_07_SMOKE_TESTS.md` — idempotencia de `demo-confirm`.
 - `pnpm --filter api run test:getnet-auth` — solo OAuth Getnet (no emite tickets).
 
 ---

@@ -74,4 +74,4 @@
 
 ## Legacy
 
-Planes y slices históricos: [legacy/guides/](../legacy/guides/README.md).
+Planes y slices históricos: [legacy/guides/](../archive/legacy/guides/README.md).
