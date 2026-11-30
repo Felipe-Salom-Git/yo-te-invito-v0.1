@@ -1,6 +1,6 @@
 # Índice de auditorías e informes de cierre
 
-Localizador de `docs/audits/` (189 archivos; las 188 auditorías previas se conservan sin mover). **Consulta bajo demanda; no es documento de lectura obligatoria.** Estado vigente: [`../roadmap/STATUS.md`](../roadmap/STATUS.md) · decisiones: [`../decisions/DECISIONS.md`](../decisions/DECISIONS.md).
+Localizador de `docs/audits/` (190 archivos; las 189 auditorías previas se conservan sin mover). **Consulta bajo demanda; no es documento de lectura obligatoria.** Estado vigente: [`../roadmap/STATUS.md`](../roadmap/STATUS.md) · decisiones: [`../decisions/DECISIONS.md`](../decisions/DECISIONS.md).
 
 Convención de nombres: `*_CLOSING` = cierre de etapa (resultado, tests, pendientes, deploy) · `*_AUDIT`/`*_DISCOVERY` = análisis previo · `*_QA*`/`*_SMOKE*`/`*_CHECKLIST` = verificación · `*_REGRESSION`/`*_RELEASE_READINESS` = preparación de release. Los títulos de abajo son los encabezados de cada archivo.
 
@@ -248,3 +248,4 @@ Convención de nombres: `*_CLOSING` = cierre de etapa (resultado, tests, pendien
 - [ETAPA3_SLICE3_PERFIL_CLAUDE_CODE](./ETAPA3_SLICE3_PERFIL_CLAUDE_CODE.md) — Etapa 3 · Slice 3 — Perfil de Claude Code y medición de contexto
 - [ETAPA3_SLICE4_HERRAMIENTAS_PERMISOS](./ETAPA3_SLICE4_HERRAMIENTAS_PERMISOS.md) — Etapa 3 · Slice 4 — Herramientas, permisos y controlador de consumo
 - [ETAPA3_CIERRE](./ETAPA3_CIERRE.md) — Etapa 3 — Cierre: migración a Claude Code y reorganización
+- [INFRA_S4_SKILLS_PERMISOS_GIT](./INFRA_S4_SKILLS_PERMISOS_GIT.md) — Infraestructura S4 — Skills de Git, evidencias de validación, `git-guard.mjs` y permisos (PASS/FAIL/NV)

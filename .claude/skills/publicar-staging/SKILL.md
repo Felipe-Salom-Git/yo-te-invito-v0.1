@@ -21,7 +21,7 @@ Formato de evidencias e identidad del contenido: `docs/dev/EVIDENCIA_VALIDACION.
 - Una validación necesitaría instalar dependencias.
 - Hay secretos o ficheros sensibles en el diff.
 - Hay commits pendientes de publicar que no se reconocen como parte de esta tarea.
-- La comprobación de identidad (paso 4) no coincide, el push es rechazado o la verificación no cuadra.
+- La comprobación de identidad (paso 4) no coincide, `git-guard.mjs` rechaza la publicación o la verificación no cuadra.
 
 Al detenerse: informar del estado, la causa y el procedimiento recomendado. No ejecutar `pull`, `rebase`, `merge`, `stash`, `reset`, `restore`, `checkout`/`switch`, `git rm --cached` ni `git add -p` por iniciativa propia.
 
@@ -109,10 +109,10 @@ Escribir `.validation/<V completo>.json` con el formato de `docs/dev/EVIDENCIA_V
 
 ```
 git log --oneline origin/staging..V
-git push origin V:refs/heads/staging
+node .claude/scripts/git-guard.mjs push-staging V
 ```
 
-Antes del push, `git rev-parse HEAD` debe seguir siendo `V`. Prohibido: `-f`, `--force`, `--force-with-lease`, `+` en el refspec, `--all`, `--mirror`, `--tags`, `--delete`, un segundo refspec y `push` sin refspec. Si el push se rechaza, detenerse y copiar el mensaje literal.
+`git-guard.mjs` es el único actor que publica en `staging`. Solo acepta el SHA completo `V` y comprueba: rama `staging`, HEAD == `V`, sin operación de Git en curso, entorno sin `GIT_CONFIG_*`, destino efectivo de `origin` (una única URL de push, igual a la de fetch; sin `pushurl` ni `pushInsteadOf` distintos ni `mirror`), fast-forward sobre `origin/staging` y evidencia `.validation/<V>.json` completa (criterios de `docs/dev/EVIDENCIA_VALIDACION.md`). Antes del push real simula `--dry-run --porcelain` y exige que la única referencia afectada sea `refs/heads/staging` (ningún tag ni otra rama, aunque `push.followTags` esté activo). Si rechaza o falla, detenerse y copiar el mensaje literal: no sustituirlo por un `git push` directo (está sujeto a confirmación y a las denegaciones globales). `--dry-run` solo simula; no modifica la configuración de Git.
 
 ### 7. Verificación e informe
 

@@ -51,7 +51,7 @@ Fuentes de verdad: código, `apps/api/prisma/schema.prisma`, tests y cierres de 
 - Slices pequeños: plan breve → implementación → validación proporcional al riesgo → informe conciso. Commits en `staging` dentro del alcance autorizado, con `git add` por rutas explícitas.
 - Planes de etapa y decisiones se versionan en `docs/` (STATUS, BACKLOG, DECISIONS, handoff): no depender del historial del chat. Al cerrar un hito, actualizarlos.
 - No inventar resultados: distinguir PASS / FAIL / PENDIENTE / NO VERIFICADO. No iniciar trabajo funcional ni etapas nuevas sin instrucción.
-- Skills globales manuales: `/iniciar-etapa`, `/cerrar-slice`, `/cerrar-etapa`, `/handoff`, `/auditar-etapa` (no recrearlas aquí). Skills de Git del proyecto (`.claude/skills/`): `publicar-staging` (también automática), `promover-main` y `preparar-release` (solo manuales).
+- Skills globales manuales: `/iniciar-etapa`, `/cerrar-slice`, `/cerrar-etapa`, `/handoff`, `/auditar-etapa` (no recrearlas aquí). Skills de Git del proyecto (`.claude/skills/`): `publicar-staging` (también automática; publica solo con `node .claude/scripts/git-guard.mjs push-staging <SHA>`), `promover-main` y `preparar-release` (solo manuales).
 - Contexto: una conversación por etapa; `/clear` o handoff cuando el contexto ya no aporta. No releer documentos ya entendidos ni explorar el repo entero.
 - Al compactar conservar: etapa y slice en curso, rama, archivos modificados, decisiones pendientes y resultados de validaciones.
 - Memoria automática desactivada en este proyecto (`.claude/settings.json`): la continuidad es la documentación versionada.

@@ -101,5 +101,16 @@ Propuesta: reclasificarlos en una pasada dedicada con el operador, no en esta et
 | K1 | ~~Integrar `chore/claude-code-workspace`~~ hecho localmente (fast-forward). Pendiente: push de `feat/v1-s03-api-foundation` (decisión del operador, no el agente) y conservar/eliminar la rama `chore` | `ETAPA3_CIERRE.md` |
 | K2 | Decidir qué hacer con el cambio previo en `packages/shared/src/benefit-settlement-operations.assert.ts` y con `.cursorignore` (sin commitear) | D3 |
 | K3 | Verificaciones LSP no hechas: Scanner, diagnósticos, versión efectiva de `tsserver`; coste de contexto del plugin | `ETAPA3_SLICE4_HERRAMIENTAS_PERMISOS.md` §8 |
-| K4 | Probar reglas `ask` sobre `Edit(...)` (Prisma/auth/legal/package.json) y notificaciones | idem |
+| K4 | ~~Probar reglas `ask` sobre `Edit(...)`~~ superado por S4.4/S4.5 (edición de código ya no pide permiso; ver L). Pendiente: notificaciones | idem |
 | K5 | Cada clon nuevo debe ejecutar `claude plugin install typescript-lsp@claude-plugins-official --scope project` y tener `typescript-language-server` global | idem §3 |
+
+## L. Infraestructura Git y permisos (S4, pendientes)
+
+| ID | Pendiente | Fuente |
+|---|---|---|
+| L1 | ~~Reinstalar la corrección F1~~ **hecho**: instalada por el operador y verificada idéntica a `settings.project.s45.proposed.json`. **NV:** su efecto con la configuración ya instalada no se volvió a probar (sí con overlay `--settings` en Auto antes de instalar) | `audits/INFRA_S4_SKILLS_PERMISOS_GIT.md` §2 |
+| L2 | Publicar los commits de S4 en `staging` (autorización del usuario; hoy `origin/staging` = `5c854f9`) | idem §4 |
+| L3 | Configurar el VPS de staging y registrar validaciones `env: vps-staging` (solo con confirmación del operador); mantener restricciones de DB/producción hasta verificar su aislamiento | `EVIDENCIA_VALIDACION.md` |
+| L4 | Probar `/promover-main` y `/preparar-release` en un repo desechable antes del primer uso real; rellenar `.validation/production.json` solo con lo que confirme el operador | idem |
+| L5 | Mantener la clasificación de `test:*`: todo test nuevo con DB real, servidor o efecto externo debe añadirse a `ask` (en Auto lo no listado lo decide el clasificador); no usar sufijo `:*` en patrones | idem §3 |
+| L6 | NV: 27 `ask` de tests sensibles en Auto, fetch con refspec real, protecciones reales del ruleset de GitHub, hooks `pre-push` en otros clones | idem §2 |

@@ -14,9 +14,11 @@ Un `git status` limpio tras el commit **no** prueba que se validó el contenido 
 4. Después: `E1`, `H1` y `U1` con los mismos comandos y `HEAD` sigue siendo `V`. Debe cumplirse `E1 == E0`, `H1 == H0` y `U1 == U0`. Si no (cambio concurrente, fichero generado sin ignorar, modificación ajena), la validación **no** corresponde a `V` → no registrar como válida ni publicar.
 5. Una corrección posterior se hace con un commit nuevo `V2` y se vuelve a validar desde el paso 1; el registro de `V` no se transfiere a `V2`.
 
-Límites: `H` cubre ficheros versionados y `U` los sin seguimiento no ignorados; los ignorados (`node_modules`, `dist`, `.env`) quedan fuera por diseño. La detección de cambios de contenido en untracked (`U`) está implementada pero **pendiente de verificar en S4.5**. Una validación en un checkout limpio sería más fuerte, pero exige instalar dependencias, que requiere autorización explícita.
+Límites: `H` cubre ficheros versionados y `U` los sin seguimiento no ignorados; los ignorados (`node_modules`, `dist`, `.env`) quedan fuera por diseño. La detección de cambios de contenido en untracked (`U`) está implementada y **verificada en S4.5** (la edición del contenido de un untracked existente se detecta). Una validación en un checkout limpio sería más fuerte, pero exige instalar dependencias, que requiere autorización explícita.
 
 ## 2. Registro de validación `.validation/<SHA completo>.json`
+
+`git-guard.mjs push-staging` valida este esquema completo antes de publicar (campos, tipos, fecha ISO-8601, listas obligatorias, `nx test` no-op) y rechaza lo incompleto.
 
 ```json
 {

@@ -3,6 +3,7 @@
 **Rama del producto:** `feat/v1-s03-api-foundation` · **HEAD funcional de referencia:** `52033cd` (2026-11-28; sin cambios de código desde entonces).
 **Etapa 3 (migración a Claude Code):** completada e **integrada localmente** en `feat/v1-s03-api-foundation` por fast-forward (commits `a5e305f`, `05ba9d6`, `bda5f95`, `0283cd4`, `5a9a072` + commit de registro de integración; ver `git log`). Solo documentación y configuración. **Sin push** (`origin/feat` en `52033cd` según la ref local) y sin merge a `main`; la rama `chore/claude-code-workspace` se conserva.
 **Entorno de trabajo:** perfil en `CLAUDE.md`, `.claude/rules/` (por ruta) y `.claude/settings.json` (permisos exactos, memoria automática off, plugin `typescript-lsp`); guía: [`../guides/CLAUDE_CODE_WORKFLOW.md`](../guides/CLAUDE_CODE_WORKFLOW.md). Cambios previos del usuario sin commitear en el working tree (`packages/shared/src/benefit-settlement-operations.assert.ts`, `.cursorignore`): no son de la Etapa 3.
+**Infraestructura Git/Claude (S4, completa en local, sin publicar):** trabajo en `staging`; skills `publicar-staging` (auto), `promover-main` y `preparar-release` (solo manuales); publicación en staging solo vía `node .claude/scripts/git-guard.mjs push-staging <SHA>`; evidencias en `.validation/<SHA>.json`. Informe y pendientes: [`../audits/INFRA_S4_SKILLS_PERMISOS_GIT.md`](../audits/INFRA_S4_SKILLS_PERMISOS_GIT.md), `BACKLOG` L. **F1 instalada** (asks `smoke*`/`db*`/`user*` y `git fetch` a ramas protegidas; settings idéntico a `settings.project.s45.proposed.json`); su efecto post-instalación es NV (validado con overlay antes de instalar). **Para S5:** el siguiente paso es publicar S4 en `staging` (requiere autorización del usuario) y después la etapa de infraestructura que defina el operador/ChatGPT (p. ej. VPS de staging, `BACKLOG` L3); no iniciar S5 sin instrucción.
 Estado consolidado: [`../roadmap/STATUS.md`](../roadmap/STATUS.md) · Pendientes: [`../roadmap/BACKLOG.md`](../roadmap/BACKLOG.md) · Decisiones: [`../decisions/DECISIONS.md`](../decisions/DECISIONS.md) · Reglas: [`../rules/`](../rules/) · Informes: [`../audits/INDEX.md`](../audits/INDEX.md).
 Versión completa anterior (tablas de commits, Etapas 4–9 de V3.3, G7–G12): [`../archive/context/NEXT_CHAT_HANDOFF_HISTORICO.md`](../archive/context/NEXT_CHAT_HANDOFF_HISTORICO.md).
 
@@ -26,7 +27,7 @@ Tests por área (`pnpm --filter api run <script>`), según el cierre de cada eta
 ## 2. Producción (según operador/doc; no verificado)
 
 - Cabecera del handoff previo (2026-11-28): V3.4 E1–E3 desplegados en `b6e67ff` con la migración #115; E3.1, E3.2 y la revisión pre-deploy solo en local; única migración pendiente en prod: **#116** `20261128150000_auth_refresh_sessions`.
-- Migraciones solo con `npx prisma migrate deploy`. Deploy/push los ejecuta el operador con `deploy/DONWEB_PRODUCTION_RUNBOOK.md`.
+- Migraciones solo con `npx prisma migrate deploy`. Deploy y acceso al VPS los ejecuta el operador con `deploy/DONWEB_PRODUCTION_RUNBOOK.md`; el push a `staging` lo hace el guard y `main`/`deploy` solo con autorización expresa (`PROJECT_INVARIANTS` S3, S8).
 - Nota local: el Postgres local registra `20260324103000_referrer_self_onboarding_fields`, que no está en el repositorio (histórica); no resolver automáticamente.
 
 ## 3. V3.4 — estado y reglas a respetar
@@ -54,7 +55,7 @@ Etapas 1–9 (UX pública, avatar, Scanner V3, gastro multi-local, descuentos V3
 - `nx test` / `pnpm test` son **no-op** (siempre 0): no sirven de evidencia. Reales: scripts `test*` de `apps/api` (revisar cuáles tocan DB). Autorizados sin prompt: `nx run {shared,api,web,scanner}:lint`, `shared build` y 6 tests puros (ver `.claude/settings.json`).
 - `web:lint` falla por un error preexistente en `lib/categories/subcategoryRailThreshold.test.ts` (sin Vitest).
 - Producción **no verificada**; Getnet/pasarela sin resolver (`STATUS.md` §5); información de acceso al VPS en documentos antiguos (`BACKLOG` E8).
-- Builds `api/web/scanner` y `prisma validate` cargan `.env`: pedirlos con autorización.
+- Builds, lint, `prisma validate/generate` y los 110 tests seguros se ejecutan sin pedir permiso (S4.4); piden confirmación `install/add`, `prisma migrate/db`, `smoke`, `e2e`, los 27 tests sensibles y todo push directo. `nx test` sigue siendo no-op.
 
 ## 6. Próximo paso
 

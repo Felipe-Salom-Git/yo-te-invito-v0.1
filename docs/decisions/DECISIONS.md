@@ -137,3 +137,14 @@ Convenciones:
 | ID | Decisión | Estado | Fuente | Reconsiderar si |
 |---|---|---|---|---|
 | D-DEV-1 | Sin datos demo automáticos; smokes/E2E con credenciales explícitas; `db:cleanup-content` reemplaza el wipe masivo; `db:reset-dangerous` solo con `--confirm`; usuarios de smoke `*@smoke.yo-te-invito.test` con cleanup automático (`smoke:cleanup`). | Cerrada | E §9, §10; `guides/DEMO_REMOVAL.md` | — |
+
+## 13. Git, ramas, evidencias y permisos (Infraestructura S1–S4, 2026-11-30)
+
+| ID | Decisión | Estado | Fuente | Reconsiderar si |
+|---|---|---|---|---|
+| D-GIT-1 | Ramas permanentes `staging` (trabajo), `main` y `deploy`; GitHub las protege (sin borrado, force push ni merge commits); sin PR. Promoción solo por fast-forward y SHA, sin cambiar la rama activa; autorización expresa del usuario sobre el SHA completo para `main` y `deploy` | Cerrada | `PROJECT_INVARIANTS` S4, S8–S9 | Se adopta PR/CI obligatorio |
+| D-GIT-2 | La publicación en `staging` la hace únicamente `.claude/scripts/git-guard.mjs push-staging <SHA>` (sin hook global; `git push` directo sigue en `ask`): falla cerrado, un solo refspec, sin tags, destino efectivo comprobado, evidencia obligatoria | Cerrada | `audits/INFRA_S4_SKILLS_PERMISOS_GIT.md` | Existe CI que publique |
+| D-GIT-3 | La evidencia de validación vive en `.validation/<SHA>.json` (local, ignorada, sin commits adicionales) y se acepta solo si SHA, tree e identidad coinciden y no hay FAIL, pendientes ni omisiones obligatorias; `nx test` no cuenta | Cerrada | `docs/dev/EVIDENCIA_VALIDACION.md` | Hay un CI fiable que la sustituya |
+| D-GIT-4 | Producción efectiva (`deployed_verified`, `vps_repo`) solo la registra Claude tras confirmación del operador; el rollback se basa en ella, nunca en `origin/deploy`. Las skills nunca despliegan ni acceden al VPS | Cerrada | `EVIDENCIA_VALIDACION.md` §3 | — |
+| D-GIT-5 | Permisos: editar código/config (auth, schema, migraciones, `package.json`…) no pide permiso; ejecutar operaciones sensibles sí. `test:*`: 110 `allow` explícitos y 27 `ask` clasificados por contenido; `.env.example` legible con denegación enumerada de otros `.env*` | Cerrada | idem | Cambia el aislamiento de DB de desarrollo |
+| D-GIT-6 | No usar patrones de permisos con sufijo `:*` (en Auto no casan y el clasificador aprueba); `ask`/`deny` explícitos son la única garantía en Auto | Cerrada | idem §2 F1 | La documentación oficial cambie |

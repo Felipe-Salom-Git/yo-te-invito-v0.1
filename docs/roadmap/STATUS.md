@@ -9,7 +9,7 @@ Etiquetas de evidencia: **[código]** verificado en el repositorio · **[doc]** 
 
 | Dato | Valor |
 |---|---|
-| Rama del producto | `feat/v1-s03-api-foundation` (HEAD funcional `52033cd`, 2026-11-28; HEAD actual `5a9a072`+); no tocar `main`. Etapa 3 (migración a Claude Code, solo docs/config) integrada localmente por fast-forward: HEAD `5a9a072`; sin push (`origin` sigue en `52033cd`); rama `chore/claude-code-workspace` conservada |
+| Ramas | **Permanentes:** `staging` (trabajo habitual), `main` y `deploy` (protegidas en GitHub: sin borrado, force push ni merge commits; sin PR). Promociones solo por fast-forward y SHA con autorización expresa (`PROJECT_INVARIANTS` S4, S8–S9; informe `audits/INFRA_S4_SKILLS_PERMISOS_GIT.md`). `staging` local lleva commits de infraestructura **sin publicar** (S4.1–S4.5); `origin/staging`, `origin/main` y `origin/deploy` = `5c854f9` en el último fetch [código]. Rama histórica del producto `feat/v1-s03-api-foundation` (HEAD funcional `52033cd`, 2026-11-28): no se modifica. |
 | Commit documentado como último desplegado (V3.4 E1–E3) | `b6e67ff` [doc]; **es ancestro de HEAD** [código], HEAD tiene 17 commits posteriores |
 | Ref remota local `origin/feat/v1-s03-api-foundation` | = `52033cd` según el último fetch local [código]; el handoff dice «sin push» para E3.1/E3.2: **[NV]** (la ref podría estar desactualizada o el push posterior al handoff) |
 | Migraciones en el repo | 116 directorios + `migration_lock.toml`; última `20261128150000_auth_refresh_sessions` [código] |
@@ -54,6 +54,8 @@ Ver [`DECISIONS.md`](../decisions/DECISIONS.md) (arquitectura/tenancy, auth y se
 - No hay evidencia local para decidir cuál rige en producción. Requiere confirmación del operador antes de planificar pagos.
 
 ## 6. Próximo trabajo funcional previsto
+
+**Infraestructura Git/Claude (S4):** completa en local, pendiente de publicar en `staging` (`BACKLOG` L); la corrección F1 de permisos ya está instalada (settings de proyecto idéntico a `settings.project.s45.proposed.json`). Producción efectiva (`deployed_verified`) **no registrada**: solo la confirma el operador.
 
 No definido por este documento (decisión del operador y ChatGPT). Líneas abiertas identificadas en las fuentes, sin priorizar: deploy de E3.1 + E3.2 con migración #116; QA manual acumulada (V3.2, V3.3, G7–G12, V3.4); habilitar Eventos al público; definir pasarela de pagos; publicar legales; deuda diferida de Etapas 6–9. Detalle: [`BACKLOG.md`](./BACKLOG.md).
 
