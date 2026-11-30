@@ -24,6 +24,7 @@ import { GastroMapGroupChooser } from './GastroMapGroupChooser';
 import { GastroMapList } from './GastroMapList';
 import { GastroMapStage } from './GastroMapStage';
 import { GastroMapStatePanel } from './GastroMapStatePanel';
+import { useGastroMapFocus } from './useGastroMapFocus';
 
 /**
  * Public entry of the gastro map (`/gastronomicos/mapa`).
@@ -52,7 +53,17 @@ export function GastroMapView() {
   const modelById = useMemo(() => new Map(models.map((m) => [m.id, m])), [models]);
   const fitKey = useMemo(() => points.map((p) => p.id).join('|'), [points]);
 
+  const { mapSectionRef, focusRequest, requestFocus } = useGastroMapFocus();
+
   const handleSelectPoint = useCallback((id: string) => setRawSelection(selectGastroMapPoint(id)), []);
+  /** From the list only: select + center the map (+ scroll to it when it is not on screen). */
+  const handleSelectFromList = useCallback(
+    (id: string) => {
+      setRawSelection(selectGastroMapPoint(id));
+      requestFocus(id);
+    },
+    [requestFocus],
+  );
   const handleSelectGroup = useCallback(
     (ids: string[]) => setRawSelection(selectGastroMapGroup(ids)),
     [],
@@ -91,7 +102,10 @@ export function GastroMapView() {
           </div>
         ) : null}
 
-        <div className="relative mt-2 h-[calc(100dvh-var(--public-navbar-height)-14rem)] min-h-[300px] min-w-0 overflow-hidden rounded-xl lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:h-full">
+        <div
+          ref={mapSectionRef}
+          className="relative mt-2 scroll-mt-[calc(var(--public-navbar-height)+0.5rem)] h-[calc(100dvh-var(--public-navbar-height)-14rem)] min-h-[300px] min-w-0 overflow-hidden rounded-xl lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:h-full"
+        >
           {isLoading ? (
             <GastroMapStatePanel variant="loading" />
           ) : isError ? (
@@ -104,6 +118,7 @@ export function GastroMapView() {
                 points={points}
                 selectedId={selection.selectedId}
                 fitKey={fitKey}
+                focusRequest={focusRequest}
                 onSelectPoint={handleSelectPoint}
                 onSelectGroup={handleSelectGroup}
                 onBackgroundClick={handleClear}
@@ -150,7 +165,7 @@ export function GastroMapView() {
             aria-label="Listado de locales"
             className="mt-3 min-w-0 overflow-hidden rounded-xl border border-white/10 bg-white/[0.03] lg:col-start-1 lg:row-start-2 lg:mt-0 lg:overflow-y-auto"
           >
-            <GastroMapList models={models} selectedId={selection.selectedId} onSelect={handleSelectPoint} />
+            <GastroMapList models={models} selectedId={selection.selectedId} onSelect={handleSelectFromList} />
           </section>
         ) : null}
 

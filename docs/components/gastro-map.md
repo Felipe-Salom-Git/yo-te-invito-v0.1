@@ -85,6 +85,16 @@ No dependency was added: `gastroMapCluster.ts` implements Web-Mercator pixel-gri
 
 - One selection at a time: a pin → one card (`GastroMapCard`); a same-spot group → chooser. Selecting another pin
   replaces the card. Close restores the default pin; Esc closes; focus moves into the card.
+- **Select from the list (V3.5-UX S3)**: `GastroMapView.handleSelectFromList` selects the local and emits a
+  `focusRequest { id, nonce }` (`lib/gastro/map/gastroMapFocus.ts`, hook `useGastroMapFocus`). The canvas centers the
+  local (above the card on maps < 640 px), zooms in only when the current zoom is < 14 (never zooms out), uses
+  `setCenter` instead of an animated pan under `prefers-reduced-motion`, and re-centers when the same local is picked
+  again. The page scrolls to the map section only below `lg` and only when < 60 % of the map is visible
+  (`scroll-margin-top` = navbar height + 0.5 rem; `behavior: auto` under reduced motion). On desktop the list is beside
+  the map, so the page never scrolls. A pin click, filters and any other map interaction never scroll the page. The
+  selected local is its own marker (`pinnedId`), so clustering cannot hide it. The request is stored in state, so if
+  Google is still loading it is applied when the canvas mounts. «Ver local» stays an independent link. The list only
+  contains locals with coordinates (the API never sends the others).
 - Card: image (placeholder if none), name, `street · city`, subcategories (capped), up to 2 tags (from `sm`),
   existing rating, active-discount chip (no `0%`), «Ver local» → `/gastronomicos/:id` (+ `?tenantId` only when the
   tenant is not `tenant-demo`).
@@ -110,6 +120,7 @@ pnpm --filter api run test:v34-gastro-map-db            # DB: visibility, 1 pin/
 pnpm --filter api run test:web-gastro-map-geometry      # pin anchor, clustering, selection, Google unavailable, contract helpers
 pnpm --filter api run test:web-gastro-map-filters-card  # filters, options, card model, public link
 pnpm --filter api run test:web-gastro-map-layout        # PNG asset, single loader, mobile classes, route wiring
+pnpm --filter api run test:web-gastro-map-focus         # list→map focus request, zoom rule, scroll decision, wiring guards
 ```
 
 ## Edge cases

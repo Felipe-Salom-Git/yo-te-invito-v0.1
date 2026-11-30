@@ -12,6 +12,7 @@ import {
   clusterGastroMapPoints,
   resolveGastroMapClusterAction,
 } from '@/lib/gastro/map/gastroMapCluster';
+import { resolveGastroMapFocusZoom, type GastroMapFocusRequest } from '@/lib/gastro/map/gastroMapFocus';
 import {
   getGoogleMapsNamespace,
   type GmListener,
@@ -39,6 +40,8 @@ export type GastroMapCanvasProps = {
   selectedId: string | null;
   /** Changes whenever the visible set changes (filters) → the viewport is refitted. */
   fitKey: string;
+  /** «Elegir desde el listado»: center (and zoom in only if needed) on that local. */
+  focusRequest?: GastroMapFocusRequest | null;
   onSelectPoint: (id: string) => void;
   /** A cluster that cannot be separated by zooming → let the page offer a chooser. */
   onSelectGroup: (ids: string[]) => void;
@@ -56,6 +59,7 @@ export function GastroMapCanvas({
   points,
   selectedId,
   fitKey,
+  focusRequest = null,
   onSelectPoint,
   onSelectGroup,
   onBackgroundClick,
@@ -64,6 +68,7 @@ export function GastroMapCanvas({
   const mapRef = useRef<GmMap | null>(null);
   const markersRef = useRef<Map<string, MarkerEntry>>(new Map());
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
+  const handledFocusNonceRef = useRef<number | null>(null);
 
   // Always-fresh callbacks / data without re-running the effects below.
   const pointsRef = useRef(points);
@@ -225,8 +230,10 @@ export function GastroMapCanvas({
     }
   }, [groups, selectedId, fitTo]);
 
-  // 5) Keep the selected local visible. On phones the card covers the lower part of the map,
-  //    so the pin is moved above it; on wider screens it only pans when the pin is off-screen.
+  // 5) Keep the selected local visible. A list selection (`focusRequest`) always centers the local
+  //    and only zooms in when the map is too far out. A pin click keeps the old behaviour: on phones
+  //    the card covers the lower part of the map so the pin is moved above it; on wider screens it
+  //    only pans when the pin is off-screen. If the SDK was not ready yet this effect runs on mount.
   useEffect(() => {
     const map = mapRef.current;
     const container = containerRef.current;
@@ -234,13 +241,34 @@ export function GastroMapCanvas({
     const selected = pointsRef.current.find((p) => p.id === selectedId);
     if (!selected) return;
     const position = { lat: selected.lat, lng: selected.lng };
-    if (container.clientWidth < NARROW_MAP_PX) {
+    const narrow = container.clientWidth < NARROW_MAP_PX;
+
+    if (focusRequest && focusRequest.id === selectedId && focusRequest.nonce !== handledFocusNonceRef.current) {
+      handledFocusNonceRef.current = focusRequest.nonce;
+      const current = Math.round(map.getZoom() ?? zoomRef.current);
+      const target = resolveGastroMapFocusZoom(current);
+      const center = narrow
+        ? centerAbovePoint(position, target, container.clientHeight * CARD_COVER_OFFSET_RATIO)
+        : position;
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+      if (target !== current) {
+        map.setZoom(target);
+        map.setCenter(center);
+      } else if (reduced) {
+        map.setCenter(center);
+      } else {
+        map.panTo(center);
+      }
+      return;
+    }
+
+    if (narrow) {
       const z = Math.round(map.getZoom() ?? zoomRef.current);
       map.panTo(centerAbovePoint(position, z, container.clientHeight * CARD_COVER_OFFSET_RATIO));
       return;
     }
     if (!map.getBounds()?.contains(position)) map.panTo(position);
-  }, [selectedId]);
+  }, [selectedId, focusRequest]);
 
   return (
     <div
