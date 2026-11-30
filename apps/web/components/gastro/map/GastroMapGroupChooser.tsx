@@ -16,16 +16,10 @@ export type GastroMapGroupChooserProps = {
  */
 export function GastroMapGroupChooser({ models, onPick, onClose }: GastroMapGroupChooserProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
 
+  // The Esc key is handled once for the whole map (`useGastroMapEscape`), with a fixed priority.
   useEffect(() => {
     ref.current?.focus({ preventScroll: true });
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onCloseRef.current();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
   }, []);
 
   return (

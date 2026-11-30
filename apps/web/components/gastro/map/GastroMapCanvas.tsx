@@ -42,6 +42,8 @@ export type GastroMapCanvasProps = {
   fitKey: string;
   /** «Elegir desde el listado»: center (and zoom in only if needed) on that local. */
   focusRequest?: GastroMapFocusRequest | null;
+  /** Fullscreen: the page cannot scroll, so one finger pans the map (`greedy`) instead of `auto`. */
+  fullscreen?: boolean;
   onSelectPoint: (id: string) => void;
   /** A cluster that cannot be separated by zooming → let the page offer a chooser. */
   onSelectGroup: (ids: string[]) => void;
@@ -60,6 +62,7 @@ export function GastroMapCanvas({
   selectedId,
   fitKey,
   focusRequest = null,
+  fullscreen = false,
   onSelectPoint,
   onSelectGroup,
   onBackgroundClick,
@@ -69,6 +72,7 @@ export function GastroMapCanvas({
   const markersRef = useRef<Map<string, MarkerEntry>>(new Map());
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
   const handledFocusNonceRef = useRef<number | null>(null);
+  const centerRef = useRef<{ lat: number; lng: number } | null>(null);
 
   // Always-fresh callbacks / data without re-running the effects below.
   const pointsRef = useRef(points);
@@ -121,10 +125,22 @@ export function GastroMapCanvas({
     const idle = gm.event.addListener(map, 'idle', () => {
       const z = Math.round(map.getZoom() ?? DEFAULT_ZOOM);
       setZoom((prev) => (prev === z ? prev : z));
+      const c = map.getCenter();
+      if (c) centerRef.current = { lat: c.lat(), lng: c.lng() };
     });
+    // Normal / expanded / fullscreen (or a window resize) change the container size: let Google
+    // re-measure it and keep the same center and zoom instead of drifting.
+    const observer = new ResizeObserver(() => {
+      const keep = centerRef.current;
+      if (!keep) return;
+      gm.event.trigger?.(map, 'resize');
+      map.setCenter(keep);
+    });
+    observer.observe(el);
     const click = gm.event.addListener(map, 'click', () => handlersRef.current.onBackgroundClick());
 
     return () => {
+      observer.disconnect();
       idle.remove();
       click.remove();
       markers.forEach((entry) => {
@@ -135,6 +151,11 @@ export function GastroMapCanvas({
       mapRef.current = null;
     };
   }, []);
+
+  // 1b) Gesture handling follows the mode (the page cannot scroll in fullscreen).
+  useEffect(() => {
+    mapRef.current?.setOptions({ gestureHandling: fullscreen ? 'greedy' : 'auto' });
+  }, [fullscreen]);
 
   // 2) Refit the viewport when the visible set changes (filters), never on selection.
   useEffect(() => {

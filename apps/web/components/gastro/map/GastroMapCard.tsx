@@ -80,21 +80,12 @@ export type GastroMapCardProps = {
  */
 export function GastroMapCard({ model, onClose }: GastroMapCardProps) {
   const ref = useRef<HTMLElement>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
 
   // Move focus into the card so keyboard users reach "Ver local" / "Cerrar" right away.
+  // The Esc key is handled once for the whole map (`useGastroMapEscape`), with a fixed priority.
   useEffect(() => {
     ref.current?.focus({ preventScroll: true });
   }, [model.id]);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onCloseRef.current();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, []);
 
   return (
     <article

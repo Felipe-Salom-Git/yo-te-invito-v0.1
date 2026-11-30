@@ -11,6 +11,8 @@ export type GmMap = {
   setCenter: (c: GmLatLngLiteral) => void;
   setZoom: (z: number) => void;
   panTo: (c: GmLatLngLiteral) => void;
+  getCenter: () => { lat: () => number; lng: () => number } | undefined;
+  setOptions: (options: object) => void;
   getBounds: () => { contains: (p: GmLatLngLiteral) => boolean } | undefined;
   fitBounds: (
     bounds: object,
@@ -39,6 +41,8 @@ export type GmMapsNamespace = {
   event: {
     addListener: (instance: object, event: string, fn: () => void) => GmListener;
     clearInstanceListeners: (instance: object) => void;
+    /** Optional: only used to nudge Google to re-measure its container (`'resize'`). */
+    trigger?: (instance: object, event: string) => void;
   };
 };
 

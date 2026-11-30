@@ -25,7 +25,10 @@ import { GastroMapList } from './GastroMapList';
 import { GastroMapNotice } from './GastroMapNotice';
 import { GastroMapStage } from './GastroMapStage';
 import { GastroMapStatePanel } from './GastroMapStatePanel';
+import { GastroMapModeControls } from './GastroMapModeControls';
 import { useGastroMapFocus } from './useGastroMapFocus';
+import { useGastroMapEscape, useGastroMapMode } from './useGastroMapMode';
+import { gastroMapLayoutClasses } from '@/lib/gastro/map/gastroMapMode';
 
 /**
  * Public entry of the gastro map (`/gastronomicos/mapa`).
@@ -55,6 +58,19 @@ export function GastroMapView() {
   const fitKey = useMemo(() => points.map((p) => p.id).join('|'), [points]);
 
   const { mapSectionRef, focusRequest, requestFocus } = useGastroMapFocus();
+  const {
+    mode,
+    state: modeState,
+    native,
+    toggleExpanded,
+    toggleFullscreen,
+    exitMode,
+    expandButtonRef,
+    fullscreenButtonRef,
+  } = useGastroMapMode(mapSectionRef);
+  const layout = gastroMapLayoutClasses(modeState);
+  const fullscreen = mode === 'fullscreen';
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const handleSelectPoint = useCallback((id: string) => setRawSelection(selectGastroMapPoint(id)), []);
   /** From the list only: select + center the map (+ scroll to it when it is not on screen). */
@@ -77,6 +93,17 @@ export function GastroMapView() {
     ? selection.groupIds.map((id) => modelById.get(id)).filter((m) => m != null)
     : null;
   const filteredOut = allPoints.length > 0 && points.length === 0;
+  // Never trap the user: the way out must stay available in an enlarged mode even if data fails to load.
+  const showModeControls = mode !== 'normal' || (!isLoading && !isError && allPoints.length > 0);
+
+  useGastroMapEscape({
+    hasSelection: Boolean(selection.selectedId || selection.groupIds),
+    filtersOpen,
+    mode,
+    onCloseSelection: handleClear,
+    onCloseFilters: () => setFiltersOpen(false),
+    onExitMode: exitMode,
+  });
 
   return (
     <div className="min-h-screen bg-black pb-8 text-white">
@@ -90,22 +117,28 @@ export function GastroMapView() {
         </Link>
       </header>
 
-      <div className="mx-auto w-full max-w-7xl px-4 py-3 sm:px-6 lg:grid lg:h-[calc(100dvh-var(--public-navbar-height)-6rem)] lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:grid-rows-[auto_auto_minmax(0,1fr)] lg:gap-x-6">
+      <div className={`mx-auto w-full max-w-7xl px-4 py-3 sm:px-6 ${layout.grid}`} data-map-mode={mode}>
         {allPoints.length > 0 ? (
-          <div className="min-w-0 lg:col-start-1 lg:row-start-1 lg:max-h-[calc((100dvh-var(--public-navbar-height)-6rem)*0.45)] lg:overflow-y-auto">
+          <div className={`min-w-0 ${layout.filters}`}>
             <GastroMapFilters
               options={options}
               filters={filters}
               onChange={setFilters}
               onReset={handleReset}
               resultCount={points.length}
+              open={filtersOpen}
+              onOpenChange={setFiltersOpen}
             />
           </div>
         ) : null}
 
         <div
           ref={mapSectionRef}
-          className="relative mt-2 scroll-mt-2 h-[calc(100dvh-var(--public-navbar-height)-14rem)] min-h-[300px] min-w-0 overflow-hidden rounded-xl lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:mt-0 lg:h-full"
+          data-testid="gastro-map-section"
+          role={fullscreen && !native ? 'dialog' : undefined}
+          aria-modal={fullscreen && !native ? true : undefined}
+          aria-label={fullscreen && !native ? 'Mapa a pantalla completa' : undefined}
+          className={`scroll-mt-2 min-w-0 overflow-hidden rounded-xl bg-black ${layout.map}`}
         >
           {isLoading ? (
             <GastroMapStatePanel variant="loading" />
@@ -120,6 +153,7 @@ export function GastroMapView() {
                 selectedId={selection.selectedId}
                 fitKey={fitKey}
                 focusRequest={focusRequest}
+                fullscreen={fullscreen}
                 onSelectPoint={handleSelectPoint}
                 onSelectGroup={handleSelectGroup}
                 onBackgroundClick={handleClear}
@@ -159,12 +193,21 @@ export function GastroMapView() {
               ) : null}
             </>
           )}
+          {showModeControls ? (
+            <GastroMapModeControls
+              mode={mode}
+              onToggleExpanded={toggleExpanded}
+              onToggleFullscreen={toggleFullscreen}
+              expandButtonRef={expandButtonRef}
+              fullscreenButtonRef={fullscreenButtonRef}
+            />
+          ) : null}
         </div>
 
         {models.length > 0 ? (
           <section
             aria-label="Listado de locales"
-            className="mt-3 min-w-0 overflow-hidden rounded-xl border border-white/10 bg-white/[0.03] lg:col-start-1 lg:row-start-3 lg:mt-0 lg:overflow-y-auto"
+            className={`min-w-0 overflow-hidden rounded-xl border border-white/10 bg-white/[0.03] ${layout.list}`}
           >
             <GastroMapList models={models} selectedId={selection.selectedId} onSelect={handleSelectFromList} />
           </section>
@@ -174,7 +217,7 @@ export function GastroMapView() {
           <GastroMapNotice
             withoutCoordinates={data.withoutCoordinates}
             truncated={data.truncated}
-            className="mt-3 lg:col-start-1 lg:row-start-2 lg:my-2"
+            className={layout.notice}
           />
         ) : null}
       </div>

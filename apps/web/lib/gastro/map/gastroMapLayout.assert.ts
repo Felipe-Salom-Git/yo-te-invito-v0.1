@@ -56,7 +56,8 @@ const read = (rel: string) => readFileSync(join(webRoot, rel), 'utf8');
 
 // ---------- Mobile layout ----------
 {
-  const view = read('components/gastro/map/GastroMapView.tsx');
+  // Layout classes live in the pure mode module (S5) next to the view that applies them.
+  const view = read('components/gastro/map/GastroMapView.tsx') + '\n' + read('lib/gastro/map/gastroMapMode.ts');
   assert(/min-w-0/.test(view), 'map column can shrink (no horizontal overflow)');
   assert(/public-navbar-height/.test(view), 'map height is computed from the navbar height (no overlap)');
   assert(/min-h-\[300px\]/.test(view), 'map keeps a usable minimum height on short phones');
@@ -65,7 +66,9 @@ const read = (rel: string) => readFileSync(join(webRoot, rel), 'utf8');
   assert(/max-h-full overflow-y-auto/.test(card), 'card never exceeds the map and scrolls if needed');
   assert(/h-11 w-11/.test(card), 'close button has a 44px touch target');
   assert(/min-h-\[44px\]/.test(card), '"Ver local" has a 44px touch target');
-  assert(/Escape/.test(card), 'Esc closes the card');
+  assert(/Escape/.test(read('components/gastro/map/useGastroMapMode.ts')), 'Esc closes the card (single handler with priority, S5)');
+  assert(!/'Escape'/.test(card), 'the card no longer listens to Escape on its own (no double handling)');
+  assert(!/'Escape'/.test(read('components/gastro/map/GastroMapGroupChooser.tsx')), 'the chooser no longer listens to Escape on its own');
   const filters = read('components/gastro/map/GastroMapFilters.tsx');
   assert(/md:hidden/.test(filters) && /md:block|md:flex/.test(filters), 'filters collapse on mobile and show inline from md');
   assert(/aria-live/.test(filters), 'result count is announced');
@@ -88,7 +91,8 @@ const read = (rel: string) => readFileSync(join(webRoot, rel), 'utf8');
 
 // ---------- S4: the note lives in the grid flow (no overlay) ----------
 {
-  const view = read('components/gastro/map/GastroMapView.tsx');
+  // Layout classes live in the pure mode module (S5) next to the view that applies them.
+  const view = read('components/gastro/map/GastroMapView.tsx') + '\n' + read('lib/gastro/map/gastroMapMode.ts');
   const notice = read('components/gastro/map/GastroMapNotice.tsx');
   assert(/<GastroMapNotice/.test(view) && /lg:grid-rows-\[auto_auto_minmax\(0,1fr\)\]/.test(view), 'the note is a grid item with its own row');
   assert(!/absolute|fixed|sticky/.test(notice), 'the note is never positioned over other controls');

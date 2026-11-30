@@ -109,6 +109,7 @@
     "test:web-gastro-map-filters-card": "tsx ../web/lib/gastro/map/gastroMapFiltersCard.assert.ts",
     "test:web-gastro-map-layout": "tsx ../web/lib/gastro/map/gastroMapLayout.assert.ts",
     "test:web-gastro-map-focus": "tsx ../web/lib/gastro/map/gastroMapFocus.assert.ts",
+    "test:web-gastro-map-mode": "tsx ../web/lib/gastro/map/gastroMapMode.assert.ts",
     "test:web-public-freshness": "tsx ../web/lib/query/publicFreshness.assert.ts",
     "test:web-e31-gastro-public-rails": "tsx --tsconfig ../web/tsconfig.json ../web/lib/categories/gastroPublicRails.assert.ts",
     "test:web-e32-auth-refresh": "tsx --tsconfig ../web/tsconfig.json ../web/lib/auth/authSessionRefresh.assert.ts && tsx --tsconfig ../scanner/tsconfig.json ../scanner/lib/auth/scannerAuthRefresh.assert.ts",

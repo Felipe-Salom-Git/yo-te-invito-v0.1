@@ -23,6 +23,9 @@ export type GastroMapFiltersProps = {
   onReset: () => void;
   /** Locals matching the filters right now (announced to screen readers). */
   resultCount: number;
+  /** Optional controlled state of the mobile «Filtros» panel. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };
 
 function ChipGroup({
@@ -64,8 +67,19 @@ function ChipGroup({
  * visible; the rest collapses behind a "Filtros" button so the map keeps the screen.
  * En mobile solo la búsqueda queda visible; el resto se despliega con «Filtros».
  */
-export function GastroMapFilters({ options, filters, onChange, onReset, resultCount }: GastroMapFiltersProps) {
-  const [open, setOpen] = useState(false);
+export function GastroMapFilters({
+  options,
+  filters,
+  onChange,
+  onReset,
+  resultCount,
+  open: openProp,
+  onOpenChange,
+}: GastroMapFiltersProps) {
+  // The panel state can be owned by the page (so Escape can close it); uncontrolled by default.
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = onOpenChange ?? setOpenState;
   const panelId = useId();
   const searchId = useId();
   const cityId = useId();
@@ -96,7 +110,7 @@ export function GastroMapFilters({ options, filters, onChange, onReset, resultCo
             type="button"
             aria-expanded={open}
             aria-controls={panelId}
-            onClick={() => setOpen((v) => !v)}
+            onClick={() => setOpen(!open)}
             className="min-h-[44px] shrink-0 rounded-xl border border-white/15 bg-white/[0.06] px-4 text-sm font-semibold text-white hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 md:hidden"
           >
             Filtros{activeCount > 0 ? ` (${activeCount})` : ''}

@@ -104,6 +104,23 @@ No dependency was added: `gastroMapCluster.ts` implements Web-Mercator pixel-gri
 - No automatic geolocation. «Cerca de mí» is not implemented.
 - Category gate: Gastro is "coming soon" for some roles; the page applies the same gate as the category.
 
+## Display modes (V3.5-UX S5)
+
+Pure state in `lib/gastro/map/gastroMapMode.ts`, behaviour in `useGastroMapMode`, buttons in `GastroMapModeControls`.
+One map section element and ONE map instance in every mode (the mode only swaps classes, never a React key).
+
+- **Normal**: the layout described above.
+- **Expanded**: content width, ~80 dvh high (min 360 px); filters on top, then the map, the unlocated-locals note and
+  the list below. On tablet/phone the map is simply taller (it already spans the width).
+- **Fullscreen**: the Fullscreen API on the map section (card, chooser and controls are inside it). If the API is
+  missing or refused (iPhone Safari, webviews) the section becomes `fixed inset-0 z-[1000]` with the page scroll
+  locked, `role="dialog" aria-modal` and a Tab trap. Leaving restores scroll position and focus; going back returns to
+  the mode it came from (normal or expanded). `gestureHandling` is `greedy` in fullscreen, `auto` otherwise.
+- Center and zoom survive any resize (`ResizeObserver` → `setCenter`); filters, selection and card are plain state.
+- **Escape** (single handler, `useGastroMapEscape`): 1) card / chooser, 2) mobile filters panel, 3) leave the enlarged
+  mode. In native fullscreen the browser exits fullscreen itself first.
+- Controls stay available in an enlarged mode even if the data fails to load (no trap).
+
 ## Mobile (320 / 375 / 390 / 430 px)
 
 - Map height `calc(100dvh - var(--public-navbar-height) - 14rem)`, min 300 px (the navbar is sticky and in flow).
@@ -123,6 +140,7 @@ pnpm --filter api run test:web-gastro-map-geometry      # pin anchor, clustering
 pnpm --filter api run test:web-gastro-map-filters-card  # filters, options, card model, public link
 pnpm --filter api run test:web-gastro-map-layout        # PNG asset, single loader, mobile classes, route wiring
 pnpm --filter api run test:web-gastro-map-focus         # list→map focus request, zoom rule, scroll decision, wiring guards
+pnpm --filter api run test:web-gastro-map-mode          # normal/expanded/fullscreen state, Escape priority, per-mode classes, wiring guards
 ```
 
 ## Edge cases
