@@ -13,7 +13,7 @@
 | Índice de contexto por tarea | [context/AI_ENTRYPOINT.md](context/AI_ENTRYPOINT.md) |
 | Informes de cierre y auditorías (índice) | [audits/INDEX.md](audits/INDEX.md) |
 
-> Transición Etapa 3 (migración a Claude Code): el procedimiento anterior «AI Bootstrap» (leer 9 documentos en orden fijo) se retiró. Las instrucciones esenciales del asistente pasarán a `CLAUDE.md` y `.claude/rules/` en el Slice 3; hasta entonces rigen los documentos de esta tabla.
+> Instrucciones esenciales del asistente: [`CLAUDE.md`](../CLAUDE.md) (raíz) y `.claude/rules/` (reglas por ruta, operativas; la fuente de reglas sigue siendo `docs/rules/`). El antiguo «AI Bootstrap» de 9 documentos fue retirado.
 
 ## Reglas — `rules/`
 

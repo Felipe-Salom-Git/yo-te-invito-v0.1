@@ -34,4 +34,4 @@ e2e/                Playwright              scripts/ops/      scripts de VPS (no
 
 ## 3. Nota de migración
 
-Las reglas permanentes que vivían en este archivo (pago demo, datos demo, rama, producción, límites de arquitectura, elementos eliminados) están en `docs/rules/PROJECT_INVARIANTS.md`; las decisiones por etapa en `docs/decisions/DECISIONS.md`; el estado en `docs/roadmap/STATUS.md`. En la Etapa 3 (Slice 3) este índice será reemplazado/complementado por `CLAUDE.md` en la raíz.
+Las reglas permanentes que vivían en este archivo están en `docs/rules/PROJECT_INVARIANTS.md`; las decisiones por etapa en `docs/decisions/DECISIONS.md`; el estado en `docs/roadmap/STATUS.md`. Las instrucciones esenciales para el asistente están ahora en `CLAUDE.md` (raíz) y `.claude/rules/`; este índice queda como mapa de documentación bajo demanda.

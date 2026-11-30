@@ -23,7 +23,7 @@ Reglas de aplicación permanente extraídas de `AI_ENTRYPOINT.md` y `NEXT_CHAT_H
 | P3 | La cuenta maestra del operador se preserva en `db:cleanup-content` y scripts; no borrarla (ver `docs/guides/DEVELOPER_USERS.md`). |
 | P4 | La ticketera para usuarios/productoras está deshabilitada en UI (`TICKETING_CREATION_ENABLED = false` en `apps/web/lib/producer/ticketing-config.ts`; el flujo publicitario sigue operativo). Estado de la pasarela de pagos: ver `docs/roadmap/STATUS.md`. |
 | P5 | Tickets/órdenes pagadas se emiten **solo** vía `OrderFulfillmentService` (`GetnetReconciliationService`); no emitir tickets por otro camino. |
-| P6 | No reintroducir lo eliminado: `demo:seed`/`demo:load`/`cleanup-demo`, `lib/local-db/*`, `lib/auth/demo-users.ts`, rutas `/dev/seed`, `/dev/local-db`, marketplace `/reventa` y módulo API `resale`, rutas web `app/api/auth/*` y `app/api/admin/*` (auth/admin solo vía NestJS). |
+| P6 | No reintroducir lo eliminado: `demo:seed`/`demo:load`/`cleanup-demo`, `lib/local-db/*`, `lib/auth/demo-users.ts`, rutas `/dev/seed`, `/dev/local-db`, marketplace `/reventa` y módulo API `resale`, rutas web propias de auth/admin (`app/api/admin/*` y rutas de login custom): auth y admin pasan por NestJS; en web solo existe el handler NextAuth `app/api/auth/[...nextauth]` (verificado en código). |
 | P7 | Clave técnica `excursion` se mantiene (copy público «Actividades»; rutas `/excursiones/*`). Tenant público por defecto: `tenant-demo`. |
 
 ## 3. Arquitectura (límites que no se rompen)

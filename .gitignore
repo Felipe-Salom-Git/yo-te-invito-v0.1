@@ -26,3 +26,6 @@ test-results/
 apps/web/ts_errors.txt
 apps/web/ts_val.txt
 apps/web/ts_validation.txt
+
+# Claude Code: archivo personal opcional (no versionar)
+CLAUDE.local.md
