@@ -30,6 +30,7 @@ Pasarela de pagos: ver §5.
 | Gastronomía multi-local, descuentos V3, cortesías, QR Studio, métricas por local | Sí (V3.3 E4–E6, G1–G12) | Tests locales; DB integration parcial; QA manual pendiente | G7.11–G12.4 desplegados según operador (2026-11-02) | QA manual post-deploy; categoría `gastro` «comingSoon» en el test de matriz [código] |
 | QR gastro sin límite comercial (V3.4-E1) | Sí | Tests + HTTP scanner 11/11 (cierre) | Sí (cabecera handoff, NV) | QA manual §7 del cierre |
 | Mapa gastro interactivo (V3.4-E2) | Sí | Con SDK simulado | Sí (cabecera, NV) | Smoke manual con API key real de Google |
+| Mapa gastro — mejoras UX S1–S5 (pin nuevo, portadas, selección con scroll, aviso, modos expandido/pantalla completa) | Sí (local, commits `485cb42`…`d0ecd4e`) | Builds + 25 suites PASS (incl. DB local); Chromium con SDK simulado 313/313 | **No** (local) | QA con Google real e iOS; diagnóstico de portadas reales en staging; ver `audits/MAPA_UX_CIERRE.md` |
 | Caché / PWA / instalación (V3.4-E3) | Sí | Tests + builds | Sí (cabecera, NV) | QA en dispositivos reales; deploy requiere limpiar `fetch-cache` |
 | Hotfix E3.1 (locales gastro / sesión vencida) | Sí | Tests + builds | **No** (local) | Confirmar 401 en DevTools de prod; deploy solo web |
 | Sesión segura con refresh (V3.4-E3.2) + revisión pre-deploy | Sí | 33 unit + 38 web/scanner + 70 HTTP/PostgreSQL (cierre) | **No** (local) | Deploy con migración #116; QA manual en navegador/dispositivo |

@@ -30,6 +30,8 @@ Convención de nombres: `*_CLOSING` = cierre de etapa (resultado, tests, pendien
 
 - [V3_4_E1_GASTRO_QR_LIMITS_AUDIT](./V3_4_E1_GASTRO_QR_LIMITS_AUDIT.md) — V3.4 — Etapa 1 · Slice 1 — Auditoría de límites de QR gastronómicos
 - [V3_4_E1_GASTRO_UNLIMITED_QR_CLOSING](./V3_4_E1_GASTRO_UNLIMITED_QR_CLOSING.md) — V3.4 — Etapa 1 — QR gastronómicos sin límite comercial — CIERRE
+- [MAPA_UX_CIERRE](./MAPA_UX_CIERRE.md) — Mapa gastronómico (mejoras UX, S1–S5) — Cierre de etapa
+- [MAPA_UX_AUDITORIA_ETAPA](./MAPA_UX_AUDITORIA_ETAPA.md) — Mapa gastronómico (mejoras UX) — Auditoría de etapa
 - [MAPA_UX_S1_PORTADAS](./MAPA_UX_S1_PORTADAS.md) — Mapa gastronómico (mejoras UX) — Slice 1 — Portadas de locales
 - [MAPA_UX_S2_MARCADOR](./MAPA_UX_S2_MARCADOR.md) — Mapa gastronómico (mejoras UX) — Slice 2 — Marcador personalizado
 - [MAPA_UX_S3_SELECCION](./MAPA_UX_S3_SELECCION.md) — Mapa gastronómico (mejoras UX) — Slice 3 — Selección y scroll automático

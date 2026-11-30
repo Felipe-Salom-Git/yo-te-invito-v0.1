@@ -21,6 +21,7 @@ Reglas de uso:
 
 | ID | Alcance | Fuente |
 |---|---|---|
+| B4 | Mapa gastro mejoras UX (S1–S5): smoke con Google Maps real (pin/ancla, re-medición del contenedor, gestos, selección + scroll, modos expandido/pantalla completa), iOS real (alternativa CSS), movimiento reducido | `audits/MAPA_UX_CIERRE.md` |
 | B1 | V3.4: E1 (cierre §7), E2 con Google Maps real, E3 en dispositivos reales (cierre §9), E3.2 continuidad >15 min / logout entre pestañas / reconexión offline en Scanner | cierres V3.4 |
 | B2 | G10 (checklist único `audits/V3_3_G10_MANUAL_QA_CHECKLIST.md`), G11, G12.1, G12.2, G12.4 post-deploy; G8 + G7.11 + G7.12 | cierres V3.3 G7–G12 |
 | B3 | V3.3 Etapas 1–9 (UX mobile/desktop, avatar, scanner, multi-local, descuentos, QR Studio, Actividades, campañas, liquidaciones) | CP §V3.3 Mejoras funcionales |
@@ -54,6 +55,7 @@ Reglas de uso:
 | E1 | `/public/category-banners` sin filtro de perfil ACTIVE ni gate «Próximamente» (preexistente) | CP §Hotfix E3.1 |
 | E2 | Chips de subcategorías muestran «Todavía no hay subcategorías» cuando `/public/subcategories` falla | idem |
 | E3 | Rail «Nuevos» de la home: `dateFrom=YYYY-MM-DD` → API 400 `Invalid datetime` (`lib/query/home.ts`) | CP §E3 |
+| E9 | Portadas del mapa: diagnóstico de `bannerUrl` (https / `data:` / relativa / nula) en staging; si hay `data:` o relativas, migrar a GCS (propuesta aparte). Convertir el arnés de QA (Playwright + SDK simulado) en spec `e2e/` | `audits/MAPA_UX_CIERRE.md` |
 | E4 | `google.maps.Marker` deprecado → `AdvancedMarkerElement` (requiere `mapId`); altura de tarjeta del mapa en ≤568 px | CP §E2 |
 | E5 | `ScannerAccountsService.getManagedGastroProfileIds` duplica lógica de ownership; `cleanup-content.ts` sin guard de allocations (solo dev) | CP §Etapas 4, 9 |
 | E6 | Rate limit del reenvío de verificación en memoria; rate limiting Nginx/Nest, health check extendido | CP §Hotfixes V3.2, §A |
