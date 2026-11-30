@@ -96,7 +96,7 @@ Propuesta: reclasificarlos en una pasada dedicada con el operador, no en esta et
 
 | ID | Pendiente | Fuente |
 |---|---|---|
-| K1 | Decidir cómo incorporar `chore/claude-code-workspace` a `feat/v1-s03-api-foundation` (merge/rebase; sin push desde el agente) | `ETAPA3_CIERRE.md` |
+| K1 | ~~Integrar `chore/claude-code-workspace`~~ hecho localmente (fast-forward). Pendiente: push de `feat/v1-s03-api-foundation` (decisión del operador, no el agente) y conservar/eliminar la rama `chore` | `ETAPA3_CIERRE.md` |
 | K2 | Decidir qué hacer con el cambio previo en `packages/shared/src/benefit-settlement-operations.assert.ts` y con `.cursorignore` (sin commitear) | D3 |
 | K3 | Verificaciones LSP no hechas: Scanner, diagnósticos, versión efectiva de `tsserver`; coste de contexto del plugin | `ETAPA3_SLICE4_HERRAMIENTAS_PERMISOS.md` §8 |
 | K4 | Probar reglas `ask` sobre `Edit(...)` (Prisma/auth/legal/package.json) y notificaciones | idem |
