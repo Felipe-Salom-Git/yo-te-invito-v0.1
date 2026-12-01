@@ -131,6 +131,7 @@ Convenciones:
 | D-PRD-2 | Hardening base (auditoría 2026-05-31): SSH solo por clave (root y password deshabilitados), secretos críticos rotados, `.env` con permisos 600, UFW base, `NODE_ENV=production`, `DEV_AUTH_ENABLED=false`. Detalles de acceso: ver runbook (no se replican aquí). | Cerrada (**NV** hoy) | `audits/PRODUCTION_SECURITY_HARDENING_AUDIT.md` | — |
 | D-PRD-3 | Push/deploy los ejecuta el operador (clave SSH con passphrase); el agente no accede al VPS. | Cerrada | H «Deploy»; `rules/PROJECT_INVARIANTS.md` | — |
 | D-PRD-4 | Dev local: Postgres Docker (`yo-te-invito-postgres`, `localhost:5433`), API :3001, web :3000, scanner :3002. | Cerrada | H §4; `guides/DEVELOPER_SCRIPTS_GUIDE.md` | — |
+| D-PRD-5 | El repositorio del VPS (`/opt/yoteinvito`) sigue la rama `deploy` (upstream `origin/deploy`) desde 2026-11-30 (S5), en el mismo commit `5c854f9`; la rama histórica se conserva. El checkout no equivale a la versión desplegada (`deployed_verified` solo con confirmación del operador). Cambios futuros de commit: `fetch` + fast-forward al SHA autorizado, sin `pull`, `reset`, `rebase` ni `stash`. Reversión de la rama: con working tree limpio y HEAD = rama histórica (mismo SHA), `git switch feat/v1-s03-api-foundation` | Cerrada | `audits/INFRA_S5_PRODUCCION_A_DEPLOY.md`; runbook §26 | Se automatiza el despliegue o cambia el modelo de ramas |
 
 ## 12. Datos de desarrollo
 

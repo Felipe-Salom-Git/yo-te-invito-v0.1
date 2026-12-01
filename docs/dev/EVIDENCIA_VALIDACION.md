@@ -54,8 +54,9 @@ Solo lo actualiza Claude **tras confirmación expresa del operador** (ninguna sk
 
 ```json
 {
+  "published_deploy": { "sha": "<40 hex | null>", "date": "", "confirmed_by": "operador" },
   "deployed_verified": { "sha": "<40 hex | null>", "date": "", "confirmed_by": "operador", "how_verified": "<p. ej. versión visible, health, logs>" },
-  "vps_repo": { "sha": "<40 hex | null>", "date": "", "confirmed_by": "operador" },
+  "vps_repo": { "sha": "<40 hex | null>", "branch": "<rama del checkout | null>", "date": "", "confirmed_by": "operador" },
   "previous_deployed_verified": { "sha": "<40 hex | null>", "date": "" }
 }
 ```
@@ -67,5 +68,7 @@ Tres conceptos distintos:
 | Publicado en `deploy` | `git rev-parse origin/deploy` | Lo que Git ofrece; no implica despliegue |
 | Presente en el repo del VPS | `vps_repo.sha` (operador) | Código bajado, quizá sin construir/migrar |
 | Desplegado y verificado | `deployed_verified.sha` (operador) | Versión efectivamente en producción |
+
+`published_deploy` es el SHA de `origin/deploy` que el operador confirmó (no sustituye a `git rev-parse origin/deploy`, que manda al publicar). `vps_repo.branch` es informativo: la rama de seguimiento del checkout del VPS. Ninguno de los dos implica despliegue.
 
 El punto de rollback es `deployed_verified.sha`. Si es `null` o el registro no existe, el rollback es **NO VERIFICADO**: se pregunta al operador, nunca se asume `origin/deploy`. Al confirmar un despliegue nuevo, el anterior `deployed_verified` pasa a `previous_deployed_verified`.

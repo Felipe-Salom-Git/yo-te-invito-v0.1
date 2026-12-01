@@ -9,7 +9,7 @@ Etiquetas de evidencia: **[código]** verificado en el repositorio · **[doc]** 
 
 | Dato | Valor |
 |---|---|
-| Ramas | **Permanentes:** `staging` (trabajo habitual), `main` y `deploy` (protegidas en GitHub: sin borrado, force push ni merge commits; sin PR). Promociones solo por fast-forward y SHA con autorización expresa (`PROJECT_INVARIANTS` S4, S8–S9; informe `audits/INFRA_S4_SKILLS_PERMISOS_GIT.md`). `staging` local lleva commits de infraestructura **sin publicar** (S4.1–S4.5); `origin/staging`, `origin/main` y `origin/deploy` = `5c854f9` en el último fetch [código]. Rama histórica del producto `feat/v1-s03-api-foundation` (HEAD funcional `52033cd`, 2026-11-28): no se modifica. |
+| Ramas | **Permanentes:** `staging` (trabajo habitual), `main` y `deploy` (protegidas en GitHub: sin borrado, force push ni merge commits; sin PR). Promociones solo por fast-forward y SHA con autorización expresa (`PROJECT_INVARIANTS` S4, S8–S9; informe `audits/INFRA_S4_SKILLS_PERMISOS_GIT.md`). S4 está publicada: `origin/staging` = `3455c63` (2026-11-30); `origin/main` y `origin/deploy` = `5c854f9` [código]. Rama histórica del producto `feat/v1-s03-api-foundation` (HEAD funcional `52033cd`, 2026-11-28): no se modifica. |
 | Commit documentado como último desplegado (V3.4 E1–E3) | `b6e67ff` [doc]; **es ancestro de HEAD** [código], HEAD tiene 17 commits posteriores |
 | Ref remota local `origin/feat/v1-s03-api-foundation` | = `52033cd` según el último fetch local [código]; el handoff dice «sin push» para E3.1/E3.2: **[NV]** (la ref podría estar desactualizada o el push posterior al handoff) |
 | Migraciones en el repo | 116 directorios + `migration_lock.toml`; última `20261128150000_auth_refresh_sessions` [código] |
@@ -20,6 +20,8 @@ Etiquetas de evidencia: **[código]** verificado en el repositorio · **[doc]** 
 Según el handoff (cabecera, 2026-11-28): V3.4 E1–E3 **desplegados** en `b6e67ff` con la migración #115; Hotfix E3.1, Etapa 3.2 y la revisión de seguridad pre-deploy están **completos solo en local**; única migración pendiente en producción: #116 (`20261128150000_auth_refresh_sessions`).
 Contradicciones internas del handoff (el cuerpo, §4 y §21, conserva texto previo que da por pendiente el deploy de E1–E3 y a producción en 114): el cuerpo es anterior a la cabecera. **Tomar la cabecera como la declaración más reciente, sin tratarla como verificada.**
 Pasarela de pagos: ver §5.
+
+**Repositorio del VPS (confirmado por el operador, 2026-11-30, S5):** `/opt/yoteinvito` sigue la rama `deploy` (upstream `origin/deploy`), HEAD `5c854f9` (= `origin/deploy`), working tree limpio; `yti-api`, `yti-web` y `yti-scanner` activos sin reinicios y HTTP 200 en `/health` y web/scanner (`yoteinvito.club`). Es el checkout, **no** la versión ejecutada: el SHA efectivamente desplegado sigue **[NV]** (`deployed_verified = null`). Informe: [`../audits/INFRA_S5_PRODUCCION_A_DEPLOY.md`](../audits/INFRA_S5_PRODUCCION_A_DEPLOY.md).
 
 ## 3. Funcionalidad por área
 

@@ -58,7 +58,7 @@ Método: instalación comparada con lo aprobado; repositorios desechables con re
 
 ## 4. Pendientes
 1. ~~Reinstalar F1~~ hecho. **NV:** efecto con la configuración instalada no re-probado (validado con overlay en Auto antes de instalar).
-2. Publicar los commits de S4 en `staging` (requiere autorización; el `origin/staging` actual sigue en `5c854f9`).
+2. ~~Publicar los commits de S4 en `staging`~~ **hecho** (verificado en S5, 2026-11-30): `origin/staging` = `3455c63230c5bb303c727a724792a140c7ce0a2e`.
 3. Configurar el VPS de staging y registrar validaciones `env: vps-staging` solo con confirmación del operador.
 4. `K2`: decidir sobre los cambios ajenos (`benefit-settlement-operations.assert.ts`, `.cursorignore`).
 5. Probar `/promover-main` y `/preparar-release` por el usuario en un repo desechable antes del primer uso real.

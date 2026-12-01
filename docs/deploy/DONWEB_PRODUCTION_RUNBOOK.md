@@ -4,7 +4,8 @@
 **Estado:** Runbook operativo + registro de **deploy ejecutado** en VPS DonWeb. **No incluye secretos.**  
 **Referencias:** [`docs/audits/PREPRODUCTION_DEPLOY_AUDIT.md`](../audits/PREPRODUCTION_DEPLOY_AUDIT.md), [`docs/dev/Yo_Te_Invito_Checklist_V2_Produccion.md`](../dev/Yo_Te_Invito_Checklist_V2_Produccion.md) § Producción técnica.
 
-> La auditoría original asumía dominio `yoteinvito.com`; **producción actual** usa **`yoteinvito.club`**. Sustituir hosts al seguir pasos genéricos del runbook.
+> Los dominios públicos confirmados por el operador (2026-11-30) usan **`yoteinvito.club`** (`api.` y `scanner.`); los hosts de este runbook ya están corregidos (la auditoría original asumía `yoteinvito.com`). Las direcciones de correo de ejemplo (`@yoteinvito.com`) no están confirmadas.
+> **Rama de producción:** el repositorio del VPS (`/opt/yoteinvito`) sigue `deploy` / `origin/deploy` desde 2026-11-30 (ver §26). Las rutas `/var/www/yo-te-invito` de §12 son del aprovisionamiento conceptual original; la real es `/opt/yoteinvito`.
 
 ---
 
@@ -41,10 +42,10 @@ Proveer una guía paso a paso para aprovisionar **producción técnica** de Yo T
 
 | Host público | Aplicación | Notas |
 |--------------|------------|--------|
-| `https://yoteinvito.com` | Web (Next.js) | Apex; `www` redirige a apex o sirve igual |
-| `https://www.yoteinvito.com` | Web | Opcional: redirect 301 → apex |
-| `https://api.yoteinvito.com` | API (NestJS) | `NEXT_PUBLIC_API_BASE_URL` |
-| `https://scanner.yoteinvito.com` | Scanner PWA | HTTPS obligatorio para cámara/QR |
+| `https://yoteinvito.club` | Web (Next.js) | Apex; `www` redirige a apex o sirve igual |
+| `https://www.yoteinvito.club` | Web | Opcional: redirect 301 → apex |
+| `https://api.yoteinvito.club` | API (NestJS) | `NEXT_PUBLIC_API_BASE_URL` |
+| `https://scanner.yoteinvito.club` | Scanner PWA | HTTPS obligatorio para cámara/QR |
 
 ### 3.2 Puertos internos
 
@@ -106,7 +107,7 @@ Internet → Nginx (TLS) → web:3000 | api:3001 | scanner:3002
 Completar en local o con el cliente **sin SSH al VPS aún**:
 
 - [ ] VPS DonWeb contratado (mínimo sugerido: **2 vCPU, 4 GB RAM**, 40+ GB SSD).
-- [ ] Dominio `yoteinvito.com` con acceso al panel DNS DonWeb.
+- [ ] Dominio `yoteinvito.club` con acceso al panel DNS DonWeb.
 - [ ] Repositorio clonable en el servidor (GitHub/GitLab + deploy key o token de solo lectura).
 - [ ] Secretos generados **offline** (ver §11): `JWT_SECRET`, `NEXTAUTH_SECRET` (`openssl rand -base64 32`).
 - [ ] Cuenta [Resend](https://resend.com) + dominio/remitente acordado para `EMAIL_FROM`.
@@ -124,9 +125,9 @@ Completar esta tabla **antes** del día de deploy. No commitear valores secretos
 
 | Dato | Valor esperado | Responsable | Estado |
 |------|----------------|-------------|--------|
-| Dominio principal | `yoteinvito.com` | Cliente / producto | ☐ |
-| Subdominio API | `api.yoteinvito.com` | Cliente / producto | ☐ |
-| Subdominio Scanner | `scanner.yoteinvito.com` | Cliente / producto | ☐ |
+| Dominio principal | `yoteinvito.club` | Cliente / producto | ☐ |
+| Subdominio API | `api.yoteinvito.club` | Cliente / producto | ☐ |
+| Subdominio Scanner | `scanner.yoteinvito.club` | Cliente / producto | ☐ |
 | IP pública del VPS | `___.___.___.___` (DonWeb panel) | Cliente / infra | ☐ |
 | Usuario SSH deploy | ej. `deploy` (no root diario) | Infra | ☐ |
 | Puerto SSH | `22` (o custom documentado) | Infra | ☐ |
@@ -160,15 +161,15 @@ En el panel DNS del dominio (DonWeb → Dominios → DNS / Zona DNS), crear o ve
 
 | Tipo | Host | Valor | Uso |
 |------|------|-------|-----|
-| CNAME | `www` | `yoteinvito.com` | Si el panel permite CNAME en www |
+| CNAME | `www` | `yoteinvito.club` | Si el panel permite CNAME en www |
 | AAAA | `@`, `api`, `scanner` | IPv6 del VPS | Solo si DonWeb asigna IPv6 estable |
 
 **Verificación (desde tu PC, tras propagación):**
 
 ```bash
-dig +short yoteinvito.com
-dig +short api.yoteinvito.com
-dig +short scanner.yoteinvito.com
+dig +short yoteinvito.club
+dig +short api.yoteinvito.club
+dig +short scanner.yoteinvito.club
 ```
 
 Los tres deben resolver a la IP del VPS antes de certbot.
@@ -432,15 +433,15 @@ Plantillas locales de referencia: `apps/*/.env.example` (sin copiar secretos al 
 | `PORT` | Sí | `3001` | Coherente con Nginx upstream |
 | `DATABASE_URL` | Sí | `postgresql://yti_app:***@127.0.0.1:5432/yo_te_invito?schema=public` | |
 | `JWT_SECRET` | Sí | `<openssl rand -base64 32>` | Nunca el default dev |
-| `CORS_ORIGIN` | Sí | `https://yoteinvito.com,https://www.yoteinvito.com,https://scanner.yoteinvito.com` | Sin espacios |
+| `CORS_ORIGIN` | Sí | `https://yoteinvito.club,https://www.yoteinvito.club,https://scanner.yoteinvito.club` | Sin espacios |
 | `DEV_AUTH_ENABLED` | Sí | `false` | **Crítico en prod** |
 | `REDIS_URL` | Recomendada | `redis://:***@127.0.0.1:6379/0` | Omitir = email síncrono |
 | `RESEND_API_KEY` | Recomendada | `re_***` | |
 | `EMAIL_FROM` | Recomendada | `noreply@yoteinvito.com` | Dominio verificado Resend |
 | `ADMIN_EMAIL` | Recomendada | `ops@yoteinvito.com` | |
-| `APP_URL` | Recomendada | `https://yoteinvito.com` | Links en emails |
-| `WEB_BASE_URL` | No | `https://yoteinvito.com` | QR gastro |
-| `WEB_APP_URL` | No | `https://yoteinvito.com` | Referidos |
+| `APP_URL` | Recomendada | `https://yoteinvito.club` | Links en emails |
+| `WEB_BASE_URL` | No | `https://yoteinvito.club` | QR gastro |
+| `WEB_APP_URL` | No | `https://yoteinvito.club` | Referidos |
 | `WEB_PUSH_VAPID_PUBLIC_KEY` | Si push | `BEl...` | Par con private |
 | `WEB_PUSH_VAPID_PRIVATE_KEY` | Si push | `(secreto)` | Solo API |
 | `WEB_PUSH_CONTACT_EMAIL` | Si push | `mailto:soporte@yoteinvito.com` | |
@@ -455,11 +456,11 @@ Plantillas locales de referencia: `apps/*/.env.example` (sin copiar secretos al 
 | Variable | Obligatoria | Ejemplo sin secreto | Notas |
 |----------|-------------|---------------------|--------|
 | `NODE_ENV` | Sí | `production` | |
-| `NEXT_PUBLIC_API_BASE_URL` | Sí | `https://api.yoteinvito.com` | Sin barra final |
-| `NEXTAUTH_URL` | Sí | `https://yoteinvito.com` | Debe coincidir con dominio real |
+| `NEXT_PUBLIC_API_BASE_URL` | Sí | `https://api.yoteinvito.club` | Sin barra final |
+| `NEXTAUTH_URL` | Sí | `https://yoteinvito.club` | Debe coincidir con dominio real |
 | `NEXTAUTH_SECRET` | Sí | `<openssl rand -base64 32>` | |
-| `NEXT_PUBLIC_APP_URL` | Recomendada | `https://yoteinvito.com` | `metadataBase` |
-| `NEXT_PUBLIC_SCANNER_APP_URL` | Recomendada | `https://scanner.yoteinvito.com/door` | Enlaces gastro |
+| `NEXT_PUBLIC_APP_URL` | Recomendada | `https://yoteinvito.club` | `metadataBase` |
+| `NEXT_PUBLIC_SCANNER_APP_URL` | Recomendada | `https://scanner.yoteinvito.club/door` | Enlaces gastro |
 | `NEXT_PUBLIC_DEFAULT_TENANT_ID` | No | `tenant-demo` | Legales públicos |
 | `NEXT_PUBLIC_PAYMENT_PROVIDER_DEFAULT` | No | `DEMO` | **Mantener DEMO** |
 | `NEXT_PUBLIC_WEB_PUSH_VAPID_PUBLIC_KEY` | Si push | Misma pública que API | |
@@ -473,7 +474,7 @@ Plantillas locales de referencia: `apps/*/.env.example` (sin copiar secretos al 
 | Variable | Obligatoria | Ejemplo sin secreto | Notas |
 |----------|-------------|---------------------|--------|
 | `NODE_ENV` | Sí | `production` | |
-| `NEXT_PUBLIC_API_BASE_URL` | Sí | `https://api.yoteinvito.com` | **No** usar puerto 4000 |
+| `NEXT_PUBLIC_API_BASE_URL` | Sí | `https://api.yoteinvito.club` | **No** usar puerto 4000 |
 | `NEXT_PUBLIC_SCANNER_MODE_DEFAULT` | No | `door` | |
 
 ---
@@ -488,7 +489,7 @@ sudo chown deploy:deploy /var/www
 cd /var/www
 git clone <URL_REPO> yo-te-invito
 cd yo-te-invito
-git checkout <rama-produccion>
+git checkout deploy   # rama de producción (ver §26)
 pnpm install --frozen-lockfile
 ```
 
@@ -578,21 +579,21 @@ journalctl -u yti-scanner -f
 
 Crear tres server blocks (conceptual). Rutas sugeridas: `/etc/nginx/sites-available/` + symlink en `sites-enabled`.
 
-### 13.1 Web — `yoteinvito.com`
+### 13.1 Web — `yoteinvito.club`
 
 ```nginx
 server {
     listen 80;
-    server_name yoteinvito.com www.yoteinvito.com;
-    return 301 https://yoteinvito.com$request_uri;
+    server_name yoteinvito.club www.yoteinvito.club;
+    return 301 https://yoteinvito.club$request_uri;
 }
 
 server {
     listen 443 ssl http2;
-    server_name yoteinvito.com;
+    server_name yoteinvito.club;
 
-    # ssl_certificate /etc/letsencrypt/live/yoteinvito.com/fullchain.pem;
-    # ssl_certificate_key /etc/letsencrypt/live/yoteinvito.com/privkey.pem;
+    # ssl_certificate /etc/letsencrypt/live/yoteinvito.club/fullchain.pem;
+    # ssl_certificate_key /etc/letsencrypt/live/yoteinvito.club/privkey.pem;
 
     client_max_body_size 12m;
 
@@ -617,18 +618,18 @@ server {
 
 Redirect `www` → apex en bloque separado o con `if`/`return` según preferencia.
 
-### 13.2 API — `api.yoteinvito.com`
+### 13.2 API — `api.yoteinvito.club`
 
 ```nginx
 server {
     listen 80;
-    server_name api.yoteinvito.com;
+    server_name api.yoteinvito.club;
     return 301 https://$host$request_uri;
 }
 
 server {
     listen 443 ssl http2;
-    server_name api.yoteinvito.com;
+    server_name api.yoteinvito.club;
 
     client_max_body_size 12m;
 
@@ -647,18 +648,18 @@ server {
 }
 ```
 
-### 13.3 Scanner — `scanner.yoteinvito.com`
+### 13.3 Scanner — `scanner.yoteinvito.club`
 
 ```nginx
 server {
     listen 80;
-    server_name scanner.yoteinvito.com;
+    server_name scanner.yoteinvito.club;
     return 301 https://$host$request_uri;
 }
 
 server {
     listen 443 ssl http2;
-    server_name scanner.yoteinvito.com;
+    server_name scanner.yoteinvito.club;
 
     client_max_body_size 12m;
 
@@ -694,9 +695,9 @@ sudo systemctl reload nginx
 Con Nginx escuchando en `:80` y DNS propagado:
 
 ```bash
-sudo certbot --nginx -d yoteinvito.com -d www.yoteinvito.com
-sudo certbot --nginx -d api.yoteinvito.com
-sudo certbot --nginx -d scanner.yoteinvito.com
+sudo certbot --nginx -d yoteinvito.club -d www.yoteinvito.club
+sudo certbot --nginx -d api.yoteinvito.club
+sudo certbot --nginx -d scanner.yoteinvito.club
 ```
 
 O un certificado SAN múltiple si certbot lo agrupa en una sola ejecución.
@@ -795,7 +796,7 @@ pnpm db:seed
 
 ### 17.1 Flujo recomendado
 
-1. Abrir `https://yoteinvito.com/register` y registrar la cuenta operativa (ej. `felipe.e.salom@gmail.com`) **o** confirmar que ya existe en BD.
+1. Abrir `https://yoteinvito.club/register` y registrar la cuenta operativa (ej. `felipe.e.salom@gmail.com`) **o** confirmar que ya existe en BD.
 2. En el servidor (con `DATABASE_URL` de prod en el entorno):
 
 ```bash
@@ -810,7 +811,7 @@ TEST_USER_EMAIL=felipe.e.salom@gmail.com TENANT_ID=tenant-demo pnpm --filter api
 ```
 
 3. **Cerrar sesión** en el navegador y volver a **iniciar sesión** (JWT debe incluir `role: ADMIN`).
-4. Validar `https://yoteinvito.com/admin` (solo rol ADMIN).
+4. Validar `https://yoteinvito.club/admin` (solo rol ADMIN).
 5. Verificar accesos a portales desde `/profiles` si aplica usuario maestro.
 
 `user:restore-master` **no crea** el usuario si no existe — falla con mensaje claro.
@@ -884,7 +885,7 @@ Documentar tiempo de restore y tamaño (data-URL infla dumps).
 ### 19.1 Health check
 
 ```bash
-curl -sS https://api.yoteinvito.com/health
+curl -sS https://api.yoteinvito.club/health
 # Esperado: {"status":"ok"}
 ```
 
@@ -893,7 +894,7 @@ curl -sS https://api.yoteinvito.com/health
 ### 19.2 Uptime web
 
 ```bash
-curl -sS -o /dev/null -w "%{http_code}" https://yoteinvito.com/
+curl -sS -o /dev/null -w "%{http_code}" https://yoteinvito.club/
 ```
 
 ### 19.3 Alertas mínimas (manual o herramienta externa)
@@ -945,24 +946,24 @@ Ejecutar **después** de TLS y servicios activos. **No** ejecutar smokes destruc
 ### 21.1 API health
 
 ```bash
-curl -sS https://api.yoteinvito.com/health
+curl -sS https://api.yoteinvito.club/health
 ```
 
 ### 21.2 Web y scanner
 
-- Abrir `https://yoteinvito.com` — home o gateway carga.
-- Abrir `https://scanner.yoteinvito.com` — UI scanner carga (login si aplica).
+- Abrir `https://yoteinvito.club` — home o gateway carga.
+- Abrir `https://scanner.yoteinvito.club` — UI scanner carga (login si aplica).
 
 ### 21.3 CORS / login manual
 
-1. `https://yoteinvito.com/login` — credenciales cuenta admin.
-2. Consola del navegador: sin errores CORS hacia `api.yoteinvito.com`.
+1. `https://yoteinvito.club/login` — credenciales cuenta admin.
+2. Consola del navegador: sin errores CORS hacia `api.yoteinvito.club`.
 3. Tras login: acceso a `/me` o `/profiles`.
 
 ### 21.4 Admin
 
-- `https://yoteinvito.com/admin` — dashboard admin visible.
-- `https://yoteinvito.com/admin/categorias` — subcategorías presentes (post `seed:subcategories`).
+- `https://yoteinvito.club/admin` — dashboard admin visible.
+- `https://yoteinvito.club/admin/categorias` — subcategorías presentes (post `seed:subcategories`).
 
 ### 21.5 Checkout demo (sin pago real)
 
@@ -973,7 +974,7 @@ curl -sS https://api.yoteinvito.com/health
 Con API en prod y credenciales **reales** (no `@smoke.yo-te-invito.test`):
 
 ```bash
-API_BASE_URL=https://api.yoteinvito.com \
+API_BASE_URL=https://api.yoteinvito.club \
 SMOKE_USER_EMAIL=<email-real> \
 SMOKE_USER_PASSWORD=<password> \
 pnpm --filter api run smoke:api
@@ -987,7 +988,7 @@ pnpm --filter api run smoke:api
 
 ### 21.7 Scanner físico (recomendado)
 
-Dispositivo móvil en `https://scanner.yoteinvito.com` — probar lectura QR ticket `yti:v1:` en puerta (staging o evento de prueba).
+Dispositivo móvil en `https://scanner.yoteinvito.club` — probar lectura QR ticket `yti:v1:` en puerta (staging o evento de prueba).
 
 ---
 
@@ -1001,7 +1002,7 @@ sudo -u postgres pg_dump -Fc yo_te_invito > /var/backups/pre_deploy_$(date +%F_%
 
 ### 22.2 Revertir aplicación (sin migración hacia adelante)
 
-1. `git checkout <commit-anterior>` en `/var/www/yo-te-invito`.
+1. `git checkout <commit-anterior>` en `/opt/yoteinvito` (el commit anterior es `deployed_verified.sha` de `.validation/production.json`; si es `null`, **NO VERIFICADO**: preguntar al operador, no asumirlo). Queda en HEAD desacoplado: al terminar, volver con `git switch deploy` (ver §26).
 2. `pnpm install && pnpm build`.
 3. Restaurar copias de `.env` guardadas (`api.env.bak`, etc.).
 4. `sudo systemctl restart yti-api yti-web yti-scanner`.
@@ -1287,3 +1288,16 @@ Durante rotación de secretos se detectó drift: modelo en `schema.prisma`, API 
 **Bloque Google Cloud / Storage / SEO / Maps:** cerrado operativo 2026-06-01 — ver [`GOOGLE_CLOUD_RUNBOOK.md`](./GOOGLE_CLOUD_RUNBOOK.md), [`GCS_STORAGE_STRATEGY.md`](./GCS_STORAGE_STRATEGY.md), [`SEARCH_CONSOLE_SEO_RUNBOOK.md`](./SEARCH_CONSOLE_SEO_RUNBOOK.md), [`MAPS_LOCATION_AUDIT.md`](../audits/MAPS_LOCATION_AUDIT.md) §25.
 
 **Siguiente foco recomendado:** hardening fino VPS, rate limiting, monitoreo, legales reales en admin, pagos reales.
+
+---
+
+## 26. Rama de seguimiento `deploy` (Infraestructura S5, 2026-11-30)
+
+Informe y evidencias: [`../audits/INFRA_S5_PRODUCCION_A_DEPLOY.md`](../audits/INFRA_S5_PRODUCCION_A_DEPLOY.md). Lo ejecutó el operador; ningún agente accede al VPS.
+
+- `/opt/yoteinvito` pasó de `feat/v1-s03-api-foundation` a `deploy` (upstream `origin/deploy`) en el mismo commit `5c854f928fbc5a363d9427e7e65fab5f1849d9d9` (árbol `0699e203fe1b104ceb5b9be067694f3e2dce791d`), sin tocar servicios ni aplicación. La rama histórica se conserva.
+- **Publicar en `deploy` no es desplegar** (`PROJECT_INVARIANTS` S8): el código del VPS solo cambia cuando el operador actualiza el checkout y construye.
+- **Procedimiento futuro (propuesto, no ejecutado en S5):** el SHA a desplegar es el que el usuario autorizó al publicar en `deploy`. Antes: working tree limpio y sin operaciones Git en curso; `git fetch origin refs/heads/deploy:refs/remotes/origin/deploy`; comprobar que `git rev-parse origin/deploy` es el SHA autorizado; avanzar solo por fast-forward (`git merge --ff-only origin/deploy`); después, build y migraciones según §12 y §24 (migraciones solo con `npx prisma migrate deploy`). Sin `reset`, `force`, `rebase`, `stash` ni eliminación de ramas. Al terminar, el operador confirma el SHA efectivamente desplegado y cómo lo verificó; solo entonces se actualiza `deployed_verified`.
+- **Reversión de la rama (solo Git):** `git status --porcelain` vacío y `git rev-parse HEAD refs/heads/feat/v1-s03-api-foundation` con los dos SHA idénticos (si difieren, no cambiar de rama) → `git switch feat/v1-s03-api-foundation` → comprobar `git rev-parse HEAD`. No revierte código ejecutado; para eso, §22.
+- **Verificación posterior a cualquier cambio de rama o commit:** rama, upstream, HEAD, árbol, working tree, `systemctl show` de `yti-api`, `yti-web` y `yti-scanner` (`MainPID`, `NRestarts`, `ActiveEnterTimestamp`) y HTTP 200 en `/health` de la API, web y scanner.
+- **Limitaciones:** el SHA efectivamente ejecutado por los servicios sigue **NO VERIFICADO**; las automatizaciones externas no se descartaron; los HTTP 200 son smoke checks de disponibilidad.

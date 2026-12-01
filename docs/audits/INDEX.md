@@ -249,3 +249,7 @@ Convención de nombres: `*_CLOSING` = cierre de etapa (resultado, tests, pendien
 - [ETAPA3_SLICE4_HERRAMIENTAS_PERMISOS](./ETAPA3_SLICE4_HERRAMIENTAS_PERMISOS.md) — Etapa 3 · Slice 4 — Herramientas, permisos y controlador de consumo
 - [ETAPA3_CIERRE](./ETAPA3_CIERRE.md) — Etapa 3 — Cierre: migración a Claude Code y reorganización
 - [INFRA_S4_SKILLS_PERMISOS_GIT](./INFRA_S4_SKILLS_PERMISOS_GIT.md) — Infraestructura S4 — Skills de Git, evidencias de validación, `git-guard.mjs` y permisos (PASS/FAIL/NV)
+
+### Infraestructura (S5) (1)
+
+- [INFRA_S5_PRODUCCION_A_DEPLOY](./INFRA_S5_PRODUCCION_A_DEPLOY.md) — Infraestructura S5 — Migración del repositorio del VPS de producción a `deploy` (evidencias del operador, PASS/NV)

@@ -109,7 +109,9 @@ Propuesta: reclasificarlos en una pasada dedicada con el operador, no en esta et
 | ID | Pendiente | Fuente |
 |---|---|---|
 | L1 | ~~Reinstalar la corrección F1~~ **hecho**: instalada por el operador y verificada idéntica a `settings.project.s45.proposed.json`. **NV:** su efecto con la configuración ya instalada no se volvió a probar (sí con overlay `--settings` en Auto antes de instalar) | `audits/INFRA_S4_SKILLS_PERMISOS_GIT.md` §2 |
-| L2 | Publicar los commits de S4 en `staging` (autorización del usuario; hoy `origin/staging` = `5c854f9`) | idem §4 |
+| L2 | ~~Publicar los commits de S4 en `staging`~~ **hecho** (`origin/staging` = `3455c63`) | idem §4 |
+| L7 | **NV:** verificar qué SHA ejecutan realmente los servicios del VPS (build en `dist/` y `.next/` frente a `origin/deploy`) y registrarlo en `deployed_verified` solo con confirmación del operador; hasta entonces el rollback de aplicación es NV | `audits/INFRA_S5_PRODUCCION_A_DEPLOY.md` §4, §7 |
+| L8 | **NV:** descartar automatizaciones externas al VPS que reaccionen a `deploy` (webhooks, runners, panel del proveedor); direcciones de correo `@yoteinvito.com` del runbook sin confirmar frente al dominio `.club` | idem §7 |
 | L3 | Configurar el VPS de staging y registrar validaciones `env: vps-staging` (solo con confirmación del operador); mantener restricciones de DB/producción hasta verificar su aislamiento | `EVIDENCIA_VALIDACION.md` |
 | L4 | Probar `/promover-main` y `/preparar-release` en un repo desechable antes del primer uso real; rellenar `.validation/production.json` solo con lo que confirme el operador | idem |
 | L5 | Mantener la clasificación de `test:*`: todo test nuevo con DB real, servidor o efecto externo debe añadirse a `ask` (en Auto lo no listado lo decide el clasificador); no usar sufijo `:*` en patrones | idem §3 |
