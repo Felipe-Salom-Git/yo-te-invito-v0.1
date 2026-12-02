@@ -9,7 +9,7 @@ Fecha: 2026-12-02 · Rama `staging` (local; **sin push, deploy, aplicación de m
 | **S2** Backend de consulta | Migración `20261202170000_marketing_segments` (sin aplicar); contratos en `packages/shared/src/marketing/`; módulo `marketing-contacts`: `ContactEligibilityBatchService`, `MarketingContactsService` (listado, ficha, historial), `MarketingAudit`, controlador de solo lectura; dobles de prueba y 4 scripts | `316159a` |
 | **S3** CRM visual | `/marketing/contactos` y `/marketing/contactos/[id]`: filtros combinables con estado en la URL, estados de carga/vacío/error/«cálculo no completado», ficha con consentimiento y motivos por canal, responsive; navegación activa | `227233a` |
 | **S4** Segmentación y dashboard | Segmentos compartidos dinámicos (CRUD, permisos, auditoría transaccional, baja lógica, vista previa), vista de destinatarios (cuota + auditoría), `GET /stats`, dashboard con indicadores reales, `/marketing/segmentos` y `/marketing/destinatarios` | `2779246` |
-| **S5** Auditoría y cierre | Endurecimientos H-1…H-3, regresión completa, QA checklist, este informe, handoff de M5, STATUS/BACKLOG/INDEX | ver §8 |
+| **S5** Auditoría y cierre | Endurecimientos H-1…H-3, regresión completa, QA checklist, este informe, handoff de M5, STATUS/BACKLOG/INDEX | `70db917` |
 
 ## 2. Arquitectura definitiva
 `Next.js → ApiRepository → MarketingContactsController / MarketingSegmentsController (Zod estricto, JwtOrDevAuthGuard + MarketingGuard) → Services → Prisma → PostgreSQL`.
@@ -78,4 +78,4 @@ Decisiones respetadas: ninguna desviación de D-MKT-1…38. No se modificó ning
 QA de integración y de rendimiento (checklist M4 y las de M1–M3), aplicar migraciones solo por el operador con `migrate deploy`, limitador persistente (H-6), revisión legal (H-7), decisiones de índices/extensiones tras medir (H-4), exportación y audiencia de campaña (M5 con aprobación expresa), paneles de consentimientos y formularios de Actividades/Rentals (fuera de M4).
 
 ## 8. Estado final de Git
-Rama `staging`, sin push. Commits de M4 (de más antiguo a más reciente): `6760e65` (S1), `316159a` (S2), `227233a` (S3), `2779246` (S4), commit de S5 y de hashes definitivos (ver `git log --oneline 9d900da..HEAD`). Sin cambios sin confirmar propios; sin confirmar y ajenos: `.claude/settings.json.20261130_180329.bak` y `.cursorignore` (no versionados). 2 stashes intactos.
+Rama `staging`, sin push. Commits de M4 (de más antiguo a más reciente): `6760e65` (S1), `316159a` (S2), `227233a` (S3), `2779246` (S4), `70db917` (S5) y un commit documental final con estos hashes (`git log --oneline 9d900da..HEAD`). Sin cambios sin confirmar propios; sin confirmar y ajenos: `.claude/settings.json.20261130_180329.bak` y `.cursorignore` (no versionados). 2 stashes intactos.
