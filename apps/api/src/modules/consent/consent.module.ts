@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
+import { CommercialEligibilityService } from './commercial-eligibility.service';
 import { ConsentTextService } from './consent-text.service';
+import { ContactRetentionService } from './contact-retention.service';
 import { ConsentService } from './consent.service';
 
 /**
@@ -8,7 +10,7 @@ import { ConsentService } from './consent.service';
  * Intentionally NOT registered in `AppModule`: it is imported by the stage that integrates it (M3/M5).
  */
 @Module({
-  providers: [ConsentService, ConsentTextService],
-  exports: [ConsentService, ConsentTextService],
+  providers: [ConsentService, ConsentTextService, CommercialEligibilityService, ContactRetentionService],
+  exports: [ConsentService, ConsentTextService, CommercialEligibilityService, ContactRetentionService],
 })
 export class ConsentModule {}
