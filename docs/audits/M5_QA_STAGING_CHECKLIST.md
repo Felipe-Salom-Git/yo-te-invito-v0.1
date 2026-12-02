@@ -47,7 +47,7 @@ Estado: **PENDIENTE — NO EJECUTADO**. Lo ejecuta el operador sobre una base y 
 - [ ] **F5** Publicación despublicada/vencida tras confirmar ⇒ `SCHEDULE_MISSED` (`PUBLICATION_UNAVAILABLE`), nunca se envía con enlaces inválidos.
 
 ## G. Motor heredado
-- [ ] **G1** Por defecto `POST /admin/campaigns/:id/send` → 503 `LEGACY_ENGINE_DISABLED`; con `LEGACY_CAMPAIGN_ENGINE_ENABLED=true` y el nuevo motor apagado, funciona como antes; con ambos en `true`, el heredado sigue cerrado.
+- [ ] **G1** *(reemplazado por D-MKT-54)* El motor heredado quedó **retirado**: `POST /admin/campaigns/:id/send` → 410 `LEGACY_ENGINE_RETIRED` siempre; `LEGACY_CAMPAIGN_ENGINE_ENABLED` es obsoleta. Ver `M5_1_QA_STAGING_CHECKLIST` §G.
 - [ ] **G2** Encolar jobs `campaign-emails` antes de cerrar el motor heredado: al procesarse quedan `SKIPPED` (`LEGACY_ENGINE_DISABLED`) sin enviar.
 - [ ] **G3** El historial heredado sigue consultable por ADMIN; los enlaces `baja-promos?token=` antiguos siguen dando de baja.
 - [ ] **G4** Los correos transaccionales (verificación, recuperación, confirmaciones) siguen enviándose sin cambios y una baja comercial no los impide.

@@ -193,6 +193,21 @@ async function main() {
     assert((await f.templates.versions(MKT2, t.id)).length === 2, 'the team can read any template version');
   }
 
+  // ============================================================ H. The confirmation summary carries the exclusion reasons (same data as the estimate)
+  {
+    const f = await campaignFixture();
+    const c = await readyDraft(f);
+    const sum = (r: Record<string, number> | null) => Object.values(r ?? {}).reduce((a, b) => a + b, 0);
+    const p0 = await f.confirmation.preview(MKT, c.id, { mode: 'NOW' } as never);
+    assert(p0.estimatedExcluded === 2 && p0.excludedReasons !== null && sum(p0.excludedReasons) >= 2, 'the summary lists the exclusion reasons (counts only) when contacts are excluded');
+    const est = await f.planning.estimateAudience(MKT, { audience: AUDIENCE } as never);
+    assert(JSON.stringify(p0.excludedReasons) === JSON.stringify(est.excludedReasons), 'the summary and the editor estimate give IDENTICAL reasons (one implementation of eligibility)');
+    await f.s.consent.grantConsent(grant(f.v.id));
+    const p1 = await f.confirmation.preview(MKT, c.id, { mode: 'NOW' } as never);
+    assert(p1.estimatedExcluded === 1 && sum(p1.excludedReasons) >= 1, 'after one consent the reasons shrink with the exclusions');
+    assert(!JSON.stringify({ ...p1, sender: null }).includes('@'), 'no personal datum in the summary (only the sender address, which is not a contact)');
+  }
+
   console.log('\nALL M5.1-S2 PORTAL API TESTS PASSED (in-memory Prisma and limiter; PostgreSQL, Redis, HTTP and SMTP NOT executed)');
 }
 

@@ -60,6 +60,7 @@
     "test:rate-limiter": "tsx scripts/test-rate-limiter.util.ts",
     "test:marketing-campaign-shared": "tsx scripts/test-marketing-campaign-shared.util.ts",
     "test:marketing-campaigns": "tsx scripts/test-marketing-campaigns.util.ts",
+    "test:legacy-campaign-engine-retired": "tsx scripts/test-legacy-campaign-engine-retired.util.ts",
     "test:marketing-campaigns-portal-api": "tsx scripts/test-marketing-campaigns-portal-api.util.ts",
     "test:marketing-campaign-audience": "tsx scripts/test-marketing-campaign-audience.util.ts",
     "test:marketing-campaign-engine": "tsx scripts/test-marketing-campaign-engine.util.ts",

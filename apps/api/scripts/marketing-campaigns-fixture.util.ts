@@ -128,10 +128,10 @@ export async function campaignFixture(opts: { env?: Record<string, string>; stor
   const contacts = new MarketingContactsService(prisma, new ContactEligibilityBatchService(prisma), audit);
   const estimate = new CampaignAudienceEstimateService(prisma, contacts);
   const campaigns = new MarketingCampaignsService(prisma, audit, limiter, cfg, senders, estimate);
-  const confirmation = new CampaignConfirmationService(prisma, audit, limiter, cfg, senders, estimate, publications, campaigns);
-  const cancellation = new CampaignCancelService(prisma, audit, limiter, campaigns);
   const batch = new ContactEligibilityBatchService(prisma);
   const audience = new CampaignAudienceService(prisma, contacts, batch, cfg);
+  const confirmation = new CampaignConfirmationService(prisma, audit, limiter, cfg, senders, estimate, publications, campaigns, audience);
+  const cancellation = new CampaignCancelService(prisma, audit, limiter, campaigns);
   const eligibility = new CommercialEligibilityService(prisma);
   const guard = new CampaignRecipientGuardService(prisma, eligibility);
   const optOut = new ConsentOptOutService(s.db.prisma as never, s.consent);

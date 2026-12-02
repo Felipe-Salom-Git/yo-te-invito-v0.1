@@ -30,6 +30,7 @@ Complementa [`M5_QA_STAGING_CHECKLIST`](./M5_QA_STAGING_CHECKLIST.md). Requiere 
 - [ ] Rendimiento con volumen real (tope 5.000): medir y registrar.
 
 ## E. Confirmación, calendario y cancelación
+- [ ] El resumen de confirmación muestra los **motivos de exclusión** (conteos) y coinciden con la estimación del editor.
 - [ ] Con el entorno cerrado: el resumen se puede revisar y «Confirmar» está deshabilitado con el aviso «Envío no disponible por configuración»; nada aparece como enviado.
 - [ ] Con las compuertas abiertas (solo staging): confirmar «ahora» y «en fecha»; un cambio posterior da `STALE_CONFIRMATION` y se pide revisar de nuevo.
 - [ ] Calendario: mes y lista, cambio de mes, día seleccionado, zona `America/Argentina/Buenos_Aires` (probar cerca de medianoche), `SCHEDULE_MISSED`, mes incompleto (`truncated`); un borrador no aparece.
@@ -41,7 +42,7 @@ Complementa [`M5_QA_STAGING_CHECKLIST`](./M5_QA_STAGING_CHECKLIST.md). Requiere 
 
 ## G. Retiro de lo heredado
 - [ ] ADMIN: `/admin/campanas` solo lectura; `/admin/campanas/nueva` redirige; sin enlaces obsoletos.
-- [ ] Con el interruptor heredado cerrado: `POST /admin/campaigns/:id/send` → 503 `LEGACY_ENGINE_DISABLED`; decidir H-1 de `M5_1_CIERRE`.
+- [ ] **Motor heredado retirado (D-MKT-54):** con y sin `LEGACY_CAMPAIGN_ENGINE_ENABLED=true`, `POST /admin/campaigns`, `PATCH`, `POST :id/send|cancel|archive`, `DELETE`, `GET :id/preview` y `GET content-picker` → **410 `LEGACY_ENGINE_RETIRED`** (con cuenta ADMIN; sin sesión sigue siendo 401); `GET /admin/campaigns`, `:id` y `:id/deliveries` siguen funcionando. Con Redis real: un job `campaign-emails` pendiente deja su entrega `SKIPPED` y **no sale ningún correo** (buzón de pruebas vacío).
 - [ ] Consumidor: `PATCH /me/marketing-preferences {emailOptIn:true}` → 409 `LEGACY_OPT_IN_DISABLED`; opt-out sigue funcionando; la tarjeta permite alta y baja (también del opt-in heredado); enlaces históricos de baja funcionan.
 
 ## H. Responsive, tema y accesibilidad (navegador)
@@ -50,3 +51,6 @@ Complementa [`M5_QA_STAGING_CHECKLIST`](./M5_QA_STAGING_CHECKLIST.md). Requiere 
 ## I. Privacidad y auditoría
 - [ ] Ninguna pantalla muestra correos completos de destinatarios (enmascarados) ni permite descargas.
 - [ ] Las acciones de escritura quedan auditadas; las lecturas de solo conteos no (D-MKT-35).
+
+## J. Pendientes aceptados (BACKLOG R-11…R-15)
+- [ ] Aviso de cambios sin guardar con «Atrás» del navegador · [ ] navegación del calendario con flechas · [ ] accesibilidad real (teclado y lector de pantalla) · [ ] responsive 360 px · [ ] `sandbox` y CSP del iframe en un navegador real · [ ] QA de integración acumulado M1…M5.1.

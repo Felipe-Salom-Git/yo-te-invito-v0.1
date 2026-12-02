@@ -19,6 +19,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { MarketingAudit } from '../marketing-contacts/marketing-audit';
 import type { MarketingContext } from '../marketing/marketing-access.util';
 import { CampaignAudienceEstimateService } from './campaign-audience-estimate.service';
+import { CampaignAudienceService } from './campaign-audience.service';
 import { CampaignConfigService, sendingBlockers } from './campaign-config';
 import { CampaignError } from './campaign-errors';
 import { assertAllowedUrls, assertMarketingWriter, assertOwner, assertSubjectHasNoVariables, contentHashOf, displayName } from './campaign-policy';
@@ -55,6 +56,8 @@ export class CampaignConfirmationService {
     private readonly audiences: CampaignAudienceEstimateService,
     private readonly publications: PublicationResolverService,
     private readonly campaigns: MarketingCampaignsService,
+    /** M5.1: exclusion reasons for the summary (same function as the estimate and the materialisation). */
+    private readonly audienceReasons: CampaignAudienceService,
   ) {}
 
   private schedule(mode: 'NOW' | 'AT', scheduledAt: string | undefined, now: Date): Date {
@@ -65,7 +68,7 @@ export class CampaignConfirmationService {
     return at;
   }
 
-  private async plan(ctx: MarketingContext, row: Awaited<ReturnType<MarketingCampaignsService['require']>>, mode: 'NOW' | 'AT', scheduledAt: string | undefined, timezone: string | undefined, now: Date): Promise<Plan> {
+  private async plan(ctx: MarketingContext, row: Awaited<ReturnType<MarketingCampaignsService['require']>>, mode: 'NOW' | 'AT', scheduledAt: string | undefined, timezone: string | undefined, now: Date, withReasons = false): Promise<Plan> {
     if (row.status !== 'DRAFT') throw new CampaignError('INVALID_STATE');
     const parsed = confirmableContentSchema.safeParse({ subject: row.subject, preheader: row.preheader, blocks: row.blocks });
     if (!parsed.success) throw new CampaignError('INVALID_CONTENT', { issues: parsed.error.issues.slice(0, 5).map((i) => i.path.join('.')) });
@@ -77,6 +80,8 @@ export class CampaignConfirmationService {
     if (!stored) throw new CampaignError('AUDIENCE_REQUIRED');
     const filters = await this.audiences.resolveFilters(ctx.tenantId, { segmentId: row.segmentId, filters: row.filters });
     const estimate = await this.audiences.estimate(ctx.tenantId, filters.filters, now);
+    // M5.1: the reasons come from the SAME function the estimate and the materialisation use (counts only; null when not computable).
+    const excludedReasons = withReasons ? (estimate.excluded > 0 ? await this.audienceReasons.excludedReasonsFor(ctx.tenantId, filters.filters, now) : {}) : null;
     const at = this.schedule(mode, scheduledAt, now);
     const publications = await this.publications.availability(ctx.tenantId, parsed.data.blocks);
     const config = this.cfg.get();
@@ -98,7 +103,7 @@ export class CampaignConfirmationService {
         estimatedMatching: estimate.matching,
         estimatedEligible: estimate.eligible,
         estimatedExcluded: estimate.excluded,
-        excludedReasons: null,
+        excludedReasons,
         publications,
       },
       scheduledAt: at,
@@ -116,7 +121,7 @@ export class CampaignConfirmationService {
     await this.limiter.enforce(RATE_RULES.CAMPAIGN_AUDIENCE_PREVIEW, { tenantId: ctx.tenantId, subject: ctx.userId });
     const row = await this.campaigns.require(ctx, id);
     assertOwner(ctx, row);
-    const p = await this.plan(ctx, row, query.mode, query.scheduledAt, query.timezone, new Date());
+    const p = await this.plan(ctx, row, query.mode, query.scheduledAt, query.timezone, new Date(), true);
     return { ...p.summary, warnings: p.warnings, expectedUpdatedAt: row.updatedAt.toISOString() };
   }
 

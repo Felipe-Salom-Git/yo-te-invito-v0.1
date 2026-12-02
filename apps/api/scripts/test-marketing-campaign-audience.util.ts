@@ -245,42 +245,25 @@ async function main() {
     assert(k(new Error('boom')) === 'UNKNOWN' && k(null as never) === 'UNKNOWN', 'anything else is UNKNOWN (uncertain)');
   }
 
-  // ============================================================ G. Legacy engine isolation (D-MKT-41)
+  // ============================================================ G. Legacy engine: RETIRED (D-MKT-54; the full proof is test:legacy-campaign-engine-retired)
   {
-    assert(isLegacyCampaignEngineEnabled({}) === false, 'the legacy engine is CLOSED by default');
-    assert(isLegacyCampaignEngineEnabled({ LEGACY_CAMPAIGN_ENGINE_ENABLED: 'true' }) === true, 'it opens only with an explicit switch');
-    assert(isLegacyCampaignEngineEnabled({ LEGACY_CAMPAIGN_ENGINE_ENABLED: 'true', MARKETING_EMAIL_SENDING_ENABLED: 'true' }) === false, 'it can NEVER be open together with the new engine');
-    assert(isLegacyCampaignEngineEnabled({ MARKETING_EMAIL_SENDING_ENABLED: 'true' }) === false, 'the new engine alone does not open it');
-    const saved = { l: process.env.LEGACY_CAMPAIGN_ENGINE_ENABLED, m: process.env.MARKETING_EMAIL_SENDING_ENABLED };
-    delete process.env.LEGACY_CAMPAIGN_ENGINE_ENABLED;
-    delete process.env.MARKETING_EMAIL_SENDING_ENABLED;
-    try {
-      const svc = Object.create(AdminCampaignsService.prototype) as AdminCampaignsService;
-      const e = await code(svc.send('t1', { id: 'admin', role: 'ADMIN' }, 'any'));
-      assert(e?.getStatus?.() === 503 && e.getResponse().code === 'LEGACY_ENGINE_DISABLED', 'the legacy send endpoint is blocked (before touching anything)');
-      // a job left in Redis from before the switch
-      const updates: any[] = [];
-      const fakeQueue = Object.create(CampaignEmailQueueService.prototype) as any;
-      fakeQueue.logger = { warn: () => undefined, error: () => undefined };
-      fakeQueue.email = { send: async () => { throw new Error('the legacy engine must not send'); } };
-      fakeQueue.prisma = {
-        adminCampaignDelivery: {
-          findUnique: async () => ({ id: 'd1', status: 'QUEUED', userId: 'u1', tenantId: 't1', campaignId: 'c1', channel: 'EMAIL', campaign: {} }),
-          update: async (a: any) => void updates.push(a),
-          count: async () => 0,
-        },
-        adminCampaign: { findUnique: async () => ({ cancelRequestedAt: null, status: 'SENDING' }), update: async () => ({}) },
-      };
-      await fakeQueue.processDelivery('d1');
-      assert(updates.length === 1 && updates[0].data.status === 'SKIPPED' && updates[0].data.skipReason === 'LEGACY_ENGINE_DISABLED', 'a leftover legacy job is SKIPPED with a reason and nothing is sent');
-      await fakeQueue.enqueueCampaign('t1', 'c1');
-      assert(updates.length === 1, 'the legacy enqueue does nothing while closed');
-    } finally {
-      if (saved.l === undefined) delete process.env.LEGACY_CAMPAIGN_ENGINE_ENABLED;
-      else process.env.LEGACY_CAMPAIGN_ENGINE_ENABLED = saved.l;
-      if (saved.m === undefined) delete process.env.MARKETING_EMAIL_SENDING_ENABLED;
-      else process.env.MARKETING_EMAIL_SENDING_ENABLED = saved.m;
-    }
+    assert(isLegacyCampaignEngineEnabled({}) === false && isLegacyCampaignEngineEnabled({ LEGACY_CAMPAIGN_ENGINE_ENABLED: 'true' }) === false, 'the legacy engine is retired: the old switch opens nothing');
+    const svc = Object.create(AdminCampaignsService.prototype) as AdminCampaignsService;
+    const e = await code(svc.send('t1', { id: 'admin', role: 'ADMIN' }, 'any'));
+    assert(e?.getStatus?.() === 410 && e.getResponse().code === 'LEGACY_ENGINE_RETIRED', 'the legacy send endpoint answers 410 before touching anything');
+    const updates: any[] = [];
+    const fakeQueue = Object.create(CampaignEmailQueueService.prototype) as any;
+    fakeQueue.logger = { warn: () => undefined, error: () => undefined };
+    fakeQueue.prisma = {
+      adminCampaignDelivery: {
+        findUnique: async () => ({ id: 'd1', status: 'QUEUED', campaignId: 'c1' }),
+        update: async (a: any) => void updates.push(a),
+        count: async () => 0,
+      },
+      adminCampaign: { findUnique: async () => ({ cancelRequestedAt: null, status: 'SENDING' }), update: async () => ({}) },
+    };
+    await fakeQueue.processDelivery('d1');
+    assert(updates.length === 1 && updates[0].data.status === 'SKIPPED' && updates[0].data.skipReason === 'LEGACY_ENGINE_RETIRED', 'a leftover legacy job is SKIPPED with a reason and nothing is sent');
   }
 
   // ============================================================ H. Static: the new engine never reads legacy consent

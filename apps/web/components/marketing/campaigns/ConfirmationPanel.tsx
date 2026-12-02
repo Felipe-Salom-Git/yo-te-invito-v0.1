@@ -5,6 +5,7 @@ import type { CampaignDetailView, ConfirmationSummary } from '@yo-te-invito/shar
 import { Button, Input, QueryError, Select, useToast } from '@/components';
 import { getErrorMessage } from '@/lib/errors';
 import { formatInZone } from '@/lib/marketing/campaignsView';
+import { ELIGIBILITY_REASON_LABELS } from '@/lib/marketing/contactsView';
 import { apiErrorCode, checkSchedule, describeWarning, hasBlockingWarning } from '@/lib/marketing/confirmView';
 import { useCampaignCapabilities, useCampaignMutations, useConfirmationPreview } from '@/lib/query/marketing-campaigns';
 import { useMarketingIdentity } from '../MarketingIdentityContext';
@@ -35,6 +36,13 @@ function Summary({ s, timezone }: { s: ConfirmationSummary; timezone: string }) 
         <span className="block">Contactos que coinciden: <strong>{n(s.estimatedMatching)}</strong></span>
         <span className="block">Elegibles (reciben el email): <strong>{n(s.estimatedEligible)}</strong></span>
         <span className="block">Excluidos: <strong>{n(s.estimatedExcluded)}</strong></span>
+        {s.excludedReasons && Object.keys(s.excludedReasons).length > 0 ? (
+          <ul className="mt-1 flex flex-wrap gap-1.5 text-xs text-text-muted" aria-label="Motivos de exclusión">
+            {Object.entries(s.excludedReasons).sort(([, a], [, b]) => b - a).map(([code, n]) => (
+              <li key={code} className="rounded-full border border-border px-2 py-0.5">{(ELIGIBILITY_REASON_LABELS as Record<string, string>)[code] ?? code}: {n.toLocaleString('es-AR')}</li>
+            ))}
+          </ul>
+        ) : s.estimatedExcluded ? <span className="mt-1 block text-xs text-text-muted">No se pudo calcular el detalle de los motivos.</span> : null}
         <span className="mt-1 block text-xs text-text-muted">Se recalcula al iniciar el envío; una baja posterior se respeta siempre.</span>
       </Row>
       <Row label="Publicaciones">

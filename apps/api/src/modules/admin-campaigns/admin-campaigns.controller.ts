@@ -28,6 +28,7 @@ import { RequireRole } from '../../common/decorators/require-role.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { AdminCampaignsService } from './admin-campaigns.service';
+import { LegacyEngineRetiredGuard } from './legacy-engine-retired.guard';
 
 @Controller('admin/campaigns')
 @UseGuards(JwtOrDevAuthGuard, RolesGuard)
@@ -44,6 +45,7 @@ export class AdminCampaignsController {
   }
 
   @Post()
+  @UseGuards(LegacyEngineRetiredGuard)
   create(
     @CurrentUser() user: { id: string; tenantId: string; role: string },
     @Body(new ZodValidationPipe(createAdminCampaignBodySchema)) body: CreateAdminCampaignBody,
@@ -57,6 +59,7 @@ export class AdminCampaignsController {
   }
 
   @Get('content-picker')
+  @UseGuards(LegacyEngineRetiredGuard)
   contentPicker(
     @CurrentUser() user: { tenantId: string },
     @Query(new ZodValidationPipe(adminCampaignContentPickerQuerySchema))
@@ -66,6 +69,7 @@ export class AdminCampaignsController {
   }
 
   @Get(':id/preview')
+  @UseGuards(LegacyEngineRetiredGuard)
   preview(@CurrentUser() user: { tenantId: string }, @Param('id') id: string) {
     return this.campaigns.preview(user.tenantId, id);
   }
@@ -86,6 +90,7 @@ export class AdminCampaignsController {
   }
 
   @Patch(':id')
+  @UseGuards(LegacyEngineRetiredGuard)
   update(
     @CurrentUser() user: { id: string; tenantId: string; role: string },
     @Param('id') id: string,
@@ -95,6 +100,7 @@ export class AdminCampaignsController {
   }
 
   @Post(':id/send')
+  @UseGuards(LegacyEngineRetiredGuard)
   send(
     @CurrentUser() user: { id: string; tenantId: string; role: string },
     @Param('id') id: string,
@@ -103,6 +109,7 @@ export class AdminCampaignsController {
   }
 
   @Post(':id/cancel')
+  @UseGuards(LegacyEngineRetiredGuard)
   cancel(
     @CurrentUser() user: { id: string; tenantId: string; role: string },
     @Param('id') id: string,
@@ -111,6 +118,7 @@ export class AdminCampaignsController {
   }
 
   @Post(':id/archive')
+  @UseGuards(LegacyEngineRetiredGuard)
   archive(
     @CurrentUser() user: { id: string; tenantId: string; role: string },
     @Param('id') id: string,
@@ -119,6 +127,7 @@ export class AdminCampaignsController {
   }
 
   @Delete(':id')
+  @UseGuards(LegacyEngineRetiredGuard)
   remove(@CurrentUser() user: { tenantId: string }, @Param('id') id: string) {
     return this.campaigns.removeDraft(user.tenantId, id);
   }

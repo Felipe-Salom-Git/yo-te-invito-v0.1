@@ -47,6 +47,8 @@ export const ErrorCode = {
   WHATSAPP_PROVIDER_NOT_CONFIGURED: 'WHATSAPP_PROVIDER_NOT_CONFIGURED',
   /** M5.1 (D-MKT-51): the legacy `emailOptIn=true` is retired; new commercial consent is managed only through the central ledger. */
   LEGACY_OPT_IN_DISABLED: 'LEGACY_OPT_IN_DISABLED',
+  /** M5.1 (D-MKT-54): the legacy admin campaign engine is retired (HTTP 410): create, edit, send, cancel, archive and delete no longer exist. */
+  LEGACY_ENGINE_RETIRED: 'LEGACY_ENGINE_RETIRED',
   MARKETING_UNSUBSCRIBE_INVALID: 'MARKETING_UNSUBSCRIBE_INVALID',
   CAMPAIGN_NOT_EDITABLE: 'CAMPAIGN_NOT_EDITABLE',
   CAMPAIGN_CONTENT_NOT_ELIGIBLE: 'CAMPAIGN_CONTENT_NOT_ELIGIBLE',

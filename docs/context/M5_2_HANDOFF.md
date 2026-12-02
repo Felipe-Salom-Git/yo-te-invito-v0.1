@@ -21,13 +21,14 @@ Portal `/marketing` completo para campañas Email (lista, editor, plantillas, au
 - Audiencia: `CampaignAudienceEstimateService` / `CampaignAudienceService` (filtros congelados + `ContactEligibilityBatchService`); `AudiencePanel.tsx` ya impide direcciones sueltas (`sanitizeAudienceFilters`).
 - Lista y formularios: `campaignListQuerySchema`, `CampaignListState` (`campaignsView.ts`), `CampaignsPageClient`, `NewCampaignClient`, `CampaignEditorClient` (pestaña «Datos del envío»). **No hay ningún campo ni filtro de objetivo** en la interfaz (D-MKT-50): agregarlo junto con el backend.
 - El calendario ya es neutro al canal (`CalendarEntry.channel`) para WhatsApp (M6).
+- **Motor heredado retirado** (D-MKT-54): ya no hay interruptor ni camino de envío; `LEGACY_CAMPAIGN_ENGINE_ENABLED` es obsoleta y `/admin/campaigns` solo ofrece historial (410 `LEGACY_ENGINE_RETIRED` en el resto). El resumen de confirmación ya trae `excludedReasons`.
 - `LEGACY_OPT_IN_DISABLED`: el opt-in heredado ya no se puede activar; los consentimientos nuevos van solo por el libro.
 
 ## 5. Fuera de alcance de M5.2
 Envíos reales sin QA previo, WhatsApp (M6), tracking de aperturas/clics y métricas avanzadas (M7), exportaciones, campañas recurrentes, automatizaciones, backfill de consentimientos.
 
 ## 6. Pendientes heredados
-QA de integración y de navegador (`M1…M5` y [`../audits/M5_1_QA_STAGING_CHECKLIST.md`](../audits/M5_1_QA_STAGING_CHECKLIST.md)); configuración del operador (`MARKETING_EMAIL_SENDING_ENABLED`, presupuesto, remitentes autorizados, `MARKETING_UNSUBSCRIBE_SECRET`, `API_PUBLIC_URL`); H-1 de M5.1 (cerrar la creación/envío heredado por API); errores preexistentes `web:lint`/`vitest` y `smoke-user-portal.ts(635)` (no corregidos).
+QA de integración y de navegador (`M1…M5` y [`../audits/M5_1_QA_STAGING_CHECKLIST.md`](../audits/M5_1_QA_STAGING_CHECKLIST.md)); configuración del operador (`MARKETING_EMAIL_SENDING_ENABLED`, presupuesto, remitentes autorizados, `MARKETING_UNSUBSCRIBE_SECRET`, `API_PUBLIC_URL`); Pendientes aceptados de M5.1 (BACKLOG R-11…R-15: «Atrás» del navegador, flechas del calendario, accesibilidad, responsive, iframe/CSP, QA acumulado); errores preexistentes `web:lint`/`vitest` y `smoke-user-portal.ts(635)` (no corregidos).
 
 ## 7. Pruebas y validaciones de partida
 `pnpm --filter shared run build`; `pnpm --filter api exec prisma validate`; `pnpm --filter api run build`; en `apps/api`: `test:marketing-campaigns-portal-api`, `test:marketing-campaigns`, `test:marketing-campaign-audience`, `test:marketing-campaign-engine`, `test:marketing-campaigns-di`, `test:web-marketing-{campaigns,editor,preview,planning,static,portal,contacts}`, `test:m3-consent`, `test:marketing-preferences`, más los de M1–M4. Todas unitarias o estáticas; **NO EJECUTADO** todo lo que requiera PostgreSQL/Redis/SMTP/HTTP/navegador.

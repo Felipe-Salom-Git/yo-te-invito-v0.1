@@ -1,19 +1,8 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
-import { randomBytes } from 'crypto';
 import { Queue, Worker, type JobsOptions } from 'bullmq';
-import {
-  evaluateCampaignEmailDelivery,
-  finalizeCampaignStatus,
-  isCampaignProviderErrorRetryable,
-  sanitizeCampaignErrorCode,
-} from '@yo-te-invito/shared';
+import { finalizeCampaignStatus, sanitizeCampaignErrorCode } from '@yo-te-invito/shared';
 import { PrismaService } from '../../prisma/prisma.service';
-import { EmailService } from '../../email/email.service';
-import { renderEmailTemplate } from '../../email/templates/email-template.renderer';
-import { webAppBaseUrl } from '../../common/referral-checkout-url';
-import { getDefaultSupportEmail } from '../../email/templates/email-template.util';
-import { CampaignContentService } from './campaign-content.service';
-import { LEGACY_ENGINE_DISABLED_REASON, isLegacyCampaignEngineEnabled } from './legacy-engine.util';
+import { LEGACY_ENGINE_DISABLED_REASON, legacyEngineRetired } from './legacy-engine.util';
 
 const QUEUE_NAME = 'campaign-emails';
 const REDIS_URL = process.env.REDIS_URL ?? '';
@@ -33,11 +22,7 @@ export class CampaignEmailQueueService implements OnModuleDestroy {
   private queue: Queue<CampaignEmailJob> | null = null;
   private worker: Worker<CampaignEmailJob> | null = null;
 
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly email: EmailService,
-    private readonly content: CampaignContentService,
-  ) {
+  constructor(private readonly prisma: PrismaService) {
     if (REDIS_URL) {
       const connection = { url: REDIS_URL };
       this.queue = new Queue<CampaignEmailJob>(QUEUE_NAME, { connection });
@@ -67,168 +52,23 @@ export class CampaignEmailQueueService implements OnModuleDestroy {
     return this.queue != null;
   }
 
-  async enqueueCampaign(tenantId: string, campaignId: string): Promise<void> {
-    if (!isLegacyCampaignEngineEnabled()) {
-      this.logger.warn('Legacy campaign engine is disabled (D-MKT-41): nothing enqueued');
-      return;
-    }
-    const deliveries = await this.prisma.adminCampaignDelivery.findMany({
-      where: { tenantId, campaignId, status: 'QUEUED', channel: 'EMAIL' },
-      select: { id: true },
-    });
-    if (this.queue) {
-      for (const d of deliveries) {
-        await this.queue.add(
-          'send',
-          { deliveryId: d.id, tenantId, campaignId },
-          { ...JOB_OPTS, jobId: `campaign-delivery:${d.id}` },
-        );
-      }
-      return;
-    }
-    if (process.env.NODE_ENV === 'production') {
-      this.logger.error('REDIS_URL missing — campaign emails not enqueued');
-      return;
-    }
-    for (const d of deliveries) {
-      await this.processDelivery(d.id);
-    }
+  /** Retired (D-MKT-54): nothing is ever enqueued. Only jobs that were already waiting in Redis remain, and they are drained by `processDelivery`. */
+  async enqueueCampaign(_tenantId: string, _campaignId: string): Promise<never> {
+    throw legacyEngineRetired();
   }
 
+  /**
+   * Retired (D-MKT-54): a delivery of the legacy engine is NEVER sent again, whatever the environment says. A job that was left in Redis
+   * finds its delivery QUEUED: it is marked SKIPPED (`LEGACY_ENGINE_RETIRED`) and the campaign counters are refreshed, so the history
+   * ends up coherent. Any other status (already sent, failed, skipped) is left untouched. There is no code path from here to the mail provider.
+   */
   async processDelivery(deliveryId: string): Promise<void> {
     const delivery = await this.prisma.adminCampaignDelivery.findUnique({
       where: { id: deliveryId },
-      include: { campaign: true },
+      select: { id: true, status: true, campaignId: true },
     });
-    if (!delivery) return;
-
-    // D-MKT-41: also protects the jobs that were already waiting in Redis when the engine was closed.
-    if (delivery.status === 'QUEUED' && !isLegacyCampaignEngineEnabled()) {
-      await this.markDelivery(delivery.id, { status: 'SKIPPED', skipReason: LEGACY_ENGINE_DISABLED_REASON });
-      await this.refreshCampaign(delivery.campaignId);
-      return;
-    }
-
-    const user = delivery.userId
-      ? await this.prisma.user.findFirst({
-          where: { id: delivery.userId, tenantId: delivery.tenantId },
-          select: {
-            id: true,
-            email: true,
-            emailVerified: true,
-            status: true,
-            role: true,
-            tenantId: true,
-          },
-        })
-      : null;
-
-    const pref = delivery.userId
-      ? await this.prisma.userMarketingPreference.findFirst({
-          where: { userId: delivery.userId, tenantId: delivery.tenantId },
-        })
-      : null;
-
-    let contentEligible = true;
-    try {
-      await this.content.resolveEligible(
-        delivery.tenantId,
-        delivery.campaign.contentType,
-        delivery.campaign.contentId,
-      );
-    } catch {
-      contentEligible = false;
-    }
-
-    const decision = evaluateCampaignEmailDelivery({
-      deliveryStatus: delivery.status,
-      cancelRequested: Boolean(delivery.campaign.cancelRequestedAt),
-      emailOptIn: pref?.emailOptIn,
-      email: user?.email,
-      emailVerified: user?.emailVerified,
-      status: user?.status,
-      role: user?.role,
-      userTenantId: user?.tenantId,
-      campaignTenantId: delivery.tenantId,
-      userGone: !user,
-      contentEligible,
-      channel: delivery.channel,
-    });
-
-    if (decision.action === 'already_sent') return;
-    if (decision.action === 'skip') {
-      await this.markDelivery(delivery.id, {
-        status: 'SKIPPED',
-        skipReason: decision.reason,
-      });
-      await this.refreshCampaign(delivery.campaignId);
-      return;
-    }
-
-    const to = user?.email?.trim();
-    if (!to) {
-      await this.markDelivery(delivery.id, { status: 'SKIPPED', skipReason: 'NO_EMAIL' });
-      await this.refreshCampaign(delivery.campaignId);
-      return;
-    }
-
-    let token = pref?.emailUnsubscribeToken;
-    if (pref && pref.emailOptIn && !token) {
-      token = randomBytes(32).toString('hex');
-      await this.prisma.userMarketingPreference.update({
-        where: { id: pref.id },
-        data: { emailUnsubscribeToken: token },
-      });
-    }
-
-    const snapshot = (delivery.campaign.contentSnapshot ?? {}) as Record<string, unknown>;
-    const unsubscribeUrl = token
-      ? `${webAppBaseUrl()}/baja-promos?token=${encodeURIComponent(token)}`
-      : '';
-    const ctaUrl =
-      delivery.campaign.ctaUrl ||
-      (typeof snapshot.canonicalUrl === 'string' ? snapshot.canonicalUrl : webAppBaseUrl());
-    const imageUrl = typeof snapshot.imageUrl === 'string' ? snapshot.imageUrl : '';
-
-    const rendered = renderEmailTemplate({
-      templateId: 'ADMIN_CAMPAIGN',
-      variables: {
-        subject: delivery.campaign.subject,
-        headline: delivery.campaign.headline,
-        body: delivery.campaign.body,
-        contentTitle: typeof snapshot.title === 'string' ? snapshot.title : '',
-        contentBenefit: typeof snapshot.benefit === 'string' ? snapshot.benefit : '',
-        imageUrl,
-        ctaLabel: delivery.campaign.ctaLabel,
-        ctaUrl,
-        unsubscribeUrl,
-        supportEmail: getDefaultSupportEmail(),
-      },
-    });
-
-    const result = await this.email.send({
-      to,
-      subject: rendered.subject,
-      html: rendered.html,
-      text: rendered.text,
-    });
-
-    if (!result.ok) {
-      if (isCampaignProviderErrorRetryable(result.errorCode, result.retryable)) {
-        throw new Error(sanitizeCampaignErrorCode(result.errorCode));
-      }
-      await this.markDelivery(delivery.id, {
-        status: 'FAILED',
-        errorCode: sanitizeCampaignErrorCode(result.errorCode),
-      });
-      await this.refreshCampaign(delivery.campaignId);
-      return;
-    }
-
-    await this.markDelivery(delivery.id, {
-      status: 'SENT',
-      providerMessageId: result.providerMessageId ?? null,
-    });
+    if (!delivery || delivery.status !== 'QUEUED') return;
+    await this.markDelivery(delivery.id, { status: 'SKIPPED', skipReason: LEGACY_ENGINE_DISABLED_REASON });
     await this.refreshCampaign(delivery.campaignId);
   }
 

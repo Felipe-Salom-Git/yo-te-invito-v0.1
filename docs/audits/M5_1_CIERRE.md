@@ -27,6 +27,7 @@ Fecha: 2026-12-02 · Rama `staging` (local; **sin push, deploy, aplicación de m
 | `GET /marketing/campaigns/calendar?from&to` | ambos | solo fechas reales, ≤ 62 días y ≤ 500 (con `truncated`) |
 | `POST /marketing/campaigns/audience-estimate` | ambos | conteos y motivos de exclusión; incompleto ⇒ error |
 | `POST /marketing/campaigns/preview` | borrador: MARKETING; por id: ambos | `renderCampaignEmail`, nombre de muestra fijo, enlace de baja sin token |
+| `GET /marketing/campaigns/:id/confirmation-preview` (ampliado) | MARKETING dueño | `excludedReasons` con conteos por motivo (ajuste final) |
 | `GET /marketing/publications/snapshot` | ambos | tarjeta del contenido público |
 | `GET /marketing/publications` (ampliado) | ambos | admite `GASTRO_LOCATION` |
 | `GET /marketing/templates/:id/versions` | ambos | versiones inmutables |
@@ -53,7 +54,7 @@ Otro tenant: `NOT_FOUND` uniforme (probado con Prisma en memoria).
 ## 8. Retiro del sistema heredado
 - **ADMIN:** `/admin/campanas` es el historial de solo lectura (sin crear, enviar, cancelar, archivar ni eliminar); `/admin/campanas/nueva` solo redirige; los hooks de escritura se eliminaron; la navegación dice «Historial de campañas». Los datos y los endpoints `admin/campaigns` no se tocaron.
 - **Consumidor:** se retiró `MeAccountCommunicationsSection`. `MeCommercialConsentCard` ya permitía alta (texto vigente) y baja; se le añadió «Dar de baja la suscripción anterior» para quien conserva solo el opt-in heredado (la revocación aplica también la baja heredada). Los enlaces de baja históricos, D-MKT-28/31 y los correos transaccionales no cambiaron; sin backfill.
-- **Verificación del servidor (no solo ocultar botones):** `AdminCampaignsService.send` y cada entrega del worker heredado están bloqueados por el interruptor `LEGACY_CAMPAIGN_ENGINE_ENABLED` (cerrado por defecto y nunca abierto a la vez que el motor nuevo) — ver H-1.
+- **Verificación del servidor y retiro definitivo (D-MKT-54, ajuste final):** el motor heredado ya **no tiene interruptor**. `AdminCampaignsService` solo conserva la lectura (`list`, `get`, `listDeliveries`, `channelStatus`); `create`, `update`, `preview`, `send`, `cancel`, `archive`, `removeDraft` y el selector de contenido responden **410 `LEGACY_ENGINE_RETIRED`** (guard de ruta `LegacyEngineRetiredGuard` después de la autenticación ADMIN **y** el propio servicio, así que una llamada directa tampoco lo elude). El worker `campaign-emails` quedó sin camino al proveedor: una entrega `QUEUED` de un job pendiente pasa a `SKIPPED` con `LEGACY_ENGINE_RETIRED`; cualquier otro estado no se toca; `enqueueCampaign` ya no encola. `LEGACY_CAMPAIGN_ENGINE_ENABLED` es **obsoleta** (no se lee). Historial, tablas, modelos y bajas históricas intactos.
 
 ## 9. Pruebas y validaciones
 Todas **unitarias o estáticas**; ninguna ejecutó PostgreSQL, Redis, SMTP, HTTP ni un navegador y **no deben presentarse como evidencia de esos servicios**.
@@ -66,14 +67,15 @@ Todas **unitarias o estáticas**; ninguna ejecutó PostgreSQL, Redis, SMTP, HTTP
 | Regresión M1–M4 y auth (los scripts del handoff §7, incl. `m3-consent` con el opt-in heredado rechazado) | PASS |
 | `web:lint` | **FAIL preexistente** (`vitest`); no se corrigió |
 | `scripts/smoke-user-portal.ts(635)` | **FAIL preexistente**; no se corrigió |
+| `test:legacy-campaign-engine-retired` (ajuste final: ADMIN no crea ni ejecuta con el flag en `true`, jobs pendientes sin envío, historial legible, bajas históricas, transaccional y motor nuevo intactos, envío real cerrado) y regresiones del motor nuevo | PASS |
 | Migración y triggers, Lua, BullMQ, SMTP, HTTP real, arranque de la API, concurrencia real, rendimiento con 5.000 destinatarios | **NO EJECUTADO** |
 | Renderizado, responsive (360 px), accesibilidad real (teclado/lector de pantalla), `sandbox`/CSP del iframe, flujos de formularios | **NO EJECUTADO** (solo revisión estática de código y lógica pura) |
 Se amplió el doble de pruebas `contacts-fake-prisma.util.ts` (operadores combinados, `contains`, `OR/AND`, orden y `skip`): sigue siendo un doble, **no PostgreSQL**.
 
 ## 10. Hallazgos e incidencias
-- **H-1 (decisión pendiente del operador):** con el interruptor heredado abierto (`LEGACY_CAMPAIGN_ENGINE_ENABLED=true` y `MARKETING_EMAIL_SENDING_ENABLED` distinto de `true`) un ADMIN podría crear y enviar campañas heredadas por **llamada directa a la API** aunque la interfaz ya no lo ofrezca; con el interruptor cerrado (por defecto) el envío y cada entrega se rechazan, y crear/editar/eliminar borradores heredados sigue siendo posible por API pero no envía nada. No es un bypass del motor cerrado. Cerrarlo del todo exige tocar `AdminCampaignsService` (fuera del alcance autorizado): se recomienda hacerlo en una etapa posterior o mantener el interruptor cerrado y documentado.
+- **H-1 (CERRADA en el ajuste final, D-MKT-54):** con el interruptor heredado abierto, un ADMIN podía crear y enviar campañas heredadas por llamada directa. Se retiró el motor (ver §8); `LEGACY_CAMPAIGN_ENGINE_ENABLED=true` ya no reabre nada. Probado con `test:legacy-campaign-engine-retired` (unitaria, stubs y Prisma en memoria; **NO EJECUTADO** contra Redis/BullMQ reales: ver QA §G).
 - **H-2 (corregido con prueba):** `PublicationResolverService` tipaba `prisma` con `Pick<…>`, lo que borra los metadatos de inyección (mismo tipo de fallo que H-1 de M5: la API no habría arrancado). Lo detectó `test:marketing-campaigns-di`; se tipó con la clase.
-- **H-3:** el resumen de confirmación sigue devolviendo `excludedReasons: null`; los motivos de exclusión se ven en la estimación de audiencia del editor (y en la ficha de la campaña iniciada).
+- **H-3 (CERRADA en el ajuste final):** el resumen de confirmación incluye `excludedReasons` (conteos por motivo) calculados con la **misma** función que la estimación del editor y la materialización (`CampaignAudienceService.excludedReasonsFor`); la prueba exige motivos idénticos. Si el cálculo no es posible devuelve `null` y la interfaz lo dice (nunca una tabla parcial).
 - **H-4:** el aviso de cambios sin guardar cubre cierre/recarga y clics en enlaces; el botón «Atrás» del navegador dentro de la aplicación no se intercepta (el App Router no ofrece bloqueo de rutas).
 - **H-5:** el calendario usa un botón por día (sin navegación con flechas); la accesibilidad real **NO EJECUTADO**.
 - **H-6:** «Resultados» filtra por un estado a la vez (el listado de la API admite uno); por defecto «Finalizada».
@@ -84,7 +86,10 @@ Se amplió el doble de pruebas `contacts-fake-prisma.util.ts` (operadores combin
 [`M5_1_QA_STAGING_CHECKLIST.md`](./M5_1_QA_STAGING_CHECKLIST.md) (A–I) además de [`M5_QA_STAGING_CHECKLIST.md`](./M5_QA_STAGING_CHECKLIST.md): navegador real (editor, vista previa, calendario, formularios), 360 px, teclado y lector de pantalla, sandbox/CSP, HTTP con cuentas reales, migraciones por el operador (`migrate deploy`).
 
 ## 12. Estado final de Git
-Rama `staging`, sin push. Commits de M5.1 (antiguo → reciente): `b04fc34`, `beaa10d`, `6daa987`, `25f2c93`, `28f9378` y el commit documental de cierre. Migraciones acumuladas sin aplicar: siete (`…120000_marketing_role` a `20261202180000_marketing_campaigns`); **M5.1 no añadió ninguna**. Ajenos preservados: `.claude/settings.json.20261130_180329.bak`, `.cursorignore` y los 2 stashes (`crlf-email-queue-local`, `admin-gastro-locations-wip`).
+Rama `staging`, sin push. Commits de M5.1 (antiguo → reciente): `b04fc34`, `beaa10d`, `6daa987`, `25f2c93`, `28f9378`, `b3849f8` (cierre documental) y el commit del **ajuste final** (retiro definitivo del motor heredado y motivos de exclusión; `git log --oneline b3849f8..HEAD`). Migraciones acumuladas sin aplicar: siete (`…120000_marketing_role` a `20261202180000_marketing_campaigns`); **M5.1 no añadió ninguna**. Ajenos preservados: `.claude/settings.json.20261130_180329.bak`, `.cursorignore` y los 2 stashes (`crlf-email-queue-local`, `admin-gastro-locations-wip`).
 
 ## 13. Siguiente etapa
 M5.2 **no se inició**: ver [`M5_2_HANDOFF`](../context/M5_2_HANDOFF.md) (objetivos comerciales, contactos externos, importación, doble opt-in).
+
+## 14. Pendientes aceptados tras el ajuste final (BACKLOG R-11…R-15)
+Aviso de cambios sin guardar con el botón «Atrás» del navegador · navegación del calendario con flechas · QA real de accesibilidad · QA responsive (360 px) · validación real del iframe y de su CSP · QA de integración acumulado (M1…M5.1). Todos **NO EJECUTADO**.
