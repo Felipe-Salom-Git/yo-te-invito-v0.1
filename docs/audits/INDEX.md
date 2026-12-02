@@ -16,6 +16,7 @@ Convención de nombres: `*_CLOSING` = cierre de etapa (resultado, tests, pendien
 | Marketing: portal `/marketing` (M1-S4) | [M1_S4_MARKETING_PORTAL](./M1_S4_MARKETING_PORTAL.md), [módulo](../modules/marketing-portal.md) |
 | Marketing M1 — cierre, auditoría integral y QA de staging | [M1_CIERRE](./M1_CIERRE.md), [M1_AUDITORIA_INTEGRAL](./M1_AUDITORIA_INTEGRAL.md), [M1_QA_STAGING_CHECKLIST](./M1_QA_STAGING_CHECKLIST.md) |
 | Marketing M1.1 — hardening de staff y plan de defensa en profundidad de auth | [M1_1_HARDENING_CIERRE](./M1_1_HARDENING_CIERRE.md), [M1_1_S4_AUTH_DEFENSA_PROFUNDIDAD_PLAN](./M1_1_S4_AUTH_DEFENSA_PROFUNDIDAD_PLAN.md) |
+| Marketing M3 — registro de consumidores, Completá tu perfil y captación de contactos | [M3_S1_PLAN](./M3_S1_PLAN.md) |
 | Marketing M2.1 — libro centralizado de consentimientos (plan, cierre y QA de integración) | [M2_1_S1_PLAN_CONSENTIMIENTOS](./M2_1_S1_PLAN_CONSENTIMIENTOS.md), [M2_1_CIERRE](./M2_1_CIERRE.md), [M2_1_QA_STAGING_CHECKLIST](./M2_1_QA_STAGING_CHECKLIST.md) |
 | Marketing M2 — base centralizada de contactos (plan, cierre y QA de integración) | [M2_S1_PLAN_CONTACTOS](./M2_S1_PLAN_CONTACTOS.md), [M2_CIERRE](./M2_CIERRE.md), [M2_QA_STAGING_CHECKLIST](./M2_QA_STAGING_CHECKLIST.md) |
 | Gastro multi-local | [V3_3_STAGE_4_GASTRO_MULTI_LOCAL_ARCHITECTURE](./V3_3_STAGE_4_GASTRO_MULTI_LOCAL_ARCHITECTURE.md), [V3_3_STAGE_4_GASTRO_MULTI_LOCAL_CLOSING](./V3_3_STAGE_4_GASTRO_MULTI_LOCAL_CLOSING.md) |
