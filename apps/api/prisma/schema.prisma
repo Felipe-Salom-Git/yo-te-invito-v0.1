@@ -267,6 +267,7 @@ model Tenant {
   legalDocuments                LegalDocument[]
   scannerAccounts               ScannerAccount[]
   marketingStaffAccounts        MarketingStaffAccount[]
+  contacts                      Contact[]
   eventOccurrences              EventOccurrence[]
   ticketDateChangeRequests      TicketDateChangeRequest[]
   activityCoupons               ActivityCoupon[]
@@ -862,6 +863,8 @@ model User {
   marketingStaffCreated         MarketingStaffAccount[] @relation("MarketingStaffCreatedBy")
   marketingStaffEnabled         MarketingStaffAccount[] @relation("MarketingStaffEnabledBy")
   marketingStaffRevoked         MarketingStaffAccount[] @relation("MarketingStaffRevokedBy")
+  linkedContact                 Contact?              @relation("ContactLinkedUser")
+  contactInteractionsActed      ContactInteraction[]  @relation("ContactInteractionActor")
   ticketDateChangeRequests      TicketDateChangeRequest[] @relation("TicketDateChangeRequester")
   ticketDateChangeReviews       TicketDateChangeRequest[] @relation("TicketDateChangeReviewer")
   marketingPreference           UserMarketingPreference?
@@ -3092,4 +3095,111 @@ model UserLegalAcceptance {
   @@index([userId, context, eventId])
   @@index([documentId])
   @@index([documentVersionId])
+}
+
+// ---------------------------------------------------------------------------
+// M2 — Base centralizada de contactos (D-MKT-13..18; plan: docs/audits/M2_S1_PLAN_CONTACTOS.md)
+// Independiente de `User`, aislada por tenant. Sin campos de consentimiento (M2.1).
+// Las restricciones CHECK de la migración 20261202140000_contact_base viven solo en SQL.
+// ---------------------------------------------------------------------------
+
+/// Procedencia de un dato personal del contacto (precedencia ACCOUNT > CAPTURED).
+enum ContactDataTrust {
+  CAPTURED
+  ACCOUNT
+}
+
+enum ContactIdentityType {
+  EMAIL
+  PHONE
+}
+
+/// Evidencia con la que una identidad quedó verificada. Solo email de una cuenta con `emailVerified`.
+enum ContactVerificationMethod {
+  ACCOUNT_EMAIL
+}
+
+/// Persona de contacto del tenant (con o sin cuenta). Email y teléfono viven solo en `ContactIdentity`.
+/// `linkedUserId` y `ContactInteraction.actorUserId` deben pertenecer al mismo tenant: se exige en el servicio
+/// (una FK compuesta bloquearía el borrado físico de usuarios); ver el plan §3.
+model Contact {
+  id              String            @id @default(cuid())
+  tenantId        String
+  fullName        String?
+  city            String?
+  birthDate       DateTime?         @db.Date
+  fullNameTrust   ContactDataTrust?
+  cityTrust       ContactDataTrust?
+  birthDateTrust  ContactDataTrust?
+  linkedUserId    String?           @unique
+  linkedAt        DateTime?
+  linkMethod      String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  deletedAt       DateTime?
+  anonymizedAt    DateTime?
+
+  tenant       Tenant               @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  linkedUser   User?                @relation("ContactLinkedUser", fields: [linkedUserId], references: [id], onDelete: SetNull)
+  identities   ContactIdentity[]
+  interactions ContactInteraction[]
+
+  @@unique([id, tenantId])
+  @@index([tenantId, createdAt])
+}
+
+/// Email o teléfono de un contacto. Email activo único por tenant vía `emailUniqueKey` (NULL en teléfonos y
+/// emails retirados; CHECK en SQL). El teléfono NO es único por tenant: puede compartirse y nunca fusiona.
+model ContactIdentity {
+  id              String                     @id @default(cuid())
+  tenantId        String
+  contactId       String
+  type            ContactIdentityType
+  valueNormalized String
+  emailUniqueKey  String?
+  primaryKey      String?
+  isPrimary       Boolean                    @default(false)
+  verifiedAt      DateTime?
+  verifiedVia     ContactVerificationMethod?
+  retiredAt       DateTime?
+  anonymizedAt    DateTime?
+  firstSeenAt     DateTime                   @default(now())
+  lastSeenAt      DateTime                   @default(now())
+  createdAt       DateTime                   @default(now())
+  updatedAt       DateTime                   @updatedAt
+
+  contact Contact @relation(fields: [contactId, tenantId], references: [id, tenantId], onDelete: Restrict)
+
+  @@unique([tenantId, emailUniqueKey])
+  @@unique([contactId, primaryKey])
+  @@unique([contactId, type, valueNormalized])
+  @@index([tenantId, type, valueNormalized])
+  @@index([contactId])
+}
+
+/// Historial append-only y SOLO estructurado: sin payload libre, mensajes, IP, UA, tokens ni credenciales.
+/// Guarda nombres de campos aplicados/ignorados, nunca sus valores.
+model ContactInteraction {
+  id               String   @id @default(cuid())
+  tenantId         String
+  contactId        String
+  kind             String
+  sourceChannel    String
+  sourceEntityType String?
+  sourceEntityId   String?
+  outcome          String
+  appliedFields    String[] @default([])
+  ignoredFields    String[] @default([])
+  requestKey       String
+  payloadHash      String?
+  actorUserId      String?
+  occurredAt       DateTime @default(now())
+
+  contact   Contact @relation(fields: [contactId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  actorUser User?   @relation("ContactInteractionActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, sourceChannel, requestKey])
+  @@index([contactId, occurredAt])
+  @@index([tenantId, occurredAt])
+  @@index([actorUserId])
 }

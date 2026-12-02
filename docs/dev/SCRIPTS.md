@@ -46,6 +46,7 @@
 | `pnpm --filter api run test:marketing-staff-admin` | No | Unitaria con Prisma en memoria: ciclo de vida del staff MARKETING (ADMIN-only, tenant, claves, estados, borrado lógico, auditoría) |
 | `pnpm --filter api run test:marketing-consumer-separation` | No | Unitaria con mocks: `NotStaffAccountGuard`, `POST /public/orders` (sin suplantación), `applyRole`, transferencias |
 | `pnpm --filter api run test:marketing-auth-defense` | No | Unitaria (Prisma en memoria): staff revocado/sin registro denegado en login, `refreshSession` real, Bearer y dev-header; otros roles sin cambios |
+| `pnpm --filter api run test:contact-schema` | No | Estática (sin DB): schema y migración de contactos M2 (aditiva, aislamiento por tenant, restricciones, sin consentimiento ni payload libre). El SQL **no** se ejecuta |
 | `pnpm --filter api run test:web-marketing-portal` | No | Lógica pura del portal `/marketing`: matriz del gate (sin bucles), navegación «Próximamente», menú y navbar de staff |
 | `pnpm --filter api run test:referral-*` | No | Util % / propuestas / solicitudes pago |
 | `pnpm --filter api run smoke:cleanup` | Medio | Artefactos smoke |
