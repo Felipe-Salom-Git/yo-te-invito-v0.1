@@ -31,7 +31,8 @@ export const RATE_RULES = Object.freeze({
   SENDER_WRITE: rule('mkt-snd-write', 20, MIN),
   PUBLICATION_SEARCH: rule('mkt-pub-search', 60, MIN),
   // --- public unsubscribe (technical, hashed key; best effort, see RateLimiterService.consumeBestEffort) ---
-  PUBLIC_UNSUBSCRIBE: rule('pub-unsub', 60, 10 * MIN),
+  /** Counts only INVALID tokens per hashed IP (anti-guessing): a VALID unsubscribe is never rate limited (it must not be lost). */
+  PUBLIC_UNSUBSCRIBE_INVALID: rule('pub-unsub-invalid', 30, 10 * MIN),
 });
 
 /** Daily send budget window (sliding 24 h). The LIMIT is configured per tenant by the operator (default 0 = nothing is sent). */

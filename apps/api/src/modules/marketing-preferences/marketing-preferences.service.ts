@@ -3,6 +3,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   ErrorCode,
@@ -19,6 +20,7 @@ import {
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ConsentOptOutService } from '../consent/consent-opt-out.service';
+import { RecipientUnsubscribeService } from './recipient-unsubscribe.service';
 import { isWhatsAppCampaignProviderConfigured } from './whatsapp-campaign-provider.util';
 
 function iso(value: Date | null | undefined): string | null {
@@ -34,6 +36,8 @@ export class MarketingPreferencesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly optOut: ConsentOptOutService,
+    /** M5-S4: unsubscribe links of campaign recipients. Optional so the legacy tests keep their two-argument construction. */
+    @Optional() private readonly recipientUnsub?: RecipientUnsubscribeService,
   ) {}
 
   async getMine(tenantId: string, userId: string): Promise<MeMarketingPreferences> {
@@ -104,13 +108,22 @@ export class MarketingPreferencesService {
 
   async previewUnsubscribeByToken(token: string): Promise<PublicMarketingUnsubscribePreview> {
     const row = await this.findPreferenceByUnsubscribeToken(token);
-    return buildMarketingUnsubscribePreview(row.emailOptIn);
+    if (row) return buildMarketingUnsubscribePreview(row.emailOptIn);
+    // M5-S4: not a legacy token; maybe the link of a campaign recipient (same 64-hex shape, same page, same route).
+    const viaRecipient = isMarketingUnsubscribeTokenShape(token) ? await this.recipientUnsub?.preview(token) : null;
+    if (viaRecipient) return viaRecipient;
+    throw this.invalidLink();
   }
 
   async unsubscribeByToken(token: string): Promise<PublicMarketingUnsubscribeResponse> {
     // The token (validated here, no session) identifies the holder. M3 (D-MKT-28): the opt-out is ALWAYS propagated to the ledger
     // and to the pending intents, also when the legacy flag was already off (a newer ledger grant may exist). Atomic.
     const row = await this.findPreferenceByUnsubscribeToken(token);
+    if (!row) {
+      const viaRecipient = isMarketingUnsubscribeTokenShape(token) ? await this.recipientUnsub?.unsubscribe(token) : null;
+      if (viaRecipient) return viaRecipient;
+      throw this.invalidLink();
+    }
     let changedLegacy = false;
     await this.optOut.recordOptOut({
       tenantId: row.tenantId,
@@ -129,24 +142,19 @@ export class MarketingPreferencesService {
     return buildMarketingUnsubscribeResult(changedLegacy);
   }
 
-  private async findPreferenceByUnsubscribeToken(token: string) {
-    if (!isMarketingUnsubscribeTokenShape(token)) {
-      throw new NotFoundException({
-        code: ErrorCode.MARKETING_UNSUBSCRIBE_INVALID,
-        message: 'Enlace inválido o vencido',
-      });
-    }
+  private invalidLink(): NotFoundException {
+    return new NotFoundException({
+      code: ErrorCode.MARKETING_UNSUBSCRIBE_INVALID,
+      message: 'Enlace inválido o vencido',
+    });
+  }
 
-    const row = await this.prisma.userMarketingPreference.findUnique({
+  /** Legacy token lookup. `null` = not a legacy token (the caller may try the campaign-recipient link). */
+  private async findPreferenceByUnsubscribeToken(token: string) {
+    if (!isMarketingUnsubscribeTokenShape(token)) throw this.invalidLink();
+    return this.prisma.userMarketingPreference.findUnique({
       where: { emailUnsubscribeToken: token },
     });
-    if (!row) {
-      throw new NotFoundException({
-        code: ErrorCode.MARKETING_UNSUBSCRIBE_INVALID,
-        message: 'Enlace inválido o vencido',
-      });
-    }
-    return row;
   }
 
   private buildPatchData(

@@ -1,4 +1,5 @@
 import { createTransport } from 'nodemailer';
+import { classifySmtpError } from '../smtp-error.util';
 import type { Transporter } from 'nodemailer';
 import { resolveMailFrom, resolveMailReplyTo } from '../mail-config';
 import type { SendEmailOptions, SendEmailResult } from '../send-email-options';
@@ -57,11 +58,14 @@ export class SmtpMailProvider implements MailProvider {
         subject: options.subject,
         html: options.html,
         text: options.text,
+        ...(options.headers ? { headers: options.headers } : {}),
+        ...(options.messageId ? { messageId: options.messageId } : {}),
       });
 
       return { ok: true, providerMessageId: info.messageId };
-    } catch {
-      return { ok: false, errorCode: 'SMTP_SEND_FAILED', retryable: true };
+    } catch (error) {
+      // `retryable` stays true as before (transactional queue); `failureKind` is the additive detail used by the campaign engine.
+      return { ok: false, errorCode: 'SMTP_SEND_FAILED', retryable: true, failureKind: classifySmtpError(error) };
     }
   }
 }

@@ -10,8 +10,8 @@ import { ConsentService } from './consent.service';
 /**
  * M2.1 — Centralized commercial consent ledger; M3 registers it with its first consumers (D-MKT-24): the consumer-profile module
  * (confirmation / reconfirmation / revocation by the holder), the opt-out bridge of the marketing preferences, and the ADMIN-only
- * management of the texts. There is NO endpoint that reads or lists contacts or ledger events, and the eligibility service is
- * still not used by any audience or worker (M5).
+ * management of the texts. There is NO endpoint that reads or lists contacts or ledger events. M5: the Marketing campaign engine is
+ * the consumer of the eligibility service (audience materialization and the check before every send attempt).
  */
 @Module({
   imports: [AuthModule],

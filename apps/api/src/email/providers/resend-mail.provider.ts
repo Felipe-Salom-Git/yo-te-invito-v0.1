@@ -32,6 +32,7 @@ export class ResendMailProvider implements MailProvider {
         html: options.html,
         text: options.text,
         ...(replyTo ? { replyTo } : {}),
+        ...(options.headers ? { headers: options.headers } : {}),
       });
 
       if (error) {

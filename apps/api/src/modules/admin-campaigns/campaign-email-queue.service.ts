@@ -13,6 +13,7 @@ import { renderEmailTemplate } from '../../email/templates/email-template.render
 import { webAppBaseUrl } from '../../common/referral-checkout-url';
 import { getDefaultSupportEmail } from '../../email/templates/email-template.util';
 import { CampaignContentService } from './campaign-content.service';
+import { LEGACY_ENGINE_DISABLED_REASON, isLegacyCampaignEngineEnabled } from './legacy-engine.util';
 
 const QUEUE_NAME = 'campaign-emails';
 const REDIS_URL = process.env.REDIS_URL ?? '';
@@ -67,6 +68,10 @@ export class CampaignEmailQueueService implements OnModuleDestroy {
   }
 
   async enqueueCampaign(tenantId: string, campaignId: string): Promise<void> {
+    if (!isLegacyCampaignEngineEnabled()) {
+      this.logger.warn('Legacy campaign engine is disabled (D-MKT-41): nothing enqueued');
+      return;
+    }
     const deliveries = await this.prisma.adminCampaignDelivery.findMany({
       where: { tenantId, campaignId, status: 'QUEUED', channel: 'EMAIL' },
       select: { id: true },
@@ -96,6 +101,13 @@ export class CampaignEmailQueueService implements OnModuleDestroy {
       include: { campaign: true },
     });
     if (!delivery) return;
+
+    // D-MKT-41: also protects the jobs that were already waiting in Redis when the engine was closed.
+    if (delivery.status === 'QUEUED' && !isLegacyCampaignEngineEnabled()) {
+      await this.markDelivery(delivery.id, { status: 'SKIPPED', skipReason: LEGACY_ENGINE_DISABLED_REASON });
+      await this.refreshCampaign(delivery.campaignId);
+      return;
+    }
 
     const user = delivery.userId
       ? await this.prisma.user.findFirst({

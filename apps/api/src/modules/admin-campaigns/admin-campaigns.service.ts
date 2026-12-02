@@ -30,6 +30,7 @@ import { CampaignAudienceService } from './campaign-audience.service';
 import { CampaignContentService } from './campaign-content.service';
 import { CampaignEmailQueueService } from './campaign-email-queue.service';
 import { sendCampaignWhatsApp } from './campaign-whatsapp-adapter';
+import { LEGACY_ENGINE_DISABLED_REASON, isLegacyCampaignEngineEnabled } from './legacy-engine.util';
 
 @Injectable()
 export class AdminCampaignsService {
@@ -186,6 +187,13 @@ export class AdminCampaignsService {
   }
 
   async send(tenantId: string, actor: { id: string; role: string }, id: string) {
+    // D-MKT-41: new commercial campaigns are sent by the Marketing engine only; this engine is closed by default.
+    if (!isLegacyCampaignEngineEnabled()) {
+      throw new ServiceUnavailableException({
+        code: LEGACY_ENGINE_DISABLED_REASON,
+        message: 'Las campañas comerciales se gestionan desde el portal Marketing.',
+      });
+    }
     const row = await this.require(tenantId, id);
     if (!canSendCampaign(row.status)) {
       throw new ConflictException({

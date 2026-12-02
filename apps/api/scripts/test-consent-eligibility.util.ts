@@ -261,9 +261,10 @@ async function main() {
       const p = join(dir, f);
       return statSync(p).isDirectory() ? walk(p) : p.endsWith('.ts') ? [p] : [];
     });
-    const outside = walk(root).filter((p) => !p.includes(join('modules', 'consent')));
+    // M5 (D-MKT-47): the Marketing campaign engine is the planned consumer (check before every send attempt); nothing else is.
+    const outside = walk(root).filter((p) => !p.includes(join('modules', 'consent')) && !p.includes(join('modules', 'marketing-campaigns')));
     const consumers = outside.filter((p) => /CommercialEligibilityService|ContactRetentionService/.test(readFileSync(p, 'utf8')));
-    assert(consumers.length === 0, 'nothing consumes the eligibility or retention services (no audience, worker or endpoint is switched on; M5)');
+    assert(consumers.length === 0, 'only the M5 campaign engine consumes the eligibility service; nothing else (legacy audience, legacy worker, endpoints) does');
     const audienceFiles = walk(join(root, 'modules', 'admin-campaigns')).filter((p) => /ConsentService|ConsentModule|consumer-profile|modules.consent/.test(readFileSync(p, 'utf8')));
     assert(audienceFiles.length === 0, 'the campaign audience and worker do not use the consent ledger');
     const audience = readFileSync(join(root, 'modules', 'admin-campaigns', 'campaign-audience.service.ts'), 'utf8');

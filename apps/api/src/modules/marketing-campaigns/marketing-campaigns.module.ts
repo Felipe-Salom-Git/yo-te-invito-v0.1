@@ -3,6 +3,9 @@ import { AuthModule } from '../../auth/auth.module';
 import { CampaignContentService } from '../admin-campaigns/campaign-content.service';
 import { MarketingContactsModule } from '../marketing-contacts/marketing-contacts.module';
 import { MarketingGuard } from '../marketing/marketing.guard';
+import { ConsentModule } from '../consent/consent.module';
+import { CampaignAudienceService } from './campaign-audience.service';
+import { CampaignRecipientGuardService } from './campaign-recipient-guard.service';
 import { CampaignAudienceEstimateService } from './campaign-audience-estimate.service';
 import { CampaignCancelService } from './campaign-cancel.service';
 import { CampaignConfigService } from './campaign-config';
@@ -19,7 +22,7 @@ import { PublicationResolverService } from './publication-resolver.service';
  * the engine switch is off (see `CampaignConfigService`). It does NOT touch the legacy ADMIN campaigns module.
  */
 @Module({
-  imports: [AuthModule, MarketingContactsModule],
+  imports: [AuthModule, MarketingContactsModule, ConsentModule],
   controllers: [MarketingCampaignsController, MarketingTemplatesController, MarketingSendersController, MarketingPublicationsController],
   providers: [
     MarketingGuard,
@@ -29,10 +32,12 @@ import { PublicationResolverService } from './publication-resolver.service';
     MarketingSendersService,
     MarketingTemplatesService,
     CampaignAudienceEstimateService,
+    CampaignAudienceService,
+    CampaignRecipientGuardService,
     MarketingCampaignsService,
     CampaignConfirmationService,
     CampaignCancelService,
   ],
-  exports: [CampaignConfigService, PublicationResolverService, CampaignAudienceEstimateService, MarketingCampaignsService],
+  exports: [CampaignConfigService, PublicationResolverService, CampaignAudienceEstimateService, CampaignAudienceService, CampaignRecipientGuardService, MarketingCampaignsService],
 })
 export class MarketingCampaignsModule {}

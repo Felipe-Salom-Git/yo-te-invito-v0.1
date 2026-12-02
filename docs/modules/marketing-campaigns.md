@@ -25,3 +25,18 @@ MARKETING: crea, edita (propias), duplica, confirma, programa, cancela; lee todo
 
 ## 5. Pruebas
 `test:marketing-campaign-shared` (contratos puros), `test:marketing-campaigns` (servicios con Prisma en memoria y limitador en memoria; **no** PostgreSQL ni Redis).
+
+## 6. S4 — audiencias, bajas y aislamiento del motor heredado (implementado en local)
+| Pieza | Función |
+|---|---|
+| `CampaignAudienceService` | Al **iniciar**, materializa destinatarios desde los **filtros congelados** (no desde el segmento actual) con `MarketingContactsService.resolve` y `ContactEligibilityBatchService`; verifica los hashes de contenido y filtros antes de ejecutar; guarda contadores (coincidentes, elegibles, excluidos y motivos, solo conteos). Cada destinatario queda ligado a la **identidad concreta** (`identityId` + huella sha-256); no se copia el email (solo pista enmascarada). Reejecutable sin duplicados |
+| `CampaignRecipientGuardService` | Reevaluación **inmediatamente antes de cada intento** (primeros intentos, reintentos, reenvíos): `CommercialEligibilityService` (libro = única fuente; `emailOptIn` heredado no concede nada; baja heredada posterior al `GRANTED` revoca), identidad invariable (`IDENTITY_CHANGED`), enlace de baja usado (`UNSUBSCRIBED_LINK`, también en otras campañas del contacto) |
+| Token de baja | `HMAC-SHA256(MARKETING_UNSUBSCRIBE_SECRET, recipientId)` (64 hex): se **re-deriva** en cada reintento y **nunca** se guarda crudo; se guarda `sha256(token)` único |
+| `RecipientUnsubscribeService` | La ruta pública existente (`GET`/`POST /public/marketing/unsubscribe?token=`) prueba primero el token heredado y luego el de destinatario. La baja usa `ConsentOptOutService` (libro + bandera heredada + intenciones, una transacción; D-MKT-28/31) y marca al destinatario; idempotente, sin sesión, independiente del estado de la campaña |
+| Ruta pública | Solo los tokens **inválidos** consumen el límite por IP hasheada (`PUBLIC_UNSUBSCRIBE_INVALID`); una baja **válida** nunca se limita ni se pierde, tampoco si el limitador está caído (D-MKT-46) |
+| Correo | `SendEmailOptions.headers`/`messageId` (aditivos); `List-Unsubscribe` + `List-Unsubscribe-Post: List-Unsubscribe=One-Click`; `classifySmtpError` (solo un 550/551/553 a `RCPT TO` sobre el buzón es rechazo del destinatario; el resto —autenticación, configuración, reputación, cuota— jamás suprime). Los correos transaccionales no cambian (`retryable` conserva su significado) |
+| Motor heredado | `LEGACY_CAMPAIGN_ENGINE_ENABLED=true` **y** `MARKETING_EMAIL_SENDING_ENABLED` distinto de `true`; **cerrado por defecto**, nunca abierto a la vez que el nuevo; se comprueba al enviar y en **cada entrega** (jobs antiguos en Redis → `SKIPPED` con motivo, sin enviar). Historial y enlaces históricos intactos |
+
+**Ventana residual (documentada):** una baja confirmada después de la reevaluación y antes de que SMTP acepte el mensaje no puede evitarse (la duración del envío); el siguiente intento ya la respeta. No se mantiene ningún bloqueo de PostgreSQL durante la llamada SMTP.
+**Límites conocidos:** el límite de 5.000 y la cuota se prueban con servicios en memoria; SPF/DKIM/DMARC y el soporte real del proveedor para `List-Unsubscribe` son **NV**; rebotes asíncronos y quejas no son observables con SMTP.
+**Pruebas:** `test:marketing-campaign-audience`. **NO EJECUTADO:** PostgreSQL real, Redis, SMTP, HTTP, navegador.

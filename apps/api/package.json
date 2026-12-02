@@ -60,6 +60,7 @@
     "test:rate-limiter": "tsx scripts/test-rate-limiter.util.ts",
     "test:marketing-campaign-shared": "tsx scripts/test-marketing-campaign-shared.util.ts",
     "test:marketing-campaigns": "tsx scripts/test-marketing-campaigns.util.ts",
+    "test:marketing-campaign-audience": "tsx scripts/test-marketing-campaign-audience.util.ts",
     "test:contact-normalization": "tsx scripts/test-contact-normalization.util.ts",
     "test:contacts-capture": "tsx scripts/test-contacts-capture.util.ts",
     "test:contacts-link": "tsx scripts/test-contacts-link.util.ts",

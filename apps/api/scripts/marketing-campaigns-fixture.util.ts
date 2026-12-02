@@ -13,6 +13,12 @@ import { MarketingCampaignsService } from '../src/modules/marketing-campaigns/ma
 import { MarketingSendersService } from '../src/modules/marketing-campaigns/marketing-senders.service';
 import { MarketingTemplatesService } from '../src/modules/marketing-campaigns/marketing-templates.service';
 import { PublicationResolverService } from '../src/modules/marketing-campaigns/publication-resolver.service';
+import { CampaignAudienceService } from '../src/modules/marketing-campaigns/campaign-audience.service';
+import { CampaignRecipientGuardService } from '../src/modules/marketing-campaigns/campaign-recipient-guard.service';
+import { CommercialEligibilityService } from '../src/modules/consent/commercial-eligibility.service';
+import { ConsentOptOutService } from '../src/modules/consent/consent-opt-out.service';
+import { MarketingPreferencesService } from '../src/modules/marketing-preferences/marketing-preferences.service';
+import { RecipientUnsubscribeService } from '../src/modules/marketing-preferences/recipient-unsubscribe.service';
 import { ContactEligibilityBatchService } from '../src/modules/marketing-contacts/contact-eligibility-batch.service';
 import { MarketingAudit } from '../src/modules/marketing-contacts/marketing-audit';
 import { MarketingContactsService } from '../src/modules/marketing-contacts/marketing-contacts.service';
@@ -76,8 +82,15 @@ export async function campaignFixture(opts: { env?: Record<string, string>; stor
   const campaigns = new MarketingCampaignsService(prisma, audit, limiter, cfg, senders, estimate);
   const confirmation = new CampaignConfirmationService(prisma, audit, limiter, cfg, senders, estimate, publications, campaigns);
   const cancellation = new CampaignCancelService(prisma, audit, limiter, campaigns);
+  const batch = new ContactEligibilityBatchService(prisma);
+  const audience = new CampaignAudienceService(prisma, contacts, batch, cfg);
+  const eligibility = new CommercialEligibilityService(prisma);
+  const guard = new CampaignRecipientGuardService(prisma, eligibility);
+  const optOut = new ConsentOptOutService(s.db.prisma as never, s.consent);
+  const unsub = new RecipientUnsubscribeService(s.db.prisma as never, optOut);
+  const prefs = new MarketingPreferencesService(s.db.prisma as never, optOut, unsub);
   const logs = () => s.db.rows('auditLog').filter((l) => String(l.action).startsWith('MARKETING_'));
-  return { s, v, facade, prisma, audit, limiter, cfg, content, publications, senders, templates, contacts, estimate, campaigns, confirmation, cancellation, logs };
+  return { s, v, facade, prisma, audit, limiter, cfg, content, publications, senders, templates, contacts, estimate, campaigns, confirmation, cancellation, batch, audience, eligibility, guard, optOut, unsub, prefs, logs };
 }
 
 export type CampaignFixture = Awaited<ReturnType<typeof campaignFixture>>;

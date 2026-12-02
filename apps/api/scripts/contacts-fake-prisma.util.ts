@@ -562,6 +562,20 @@ export function createContactsFakePrisma(options: FakeOptions = {}) {
         }
         return { count };
       },
+      /** createMany({ data, skipDuplicates }): a unique violation skips the row when asked, else it throws like PostgreSQL. */
+      createMany: async ({ data, skipDuplicates }: Row) => {
+        let count = 0;
+        for (const d of data as Row[]) {
+          try {
+            await (model(ctx, table) as Row).create({ data: d });
+            count += 1;
+          } catch (e) {
+            if (skipDuplicates && e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') continue;
+            throw e;
+          }
+        }
+        return { count };
+      },
       deleteMany: async ({ where }: Row = {}) => {
         if (table !== 'googleOnboardingTicket') throw new Error('fake prisma: deleteMany only for the transient ticket table');
         const rows = ctx.view(table).filter((r) => matches(r, where));
@@ -611,7 +625,7 @@ export function createContactsFakePrisma(options: FakeOptions = {}) {
   };
   // Non-transactional calls autocommit.
   for (const t of TABLES) {
-    for (const op of ['create', 'update', 'delete', 'updateMany', 'deleteMany'] as const) {
+    for (const op of ['create', 'update', 'delete', 'updateMany', 'deleteMany', 'createMany'] as const) {
       const direct = prisma[t][op];
       prisma[t][op] = async (args: Row) => {
         const ctx = new Ctx();
