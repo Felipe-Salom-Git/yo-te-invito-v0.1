@@ -1,5 +1,7 @@
 # Handoff autosuficiente — M5.3 (integración comercial de la captación)
 
+> **SUPERADO:** M5.3 se ejecutó y cerró en desarrollo local (`../audits/M5_3_CIERRE.md`). El handoff vigente es [`M6_HANDOFF.md`](M6_HANDOFF.md). Este documento se conserva como referencia histórica.
+
 Para abrir una conversación nueva sin el contexto de M5.2. **M5.3 NO se inició** y requiere aprobación expresa. Estado: M5, M5.1 y **M5.2 cerradas en desarrollo local, QA de integración y de navegador pendientes, envíos (campañas y correos de confirmación) deshabilitados** ([`../audits/M5_2_CIERRE.md`](../audits/M5_2_CIERRE.md), [`../audits/M5_2_QA_STAGING_CHECKLIST.md`](../audits/M5_2_QA_STAGING_CHECKLIST.md)). Etiquetas: **[código]** verificado · **[NV]** no verificado/no ejecutado.
 
 ## 1. Dónde estás
