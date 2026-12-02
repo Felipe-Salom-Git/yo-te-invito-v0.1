@@ -266,6 +266,7 @@ model Tenant {
   notificationDeliveryLogs      NotificationDeliveryLog[]
   legalDocuments                LegalDocument[]
   scannerAccounts               ScannerAccount[]
+  marketingStaffAccounts        MarketingStaffAccount[]
   eventOccurrences              EventOccurrence[]
   ticketDateChangeRequests      TicketDateChangeRequest[]
   activityCoupons               ActivityCoupon[]
@@ -857,6 +858,10 @@ model User {
   legalAcceptances              UserLegalAcceptance[]
   scannerAccountAsScanner       ScannerAccount?  @relation("ScannerAccountScanner")
   scannerAccountsManaged        ScannerAccount[] @relation("ScannerAccountParent")
+  marketingStaffAccount         MarketingStaffAccount? @relation("MarketingStaffUser")
+  marketingStaffCreated         MarketingStaffAccount[] @relation("MarketingStaffCreatedBy")
+  marketingStaffEnabled         MarketingStaffAccount[] @relation("MarketingStaffEnabledBy")
+  marketingStaffRevoked         MarketingStaffAccount[] @relation("MarketingStaffRevokedBy")
   ticketDateChangeRequests      TicketDateChangeRequest[] @relation("TicketDateChangeRequester")
   ticketDateChangeReviews       TicketDateChangeRequest[] @relation("TicketDateChangeReviewer")
   marketingPreference           UserMarketingPreference?
@@ -2571,6 +2576,8 @@ enum AuditAction {
   BENEFIT_CREDIT_REVERSED
   BENEFIT_CREDIT_DEBITED_FOR_COURTESY
   MARKETING_USER_CREATED
+  MARKETING_USER_PASSWORD_SET
+  MARKETING_USER_DELETED
   MARKETING_USER_UPDATED
   MARKETING_USER_DEACTIVATED
   MARKETING_USER_ACTIVATED
@@ -2596,6 +2603,32 @@ model ScannerAccount {
   @@index([tenantId])
   @@index([tenantId, parentProfileType, parentProfileId])
   @@index([tenantId, parentUserId])
+}
+
+/// Internal staff account (role MARKETING), 1:1 with User. Pattern of ScannerAccount (D-MKT-8).
+/// State: ACTIVE (User.status ACTIVE, no accessRevokedAt) · SUSPENDED (User.status SUSPENDED) ·
+/// REVOKED (accessRevokedAt, permanent) · DELETED (User.status DELETED / deletedAt).
+/// `adminEnabledAt` records an ADMINISTRATIVE enablement; it is NOT proof of email ownership.
+model MarketingStaffAccount {
+  id                    String    @id @default(cuid())
+  tenantId              String
+  userId                String    @unique
+  createdByUserId       String?
+  adminEnabledAt        DateTime
+  adminEnabledByUserId  String?
+  accessRevokedAt       DateTime?
+  accessRevokedByUserId String?
+  accessRevokedReason   String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  tenant          Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user            User   @relation("MarketingStaffUser", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy       User?  @relation("MarketingStaffCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  adminEnabledBy  User?  @relation("MarketingStaffEnabledBy", fields: [adminEnabledByUserId], references: [id], onDelete: SetNull)
+  accessRevokedBy User?  @relation("MarketingStaffRevokedBy", fields: [accessRevokedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId])
 }
 
 model AuditLog {
