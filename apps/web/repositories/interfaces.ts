@@ -3649,6 +3649,8 @@ export interface MarketingContactsRepo {
   /** Eligible recipients (Email): a paginated VIEW, never a download (D-MKT-34). */
   recipients(query: MarketingContactsQuery): Promise<import('@yo-te-invito/shared').RecipientsResponse>;
   stats(): Promise<import('@yo-te-invito/shared').MarketingContactStats>;
+  /** M5.3: captation indicators of external contacts (read-only; no campaign attribution). */
+  captationStats(query: { days: number }): Promise<import('@yo-te-invito/shared').CaptationStats>;
 }
 
 /** M4-S4 — shared dynamic segments (D-MKT-33). Tenant, creator and role are derived by the server. */

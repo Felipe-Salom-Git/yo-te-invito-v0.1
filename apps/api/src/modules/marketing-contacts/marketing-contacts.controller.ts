@@ -1,8 +1,12 @@
 import { Controller, Get, Header, Param, Query, UseGuards } from '@nestjs/common';
 import {
+  captationStatsQuerySchema,
   contactFiltersSchema,
   contactPagingSchema,
   splitContactQuery,
+  type CaptationPeriodDays,
+  type CaptationStats,
+  type CaptationStatsQuery,
   type ContactDetail,
   type ContactHistoryResponse,
   type ContactListResponse,
@@ -22,6 +26,7 @@ import { MarketingGuard } from '../marketing/marketing.guard';
 import { marketingContactsErrorToHttp } from './marketing-contacts.errors';
 import { MarketingContactsService } from './marketing-contacts.service';
 import { MarketingRecipientsService } from './marketing-recipients.service';
+import { MarketingCaptationStatsService } from './marketing-captation-stats.service';
 import { MarketingStatsService } from './marketing-stats.service';
 
 /** Personal data: never stored by browsers, proxies or shared caches (D-MKT-32). */
@@ -47,6 +52,7 @@ export class MarketingContactsController {
     private readonly contacts: MarketingContactsService,
     private readonly recipients: MarketingRecipientsService,
     private readonly stats: MarketingStatsService,
+    private readonly captation: MarketingCaptationStatsService,
     private readonly limiter: RateLimiterService,
   ) {}
 
@@ -98,6 +104,19 @@ export class MarketingContactsController {
     await this.throttle(RATE_RULES.CONTACTS_STATS, ctx);
     try {
       return await this.stats.stats(ctx);
+    } catch (error) {
+      throw marketingContactsErrorToHttp(error);
+    }
+  }
+
+  /** M5.3 (D-MKT-76): captation indicators (external contacts). Same filters as the list; read-only; no attribution to campaigns. */
+  @Get('captation-stats')
+  @Header('Cache-Control', NO_STORE)
+  async captationStatsView(@CurrentMarketingContext() ctx: MarketingContext, @Query() query: Record<string, unknown>): Promise<CaptationStats> {
+    const { days } = new ZodValidationPipe(captationStatsQuerySchema).transform(query ?? {}, { type: 'query' }) as CaptationStatsQuery;
+    await this.throttle(RATE_RULES.CONTACTS_STATS, ctx);
+    try {
+      return await this.captation.stats(ctx, days as CaptationPeriodDays);
     } catch (error) {
       throw marketingContactsErrorToHttp(error);
     }

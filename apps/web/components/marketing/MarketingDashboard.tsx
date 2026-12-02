@@ -8,6 +8,7 @@ import { sourceLabel } from '@/lib/marketing/contactsView';
 import { MARKETING_NAV_GROUPS, MARKETING_SOON_LABEL } from '@/lib/marketing/marketingNavConfig';
 import { calendarDaysBefore, indicatorText } from '@/lib/marketing/segmentsView';
 import { useMarketingStats } from '@/lib/query/marketing';
+import { CaptationIndicators } from './CaptationIndicators';
 import { marketingDisplayName, useMarketingIdentity } from './MarketingIdentityContext';
 
 const tile = 'block rounded-xl border border-border p-4 transition-colors';
@@ -114,6 +115,8 @@ export function MarketingDashboard() {
           </div>
         </section>
       )}
+
+      <CaptationIndicators />
 
       <section aria-labelledby="marketing-upcoming">
         <h2 id="marketing-upcoming" className="mb-3 text-base font-semibold text-text">

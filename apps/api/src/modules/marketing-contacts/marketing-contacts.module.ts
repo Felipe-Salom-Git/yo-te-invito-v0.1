@@ -9,6 +9,7 @@ import { MarketingQuota } from './marketing-quota';
 import { MarketingRecipientsService } from './marketing-recipients.service';
 import { MarketingSegmentsController } from './marketing-segments.controller';
 import { MarketingSegmentsService } from './marketing-segments.service';
+import { MarketingCaptationStatsService } from './marketing-captation-stats.service';
 import { MarketingStatsService } from './marketing-stats.service';
 
 /**
@@ -28,6 +29,7 @@ import { MarketingStatsService } from './marketing-stats.service';
     MarketingSegmentsService,
     MarketingRecipientsService,
     MarketingStatsService,
+    MarketingCaptationStatsService,
   ],
   exports: [MarketingContactsService, ContactEligibilityBatchService, MarketingAudit],
 })

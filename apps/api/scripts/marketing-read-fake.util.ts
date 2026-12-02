@@ -123,7 +123,7 @@ export function readFacade(db: Db) {
     };
   }
 
-  const tables = ['tenant', 'user', 'marketingStaffAccount', 'scannerAccount', 'contact', 'contactIdentity', 'contactInteraction', 'consentTextVersion', 'commercialConsentEvent', 'userMarketingPreference', 'pendingConsentIntent', 'auditLog', 'marketingSegment', 'marketingEmailTemplate', 'marketingEmailTemplateVersion', 'marketingSender', 'marketingCampaign', 'marketingCampaignRecipient', 'contactConfirmationRequest'];
+  const tables = ['tenant', 'user', 'marketingStaffAccount', 'scannerAccount', 'contact', 'contactIdentity', 'contactInteraction', 'consentTextVersion', 'commercialConsentEvent', 'userMarketingPreference', 'pendingConsentIntent', 'auditLog', 'marketingSegment', 'marketingEmailTemplate', 'marketingEmailTemplateVersion', 'marketingSender', 'marketingCampaign', 'marketingCampaignRecipient', 'contactConfirmationRequest', 'contactImport'];
   const prisma: Row = { $transaction: (db.prisma as Row).$transaction };
   for (const t of tables) if ((db.prisma as Row)[t]) prisma[t] = model(t);
   return { prisma, stats };

@@ -24,5 +24,17 @@ Integrar los contactos externos de M5.2 (captados por carga manual, importación
 ## Audiencias (S2)
 `AudiencePanel` ofrece atajos editables (`AUDIENCE_PRESETS`): externos elegibles, usuarios elegibles y mixta elegible. Todos piden `eligibleEmail`, que el servidor reevalúa; el objetivo `CAPTACION` solo resalta el atajo de externos, nunca lo impone.
 
+## Indicadores de captación (S3)
+- `GET /marketing/contacts/captation-stats?days=7|30|90` (MARKETING y ADMIN, `private, no-store`, límite `CONTACTS_STATS`), servicio `MarketingCaptationStatsService`. Solo lectura; reutiliza `MarketingContactsService.resolve` con **los mismos filtros** que el listado: cada número coincide con la lista a la que enlaza.
+- Calculables: externos totales, incorporados en el período, pendientes (solicitud **vigente**), vencidas, confirmados, elegibles, convertidos en usuarios, distribución por canal (primera interacción) y por fuente declarada (no excluyente) y contadores acumulados de importaciones (solo conteos).
+- «No calculable» (nunca cero) por encima de 5.000 candidatos o 2.000 importaciones.
+- **No disponible (M7):** conversión atribuida a una campaña; aperturas, clics y exportaciones no existen. «Convertido» = contacto externo con una captura anterior a `linkedAt`.
+- Interfaz: sección «Captación de contactos externos» dentro del tablero (`CaptationIndicators`, período en `?periodo=`), sin página nueva.
+
+## Campañas de captación sobre el motor existente (S3)
+Sin motor paralelo. Verificado con `test:marketing-external-campaigns`: audiencias de externos, registrados y mixta; destinatarios por `contactId`/`identityId` sin `userId` ni cuentas nuevas; sin duplicados; saludo con nombre y respaldo sin nombre; baja por enlace propia; reevaluación antes de cada intento; reenvío manual; el objetivo no cambia la audiencia; sin tracking.
+
+**Limitación conocida H-12:** para un contacto externo sin cuenta, la baja por enlace marca al destinatario pero **no escribe `REVOKED` en el libro** (`RecipientUnsubscribeService` solo revoca con cuenta vinculada). La guarda previa a cada intento lo protege (`UNSUBSCRIBED_LINK`), pero el libro y las estimaciones lo siguen contando como elegible. Corrección propuesta (requiere aprobación: toca consentimiento): registrar la revocación con `ConsentService.revokeConsent` (actor titular, origen enlace de baja) cuando no hay cuenta.
+
 ## Pruebas
-`test:marketing-population` (backend, doble de Prisma), `test:web-marketing-campaigns`, `test:web-marketing-contacts`, `test:web-marketing-editor`. Unitarias: **NO EJECUTADO** contra PostgreSQL, Redis, BullMQ, SMTP, HTTP ni navegador.
+`test:marketing-population`, `test:marketing-external-campaigns` (backend, doble de Prisma), `test:web-marketing-campaigns`, `test:web-marketing-contacts`, `test:web-marketing-editor`, `test:web-marketing-captation`. Unitarias: **NO EJECUTADO** contra PostgreSQL, Redis, BullMQ, SMTP, HTTP ni navegador.

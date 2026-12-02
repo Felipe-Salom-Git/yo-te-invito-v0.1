@@ -117,4 +117,19 @@ assert(/userId/.test(hooks) && !/marketingKeys\.contacts\(\s*'/.test(hooks), 'ev
 const repo = strip(readFileSync(join(root, 'repositories', 'ApiRepository.ts'), 'utf8'));
 assert(/postFormData\('\/marketing\/contact-imports\/validate'/.test(repo) && /postFormData\('\/marketing\/contact-imports\/confirm'/.test(repo), 'imports go through the repository as multipart');
 
+// ---------------------------------------------------------------- M5.3-S3: captation indicators (D-MKT-76)
+import { contactFiltersSchema } from '@yo-te-invito/shared';
+import { CAMPAIGN_ATTRIBUTION_NOTE, PERIOD_OPTIONS, captationLinks, importTotalsLines, parsePeriod } from './captationStatsView';
+{
+  const links = captationLinks({ period: { days: 30, from: '2026-11-02' } });
+  const parse = (href: string) => contactFiltersSchema.safeParse(Object.fromEntries(new URL(href, 'http://x').searchParams.entries()));
+  assert(Object.values(links).every((h) => h.startsWith('/marketing/contactos?') && parse(h).success), 'every indicator links to the contacts list with filters the shared contract accepts');
+  assert(links.pending.includes('confirmation=PENDING') && links.expired.includes('confirmation=EXPIRED') && links.converted.includes('population=CONVERTED') && links.incorporated.includes('createdFrom=2026-11-02'), 'each tile uses the same filters as the server computation');
+  assert(parsePeriod('7') === 7 && parsePeriod('90') === 90 && parsePeriod('30') === 30 && parsePeriod('1') === 30 && parsePeriod(null) === 30 && PERIOD_OPTIONS.length === 3, 'the period is limited to the offered options (default 30 days)');
+  assert(importTotalsLines({ imports: 1, totalRows: 10, created: 6, matched: 2, duplicatesInFile: 1, invalid: 1, conflicts: 0, suppressed: 0, skipped: 0 }).length === 9, 'import counters are listed one by one (counts only)');
+  assert(/no es una conversi/i.test(CAMPAIGN_ATTRIBUTION_NOTE), 'the dashboard states that a conversion is not attributed to a campaign');
+  const src = readFileSync(join(__dirname, '..', '..', 'components', 'marketing', 'CaptationIndicators.tsx'), 'utf8');
+  assert(!/(^|[^a-zA-Z])fetch\(|localStorage|dangerouslySetInnerHTML/.test(src) && !/aperturas|clics|exportar|descargar/i.test(src), 'the indicators component has no direct fetch, storage, export, opens or clicks');
+}
+
 console.log('\nALL MARKETING CAPTATION UI ASSERTIONS PASSED (pure logic and source scan; rendering and browser NOT executed)');

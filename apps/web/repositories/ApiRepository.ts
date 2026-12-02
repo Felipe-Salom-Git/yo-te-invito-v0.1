@@ -1723,6 +1723,7 @@ export class ApiRepository implements Repositories {
         this.client.get(`/marketing/contacts/${encodeURIComponent(contactId)}/interactions`, query),
       recipients: async (query) => this.client.get('/marketing/contacts/recipients', query),
       stats: async () => this.client.get('/marketing/contacts/stats'),
+      captationStats: async (query) => this.client.get('/marketing/contacts/captation-stats', query),
     },
     segments: {
       list: async () => this.client.get('/marketing/segments'),

@@ -68,6 +68,18 @@ export function useMarketingContactHistory(userId: string, contactId: string, pa
 
 // ───────────────────────────── M4-S4: dashboard, recipients, segments ─────────────────────────────
 
+/** M5.3 captation indicators; keyed by user and period. Not refetched on focus (rate limited endpoint). */
+export function useCaptationStats(userId: string, days: number) {
+  const repos = useRepositories();
+  return useQuery({
+    queryKey: marketingKeys.captationStats(userId, days),
+    queryFn: () => repos.marketing.contacts.captationStats({ days }),
+    retry: false,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  });
+}
+
 /** Real indicators (computed by the server from stored data). Not refetched on focus: the endpoint is rate limited. */
 export function useMarketingStats(userId: string) {
   const repos = useRepositories();
