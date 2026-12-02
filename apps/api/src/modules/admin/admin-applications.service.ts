@@ -3,6 +3,7 @@ import {
   NotFoundException,
   ConflictException,
 } from '@nestjs/common';
+import { Role } from '@yo-te-invito/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 
 @Injectable()
@@ -43,6 +44,14 @@ export class AdminApplicationsService {
 
     let user;
     if (existingUser) {
+      // Never overwrite an internal MARKETING account through a commercial role application (D-MKT-5).
+      // Nunca pisar una cuenta interna MARKETING con una solicitud de rol comercial.
+      if ((existingUser.role as string) === Role.MARKETING) {
+        throw new ConflictException({
+          code: 'CONFLICT',
+          message: 'Internal marketing accounts cannot receive commercial roles',
+        });
+      }
       if (
         existingUser.role === 'PRODUCER_OWNER' ||
         existingUser.role === 'GASTRO_OWNER' ||

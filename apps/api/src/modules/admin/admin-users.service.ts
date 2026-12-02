@@ -162,6 +162,15 @@ export class AdminUsersService {
         message: 'Cannot demote your own admin account',
       });
     }
+    // MARKETING is provisioned/revoked only through dedicated audited endpoints (D-MKT-5): the generic
+    // role change must neither assign it nor silently modify an existing MARKETING account.
+    // MARKETING se gestiona solo por endpoints dedicados y auditados: el cambio genérico no lo asigna ni lo modifica.
+    if ((user.role as string) === Role.MARKETING || (body.role as string) === Role.MARKETING) {
+      throw new ForbiddenException({
+        code: ErrorCode.FORBIDDEN,
+        message: 'Marketing accounts must be managed via dedicated marketing endpoints',
+      });
+    }
     if (user.role === Role.SCANNER || body.role === Role.SCANNER) {
       throw new ForbiddenException({
         code: ErrorCode.FORBIDDEN,

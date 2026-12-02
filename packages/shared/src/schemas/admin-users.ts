@@ -12,6 +12,13 @@ const adminRoleSchema = z.enum([
   Role.USER,
 ]);
 
+/**
+ * Roles accepted when FILTERING the users list. MARKETING is filterable but NOT assignable:
+ * it is never part of `adminRoleSchema` (generic role change) — see D-MKT-5.
+ * Roles aceptados al FILTRAR el listado. MARKETING se puede filtrar pero NO asignar por el cambio genérico.
+ */
+const adminUserRoleFilterSchema = z.union([adminRoleSchema, z.literal(Role.MARKETING)]);
+
 export const adminUserProfileSummarySchema = z
   .object({
     id: z.string(),
@@ -28,7 +35,7 @@ export const adminUsersListQuerySchema = z
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(20),
     q: z.string().max(200).optional(),
-    role: adminRoleSchema.optional(),
+    role: adminUserRoleFilterSchema.optional(),
     emailVerified: z.coerce.boolean().optional(),
     createdFrom: z.string().datetime().optional(),
     createdTo: z.string().datetime().optional(),

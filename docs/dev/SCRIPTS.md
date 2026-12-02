@@ -42,6 +42,7 @@
 | `pnpm --filter api run test:getnet-webhook` | No | Helpers webhook Getnet |
 | `pnpm --filter api run test:getnet-auth` | Bajo | OAuth Getnet (red) |
 | `pnpm --filter api run test:order-fulfillment` | No | Helpers fulfill idempotente |
+| `pnpm --filter api run test:marketing-access` | No | Unitaria con mocks: matriz de roles, guard de Marketing, revocación (sin DB ni HTTP) |
 | `pnpm --filter api run test:referral-*` | No | Util % / propuestas / solicitudes pago |
 | `pnpm --filter api run smoke:cleanup` | Medio | Artefactos smoke |
 | `pnpm e2e:portal` / `e2e:notifications` | Bajo* | E2E UI |

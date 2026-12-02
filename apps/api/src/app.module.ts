@@ -32,6 +32,7 @@ import { GeoModule } from './modules/geo/geo.module';
 import { ActivityCouponsModule } from './modules/activity-coupons/activity-coupons.module';
 import { MarketingPreferencesModule } from './modules/marketing-preferences/marketing-preferences.module';
 import { AdminCampaignsModule } from './modules/admin-campaigns/admin-campaigns.module';
+import { MarketingModule } from './modules/marketing/marketing.module';
 import { BenefitAgreementsModule } from './modules/benefit-agreements/benefit-agreements.module';
 import { BenefitSettlementsModule } from './modules/benefit-settlements/benefit-settlements.module';
 import { CourtesyCreditLedgerModule } from './modules/courtesy-credit-ledger/courtesy-credit-ledger.module';
@@ -71,6 +72,7 @@ import { CourtesyCreditLedgerModule } from './modules/courtesy-credit-ledger/cou
     ActivityCouponsModule,
     MarketingPreferencesModule,
     AdminCampaignsModule,
+    MarketingModule,
     BenefitAgreementsModule,
     BenefitSettlementsModule,
     CourtesyCreditLedgerModule,

@@ -112,6 +112,7 @@ export * from './schemas/admin-gastro';
 export * from './schemas/user-portal';
 export * from './schemas/marketing-preferences';
 export * from './schemas/admin-campaigns';
+export * from './schemas/marketing';
 export * from './money/benefit-money';
 export * from './benefit-commercial-agreements';
 export * from './schemas/benefit-commercial-agreements';
