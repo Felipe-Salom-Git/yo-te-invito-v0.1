@@ -269,6 +269,9 @@ model Tenant {
   marketingStaffAccounts        MarketingStaffAccount[]
   contacts                      Contact[]
   marketingSegments             MarketingSegment[]
+  marketingEmailTemplates       MarketingEmailTemplate[]
+  marketingSenders              MarketingSender[]
+  marketingCampaigns            MarketingCampaign[]
   consentTextVersions           ConsentTextVersion[]
   pendingConsentIntents         PendingConsentIntent[]
   googleOnboardingTickets       GoogleOnboardingTicket[]
@@ -2605,6 +2608,21 @@ enum AuditAction {
   MARKETING_SEGMENT_CREATED
   MARKETING_SEGMENT_UPDATED
   MARKETING_SEGMENT_DELETED
+  MARKETING_CAMPAIGN_CREATED
+  MARKETING_CAMPAIGN_UPDATED
+  MARKETING_CAMPAIGN_DUPLICATED
+  MARKETING_CAMPAIGN_CONFIRMED
+  MARKETING_CAMPAIGN_CONFIRMATION_INVALIDATED
+  MARKETING_CAMPAIGN_CANCELLED
+  MARKETING_CAMPAIGN_STOPPED
+  MARKETING_CAMPAIGN_STARTED
+  MARKETING_CAMPAIGN_COMPLETED
+  MARKETING_CAMPAIGN_RESEND_REQUESTED
+  MARKETING_TEMPLATE_CREATED
+  MARKETING_TEMPLATE_UPDATED
+  MARKETING_TEMPLATE_ARCHIVED
+  MARKETING_SENDER_CREATED
+  MARKETING_SENDER_UPDATED
 }
 
 /// Scanner user bound to one parent commercial account (tenant-scoped).
@@ -3164,6 +3182,7 @@ model Contact {
   identities   ContactIdentity[]
   interactions ContactInteraction[]
   commercialConsentEvents CommercialConsentEvent[]
+  marketingCampaignRecipients MarketingCampaignRecipient[]
 
   @@unique([id, tenantId])
   @@index([tenantId, createdAt])
@@ -3191,6 +3210,7 @@ model ContactIdentity {
 
   contact Contact @relation(fields: [contactId, tenantId], references: [id, tenantId], onDelete: Restrict)
   commercialConsentEvents CommercialConsentEvent[]
+  marketingCampaignRecipients MarketingCampaignRecipient[]
 
   @@unique([id, contactId, tenantId, type])
   @@unique([tenantId, emailUniqueKey])
@@ -3404,4 +3424,217 @@ model MarketingSegment {
 
 enum MarketingSegmentVisibility {
   TENANT
+}
+
+// ---------------------------------------------------------------------------
+// M5-S3 — Campañas Email de Marketing (D-MKT-39..47; plan: docs/audits/M5_S1_PLAN.md). Migración 20261202180000_marketing_campaigns.
+// MARKETING crea y ejecuta sus campañas (ADMIN solo supervisa). Contenido y filtros congelados al confirmar (inmutables).
+// Sin FK hacia User: el creador y quien confirma se guardan como instantánea (id + nombre), como en M4. Los CHECK y los
+// triggers de la migración viven solo en SQL.
+// ---------------------------------------------------------------------------
+
+enum MarketingCampaignStatus {
+  DRAFT
+  SCHEDULED
+  PREPARING
+  SENDING
+  COMPLETED
+  PARTIAL
+  FAILED
+  CANCELLED
+  SCHEDULE_MISSED
+}
+
+enum MarketingRecipientStatus {
+  PENDING
+  SENDING
+  SENT
+  SKIPPED
+  FAILED
+  UNCERTAIN
+  CANCELLED
+}
+
+enum MarketingTemplateStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum MarketingSenderStatus {
+  ACTIVE
+  DISABLED
+}
+
+/// Plantilla reutilizable (bloques). El contenido vive en versiones inmutables.
+model MarketingEmailTemplate {
+  id              String                  @id @default(cuid())
+  tenantId        String
+  name            String                  @db.VarChar(120)
+  /// Nombre normalizado mientras la plantilla está activa; NULL al archivarla. Único por tenant.
+  activeNameKey   String?                 @db.VarChar(120)
+  status          MarketingTemplateStatus @default(ACTIVE)
+  currentVersion  Int                     @default(1)
+  createdByUserId String?
+  createdByName   String?                 @db.VarChar(120)
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+  archivedAt      DateTime?
+
+  tenant    Tenant                          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  versions  MarketingEmailTemplateVersion[]
+  campaigns MarketingCampaign[]
+
+  @@unique([id, tenantId])
+  @@unique([tenantId, activeNameKey])
+  @@index([tenantId, status])
+}
+
+/// Versión inmutable de una plantilla (trigger en SQL).
+model MarketingEmailTemplateVersion {
+  id              String   @id @default(cuid())
+  tenantId        String
+  templateId      String
+  version         Int
+  defaultSubject  String   @db.VarChar(200)
+  blocks          Json
+  schemaVersion   Int      @default(1)
+  contentHash     String   @db.VarChar(64)
+  createdByUserId String?
+  createdAt       DateTime @default(now())
+
+  template MarketingEmailTemplate @relation(fields: [templateId, tenantId], references: [id, tenantId], onDelete: Restrict)
+
+  @@unique([templateId, version])
+  @@index([tenantId, templateId])
+}
+
+/// Remitente autorizado (lo gestiona ADMIN; la dirección debe estar en la lista del servidor).
+model MarketingSender {
+  id              String                @id @default(cuid())
+  tenantId        String
+  name            String                @db.VarChar(120)
+  fromName        String                @db.VarChar(120)
+  fromAddress     String                @db.VarChar(254)
+  replyTo         String?               @db.VarChar(254)
+  status          MarketingSenderStatus @default(ACTIVE)
+  createdByUserId String?
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  tenant    Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  campaigns MarketingCampaign[]
+
+  @@unique([id, tenantId])
+  @@unique([tenantId, fromAddress])
+  @@index([tenantId, status])
+}
+
+model MarketingCampaign {
+  id                      String                  @id @default(cuid())
+  tenantId                String
+  name                    String                  @db.VarChar(120)
+  status                  MarketingCampaignStatus @default(DRAFT)
+  createdByUserId         String?
+  createdByName           String?                 @db.VarChar(120)
+  // --- borrador editable ---
+  senderId                String?
+  subject                 String                  @default("") @db.VarChar(200)
+  preheader               String?                 @db.VarChar(200)
+  blocks                  Json
+  schemaVersion           Int                     @default(1)
+  templateId              String?
+  templateVersion         Int?
+  /// Referencia al segmento usado (sin FK: el segmento puede eliminarse; `segmentRef` conserva su nombre y versión).
+  segmentId               String?
+  filters                 Json
+  filtersVersion          Int                     @default(1)
+  timezone                String                  @default("America/Argentina/Buenos_Aires") @db.VarChar(64)
+  scheduledAt             DateTime?
+  // --- confirmación explícita de quien envía (D-MKT-40) ---
+  confirmedAt             DateTime?
+  confirmedByUserId       String?
+  confirmedByName         String?                 @db.VarChar(120)
+  frozenContent           Json?
+  contentHash             String?                 @db.VarChar(64)
+  frozenFilters           Json?
+  filtersHash             String?                 @db.VarChar(64)
+  segmentRef              Json?
+  senderSnapshot          Json?
+  confirmationSummary     Json?
+  // --- ejecución ---
+  startedAt               DateTime?
+  preparedAt              DateTime?
+  completedAt             DateTime?
+  cancelRequestedAt       DateTime?
+  cancelRequestedByUserId String?
+  cancelRequestedByRole   String?                 @db.VarChar(20)
+  blockedReason           String?                 @db.VarChar(60)
+  leaseOwner              String?                 @db.VarChar(80)
+  leaseUntil              DateTime?
+  matchingCount           Int?
+  eligibleCount           Int?
+  excludedCount           Int?
+  excludedReasons         Json?
+  duplicatedFromId        String?
+  archivedAt              DateTime?
+  createdAt               DateTime                @default(now())
+  updatedAt               DateTime                @updatedAt
+
+  tenant     Tenant                       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  sender     MarketingSender?             @relation(fields: [senderId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  template   MarketingEmailTemplate?      @relation(fields: [templateId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  recipients MarketingCampaignRecipient[]
+
+  @@unique([id, tenantId])
+  @@index([tenantId, status])
+  @@index([tenantId, createdAt])
+  @@index([status, scheduledAt])
+  @@index([tenantId, scheduledAt])
+}
+
+/// Destinatario materializado al iniciar la campaña. Ligado a la identidad concreta; sin copia del email.
+model MarketingCampaignRecipient {
+  id                   String                   @id @default(cuid())
+  tenantId             String
+  campaignId           String
+  contactId            String
+  identityId           String
+  identityType         ContactIdentityType      @default(EMAIL)
+  /// sha-256 del email normalizado al materializar: un cambio de dirección invalida al destinatario.
+  identityFingerprint  String                   @db.VarChar(64)
+  /// Email enmascarado (j***@dominio.com) para resultados; nunca el valor completo.
+  targetHint           String                   @db.VarChar(120)
+  status               MarketingRecipientStatus @default(PENDING)
+  skipReason           String?                  @db.VarChar(60)
+  failureCode          String?                  @db.VarChar(60)
+  attempts             Int                      @default(0)
+  lastAttemptAt        DateTime?
+  nextAttemptAt        DateTime?
+  /// Último resultado conocido (ACCEPTED, TEMPORARY, PERMANENT_RECIPIENT, PERMANENT_PROVIDER, UNCERTAIN, INTERRUPTED).
+  lastResult           String?                  @db.VarChar(40)
+  providerMessageId    String?                  @db.VarChar(255)
+  /// Parte local estable del Message-ID (reutilizada en los reintentos; no garantiza deduplicación).
+  messageKey           String                   @db.VarChar(64)
+  claimedUntil         DateTime?
+  sentAt               DateTime?
+  /// sha-256 del token de baja (el token se deriva por HMAC y NO se guarda).
+  unsubscribeTokenHash String                   @db.VarChar(64)
+  unsubscribedAt       DateTime?
+  resendCount          Int                      @default(0)
+  lastResendRequestKey String?                  @db.VarChar(64)
+  lastResendAt         DateTime?
+  createdAt            DateTime                 @default(now())
+  updatedAt            DateTime                 @updatedAt
+
+  campaign MarketingCampaign @relation(fields: [campaignId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  contact  Contact           @relation(fields: [contactId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  identity ContactIdentity   @relation(fields: [identityId, contactId, tenantId, identityType], references: [id, contactId, tenantId, type], onDelete: Restrict)
+
+  @@unique([campaignId, contactId])
+  @@unique([messageKey])
+  @@unique([unsubscribeTokenHash])
+  @@index([tenantId, campaignId, status])
+  @@index([status, nextAttemptAt])
+  @@index([contactId])
+  @@index([identityId])
 }

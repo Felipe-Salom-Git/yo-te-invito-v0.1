@@ -17,9 +17,9 @@ import { createHash } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 
 type Row = Record<string, any>;
-export type Table = 'tenant' | 'user' | 'marketingStaffAccount' | 'scannerAccount' | 'contact' | 'contactIdentity' | 'contactInteraction' | 'consentTextVersion' | 'commercialConsentEvent' | 'userMarketingPreference' | 'pendingConsentIntent' | 'googleOnboardingTicket' | 'auditLog' | 'marketingSegment';
+export type Table = 'tenant' | 'user' | 'marketingStaffAccount' | 'scannerAccount' | 'contact' | 'contactIdentity' | 'contactInteraction' | 'consentTextVersion' | 'commercialConsentEvent' | 'userMarketingPreference' | 'pendingConsentIntent' | 'googleOnboardingTicket' | 'auditLog' | 'marketingSegment' | 'marketingEmailTemplate' | 'marketingEmailTemplateVersion' | 'marketingSender' | 'marketingCampaign' | 'marketingCampaignRecipient';
 
-const TABLES: Table[] = ['tenant', 'user', 'marketingStaffAccount', 'scannerAccount', 'contact', 'contactIdentity', 'contactInteraction', 'consentTextVersion', 'commercialConsentEvent', 'userMarketingPreference', 'pendingConsentIntent', 'googleOnboardingTicket', 'auditLog', 'marketingSegment'];
+const TABLES: Table[] = ['tenant', 'user', 'marketingStaffAccount', 'scannerAccount', 'contact', 'contactIdentity', 'contactInteraction', 'consentTextVersion', 'commercialConsentEvent', 'userMarketingPreference', 'pendingConsentIntent', 'googleOnboardingTicket', 'auditLog', 'marketingSegment', 'marketingEmailTemplate', 'marketingEmailTemplateVersion', 'marketingSender', 'marketingCampaign', 'marketingCampaignRecipient'];
 
 function matchValue(actual: unknown, cond: unknown): boolean {
   if (cond !== null && typeof cond === 'object' && !(cond instanceof Date)) {
@@ -33,7 +33,15 @@ function matchValue(actual: unknown, cond: unknown): boolean {
     if ('lte' in c) return actual != null && cmp(actual) <= cmp(c.lte);
     throw new Error(`fake prisma: unsupported condition ${JSON.stringify(cond)}`);
   }
+  if (actual instanceof Date && cond instanceof Date) return actual.getTime() === cond.getTime();
   return (actual ?? null) === (cond ?? null);
+}
+
+/** Prisma.DbNull / JsonNull are written as SQL NULL. */
+function normalizeData(data: Row): Row {
+  const out: Row = {};
+  for (const [k, v] of Object.entries(data)) out[k] = v === Prisma.DbNull || v === Prisma.JsonNull ? null : v;
+  return out;
 }
 
 function matches(row: Row, where: Row = {}): boolean {
@@ -73,6 +81,14 @@ function uniqueKeys(table: Table, r: Row): Array<[string, string[]]> {
   }
   if (table === 'contactInteraction') add('request', ['tenantId', 'sourceChannel', 'requestKey']);
   if (table === 'marketingSegment') add('activeName', ['tenantId', 'activeNameKey']);
+  if (table === 'marketingEmailTemplate') add('activeName', ['tenantId', 'activeNameKey']);
+  if (table === 'marketingEmailTemplateVersion') add('version', ['templateId', 'version']);
+  if (table === 'marketingSender') add('address', ['tenantId', 'fromAddress']);
+  if (table === 'marketingCampaignRecipient') {
+    add('contact', ['campaignId', 'contactId']);
+    add('messageKey', ['messageKey']);
+    add('unsubscribeTokenHash', ['unsubscribeTokenHash']);
+  }
   if (table === 'consentTextVersion') add('version', ['tenantId', 'channel', 'purpose', 'version']);
   if (table === 'commercialConsentEvent') {
     add('request', ['tenantId', 'sourceChannel', 'requestKey']);
@@ -88,6 +104,27 @@ function checkRow(table: Table, r: Row) {
   const fail = (name: string): never => {
     throw new Error(`CHECK violation: ${name}`);
   };
+  if (table === 'marketingCampaign') {
+    // MarketingCampaign_rules_check
+    if (r.name.trim().length < 1 || r.name.length > 120 || r.subject.length > 200) fail('MarketingCampaign_rules_check');
+    if (!Array.isArray(r.blocks) || typeof r.filters !== 'object' || r.filters === null || Array.isArray(r.filters)) fail('MarketingCampaign_rules_check');
+    if (!['DRAFT', 'CANCELLED'].includes(r.status)) {
+      const need = ['confirmedAt', 'confirmedByUserId', 'scheduledAt', 'senderId', 'frozenContent', 'contentHash', 'frozenFilters', 'filtersHash', 'senderSnapshot'];
+      if (need.some((k) => r[k] === null || r[k] === undefined)) fail('MarketingCampaign_rules_check');
+    }
+    if (r.status === 'DRAFT' && ['confirmedAt', 'frozenContent', 'contentHash', 'frozenFilters', 'filtersHash'].some((k) => r[k] !== null)) fail('MarketingCampaign_rules_check');
+  }
+  if (table === 'marketingCampaignRecipient') {
+    // MarketingCampaignRecipient_rules_check
+    if (r.identityType !== 'EMAIL' || !/^[0-9a-f]{64}$/.test(r.identityFingerprint) || !/^[0-9a-f]{64}$/.test(r.unsubscribeTokenHash)) fail('MarketingCampaignRecipient_rules_check');
+    if (r.attempts < 0 || r.resendCount < 0 || r.resendCount > 5) fail('MarketingCampaignRecipient_rules_check');
+    if (r.status === 'SENT' && !r.sentAt) fail('MarketingCampaignRecipient_rules_check');
+    if (r.status === 'SENDING' && !r.claimedUntil) fail('MarketingCampaignRecipient_rules_check');
+  }
+  if (table === 'marketingEmailTemplate') {
+    const live = r.status === 'ACTIVE';
+    if (live !== (r.activeNameKey !== null) || live !== (r.archivedAt === null)) fail('MarketingEmailTemplate_rules_check');
+  }
   if (table === 'marketingSegment') {
     // MarketingSegment_rules_check
     if (r.name.trim().length < 1 || r.name.length > 120 || r.filtersVersion < 1) fail('MarketingSegment_rules_check');
@@ -227,6 +264,22 @@ const DEFAULTS: Record<string, () => Row> = {
   marketingSegment: () => ({
     activeNameKey: null, description: null, filtersVersion: 1, visibility: 'TENANT', createdByUserId: null, createdByName: null,
     updatedByUserId: null, deletedByUserId: null, deletedAt: null,
+  }),
+  marketingEmailTemplate: () => ({ activeNameKey: null, status: 'ACTIVE', currentVersion: 1, createdByUserId: null, createdByName: null, archivedAt: null }),
+  marketingEmailTemplateVersion: () => ({ schemaVersion: 1, createdByUserId: null }),
+  marketingSender: () => ({ replyTo: null, status: 'ACTIVE', createdByUserId: null }),
+  marketingCampaign: () => ({
+    status: 'DRAFT', createdByUserId: null, createdByName: null, senderId: null, subject: '', preheader: null, schemaVersion: 1, templateId: null,
+    templateVersion: null, segmentId: null, filtersVersion: 1, timezone: 'America/Argentina/Buenos_Aires', scheduledAt: null, confirmedAt: null,
+    confirmedByUserId: null, confirmedByName: null, frozenContent: null, contentHash: null, frozenFilters: null, filtersHash: null, segmentRef: null,
+    senderSnapshot: null, confirmationSummary: null, startedAt: null, preparedAt: null, completedAt: null, cancelRequestedAt: null,
+    cancelRequestedByUserId: null, cancelRequestedByRole: null, blockedReason: null, leaseOwner: null, leaseUntil: null, matchingCount: null,
+    eligibleCount: null, excludedCount: null, excludedReasons: null, duplicatedFromId: null, archivedAt: null,
+  }),
+  marketingCampaignRecipient: () => ({
+    identityType: 'EMAIL', status: 'PENDING', skipReason: null, failureCode: null, attempts: 0, lastAttemptAt: null, nextAttemptAt: null,
+    lastResult: null, providerMessageId: null, claimedUntil: null, sentAt: null, unsubscribedAt: null, resendCount: 0,
+    lastResendRequestKey: null, lastResendAt: null,
   }),
   commercialConsentEvent: () => ({
     actorUserId: null, userId: null, subjectProof: null, reasonCode: null, sourceEntityType: null, sourceEntityId: null,
@@ -402,6 +455,21 @@ export function createContactsFakePrisma(options: FakeOptions = {}) {
 
   /** BEFORE UPDATE/DELETE triggers: text versions are immutable; the ledger only admits authorized anonymization. */
   function updateGuard(table: Table, before: Row, after: Row) {
+    if (table === 'marketingEmailTemplateVersion') throw new Error('TRIGGER violation: MarketingEmailTemplateVersion is immutable');
+    if (table === 'marketingCampaign') {
+      if (after.tenantId !== before.tenantId) throw new Error('TRIGGER violation: MarketingCampaign.tenantId is immutable');
+      const frozen = ['frozenContent', 'contentHash', 'frozenFilters', 'filtersHash', 'senderSnapshot', 'segmentRef', 'confirmedAt', 'confirmedByUserId'];
+      if (before.status !== 'DRAFT' && after.status !== 'DRAFT' && frozen.some((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k]))) {
+        throw new Error('TRIGGER violation: MarketingCampaign frozen content is immutable once confirmed');
+      }
+      if (after.status === 'DRAFT' && before.startedAt !== null) throw new Error('TRIGGER violation: MarketingCampaign cannot return to DRAFT after it started');
+    }
+    if (table === 'marketingCampaignRecipient') {
+      for (const k of ['campaignId', 'contactId', 'identityId', 'tenantId', 'unsubscribeTokenHash', 'identityFingerprint', 'messageKey']) {
+        if (before[k] !== after[k]) throw new Error('TRIGGER violation: MarketingCampaignRecipient identity and keys are immutable');
+      }
+      if (before.status === 'SENT' && after.status !== 'SENT') throw new Error('TRIGGER violation: A recipient accepted by the provider cannot change status');
+    }
     if (table === 'consentTextVersion') throw new Error('TRIGGER violation: ConsentTextVersion is immutable (UPDATE not allowed)');
     if (table === 'pendingConsentIntent') {
       if (before.status !== 'PENDING') throw new Error('TRIGGER violation: PendingConsentIntent is already resolved (immutable)');
@@ -455,7 +523,7 @@ export function createContactsFakePrisma(options: FakeOptions = {}) {
       create: async ({ data }: Row) => {
         await jitter();
         if (table === 'contactInteraction' && state.failInteractionCreate) throw new Error('injected interaction failure');
-        const row: Row = { ...DEFAULTS[table](), ...data };
+        const row: Row = { ...DEFAULTS[table](), ...normalizeData(data) };
         row.id = row.id ?? `${table}-${++state.seq}`;
         row.createdAt = row.createdAt ?? new Date();
         row.updatedAt = new Date();
@@ -470,7 +538,7 @@ export function createContactsFakePrisma(options: FakeOptions = {}) {
         await jitter();
         const current = ctx.find(table, where.id);
         if (!current) throw new Error(`update: ${table} ${where.id} not found`);
-        const next: Row = { ...current, ...data, updatedAt: current.updatedAt };
+        const next: Row = { ...current, ...normalizeData(data), updatedAt: current.updatedAt };
         updateGuard(table, current, next);
         next.updatedAt = new Date();
         fkCheck(ctx, table, next);
@@ -483,7 +551,7 @@ export function createContactsFakePrisma(options: FakeOptions = {}) {
         await jitter();
         let count = 0;
         for (const current of ctx.view(table).filter((r) => matches(r, where))) {
-          const next: Row = { ...current, ...data, updatedAt: current.updatedAt };
+          const next: Row = { ...current, ...normalizeData(data), updatedAt: current.updatedAt };
           updateGuard(table, current, next);
           next.updatedAt = new Date();
           fkCheck(ctx, table, next);

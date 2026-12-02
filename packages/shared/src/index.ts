@@ -153,3 +153,4 @@ export * from './app-update';
 export * from './contacts';
 export * from './consent';
 export * from './marketing';
+export * from './marketing-campaigns';

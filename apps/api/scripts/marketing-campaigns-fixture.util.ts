@@ -1,0 +1,92 @@
+/**
+ * M5 test fixture: the campaign services on the in-memory Prisma of M2–M4 (NOT PostgreSQL), a limiter with the in-memory store
+ * (NOT Redis) and a stub of the platform content. Shared by the S3, S4 and S5 tests.
+ */
+import { BadRequestException } from '@nestjs/common';
+import { MemoryRateLimitStore } from '../src/common/rate-limit/memory-rate-limit.store';
+import { RateLimiterService } from '../src/common/rate-limit/rate-limiter.service';
+import { CampaignAudienceEstimateService } from '../src/modules/marketing-campaigns/campaign-audience-estimate.service';
+import { CampaignCancelService } from '../src/modules/marketing-campaigns/campaign-cancel.service';
+import { CampaignConfigService } from '../src/modules/marketing-campaigns/campaign-config';
+import { CampaignConfirmationService } from '../src/modules/marketing-campaigns/campaign-confirmation.service';
+import { MarketingCampaignsService } from '../src/modules/marketing-campaigns/marketing-campaigns.service';
+import { MarketingSendersService } from '../src/modules/marketing-campaigns/marketing-senders.service';
+import { MarketingTemplatesService } from '../src/modules/marketing-campaigns/marketing-templates.service';
+import { PublicationResolverService } from '../src/modules/marketing-campaigns/publication-resolver.service';
+import { ContactEligibilityBatchService } from '../src/modules/marketing-contacts/contact-eligibility-batch.service';
+import { MarketingAudit } from '../src/modules/marketing-contacts/marketing-audit';
+import { MarketingContactsService } from '../src/modules/marketing-contacts/marketing-contacts.service';
+import { setup, withText } from './consent-fixture.util';
+import { readFacade } from './marketing-read-fake.util';
+
+export const SENDER_ADDRESS = 'news@yoteinvito.test';
+export const OPEN_ENV: Record<string, string> = {
+  MARKETING_EMAIL_SENDING_ENABLED: 'true',
+  MARKETING_EMAIL_DAILY_BUDGET: '100',
+  MARKETING_ALLOWED_SENDER_ADDRESSES: `${SENDER_ADDRESS}, other@yoteinvito.test`,
+  MARKETING_UNSUBSCRIBE_SECRET: 'unit-test-secret-unit-test-secret-0123456789',
+  WEB_APP_URL: 'https://app.yoteinvito.test',
+  MARKETING_ALLOWED_IMAGE_HOSTS: 'img.yoteinvito.test',
+};
+
+export const mk = (userId: string, role: 'ADMIN' | 'MARKETING', tenantId = 't1') => ({ userId, tenantId, role, email: null, firstName: userId.toUpperCase(), lastName: 'Test' }) as never;
+export const MKT = mk('mkt', 'MARKETING');
+export const MKT2 = mk('mkt2', 'MARKETING');
+export const ADMIN = mk('admin', 'ADMIN');
+export const OTHER_ADMIN = mk('other-admin', 'ADMIN', 't2');
+export const OTHER_MKT = mk('other-mkt', 'MARKETING', 't2');
+
+/** Stub of the platform content (public, approved content of a tenant). */
+export class FakeContent {
+  items = new Map<string, { title: string; imageUrl: string | null; benefit: string | null }>();
+  add(contentType: string, id: string, v: { title: string; imageUrl?: string | null; benefit?: string | null }) {
+    this.items.set(`${contentType}:${id}`, { title: v.title, imageUrl: v.imageUrl ?? null, benefit: v.benefit ?? null });
+  }
+  remove(contentType: string, id: string) {
+    this.items.delete(`${contentType}:${id}`);
+  }
+  async resolveEligible(_tenantId: string, contentType: string, contentId: string) {
+    const it = this.items.get(`${contentType}:${contentId}`);
+    if (!it) throw new BadRequestException({ code: 'CAMPAIGN_CONTENT_NOT_ELIGIBLE' });
+    return { contentType, contentId, ...it, canonicalUrl: `https://app.yoteinvito.test/p/${contentType}/${contentId}` };
+  }
+  async listPicker() {
+    return [...this.items.entries()].map(([k, v]) => ({ id: k.split(':')[1], title: v.title, benefit: v.benefit }));
+  }
+}
+
+export async function campaignFixture(opts: { env?: Record<string, string>; store?: ConstructorParameters<typeof RateLimiterService>[0]; clock?: () => number } = {}) {
+  const s = setup();
+  const v = await withText(s);
+  s.db.seed('user', { id: 'mkt2', tenantId: 't1', role: 'MARKETING', email: null });
+  s.db.seed('marketingStaffAccount', { id: 'msa2', userId: 'mkt2' });
+  s.db.seed('user', { id: 'other-mkt', tenantId: 't2', role: 'MARKETING', email: null });
+  s.db.seed('marketingStaffAccount', { id: 'msa3', userId: 'other-mkt' });
+  const facade = readFacade(s.db);
+  const prisma = facade.prisma as never;
+  const audit = new MarketingAudit(prisma);
+  const limiter = new RateLimiterService(opts.store === undefined ? new MemoryRateLimitStore(opts.clock) : opts.store);
+  const cfg = new CampaignConfigService(opts.env ?? OPEN_ENV);
+  const content = new FakeContent();
+  const publications = new PublicationResolverService(content as never);
+  const senders = new MarketingSendersService(prisma, audit, limiter, cfg);
+  const templates = new MarketingTemplatesService(prisma, audit, limiter, cfg);
+  const contacts = new MarketingContactsService(prisma, new ContactEligibilityBatchService(prisma), audit);
+  const estimate = new CampaignAudienceEstimateService(prisma, contacts);
+  const campaigns = new MarketingCampaignsService(prisma, audit, limiter, cfg, senders, estimate);
+  const confirmation = new CampaignConfirmationService(prisma, audit, limiter, cfg, senders, estimate, publications, campaigns);
+  const cancellation = new CampaignCancelService(prisma, audit, limiter, campaigns);
+  const logs = () => s.db.rows('auditLog').filter((l) => String(l.action).startsWith('MARKETING_'));
+  return { s, v, facade, prisma, audit, limiter, cfg, content, publications, senders, templates, contacts, estimate, campaigns, confirmation, cancellation, logs };
+}
+
+export type CampaignFixture = Awaited<ReturnType<typeof campaignFixture>>;
+
+export const code = async (p: Promise<unknown>) => (await p.then(() => null, (e) => e)) as any;
+/** Error code of a domain error mapped to HTTP (or of the raw domain error). */
+export const codeOf = (e: any): string | null => e?.code ?? e?.response?.code ?? e?.getResponse?.()?.code ?? null;
+
+export const BLOCKS = [
+  { type: 'heading', text: 'Hola {{firstName}}' },
+  { type: 'paragraph', text: 'Tenemos novedades para vos.' },
+] as never;
