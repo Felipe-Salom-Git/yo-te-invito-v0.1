@@ -12,6 +12,7 @@ import { getUserMenuLoggedInItems } from '@/lib/navigation/userNavConfig';
 import { navFocusRing, navTouchTarget } from '@/lib/navigation/navA11yClasses';
 import { UserReviewerAvatar } from '@/components/reviews/UserReviewerAvatar';
 import { PwaInstallButton } from '@/components/pwa/PwaInstallButton';
+import { getNavbarChrome } from '@/lib/marketing/staffChrome';
 
 const menuLinkClass = `block px-3 py-2.5 text-sm text-text transition-colors hover:bg-bg-muted ${navFocusRing}`;
 
@@ -22,7 +23,9 @@ export function NavbarUserMenu() {
   const isMaster = useIsMasterUser();
   const showBuyerNav = shouldUseStandardUserPortal(session?.user?.email, role);
   const { data: unreadData } = useMeNotificationsUnread(isAuthenticated && showBuyerNav);
-  const { data: account } = useMeAccount(isAuthenticated);
+  // Internal staff has no consumer account: never call the consumer endpoints (they answer 403).
+  const showConsumerQueries = getNavbarChrome(role).showConsumerQueries;
+  const { data: account } = useMeAccount(isAuthenticated && showConsumerQueries);
   const unreadNotifications = unreadData?.unreadCount ?? 0;
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLDivElement>(null);
@@ -98,9 +101,11 @@ export function NavbarUserMenu() {
 
   const email = session?.user?.email ?? '';
   const menuItems = getUserMenuLoggedInItems(email, role);
+  // Accounts without email (internal staff) are identified by their name.
+  const identityLabel = email || session?.user?.name || '';
   const accountDisplayName = account
-    ? `${account.firstName} ${account.lastName}`.trim() || email
-    : email;
+    ? `${account.firstName} ${account.lastName}`.trim() || identityLabel
+    : identityLabel;
 
   return (
     <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
@@ -153,7 +158,7 @@ export function NavbarUserMenu() {
             aria-haspopup="menu"
             aria-controls={menuId}
             aria-label={
-              email ? `Abrir menú de usuario, sesión de ${email}` : 'Abrir menú de usuario'
+              identityLabel ? `Abrir menú de usuario, sesión de ${identityLabel}` : 'Abrir menú de usuario'
             }
           >
             <UserReviewerAvatar
@@ -162,7 +167,7 @@ export function NavbarUserMenu() {
               size="sm"
             />
             <span className="hidden truncate text-text-muted sm:inline" aria-hidden>
-              {email}
+              {identityLabel}
             </span>
           </button>
           {open && menuPosition && typeof document !== 'undefined'
@@ -183,7 +188,7 @@ export function NavbarUserMenu() {
                     className="border-b border-border px-3 py-2 text-xs text-text-muted"
                     role="presentation"
                   >
-                    {email}
+                    {identityLabel}
                   </div>
                   {menuItems.map((item) => (
                     <Fragment key={item.id}>

@@ -1,0 +1,72 @@
+/**
+ * M1-S4 — Navigation of the internal Marketing portal.
+ * Navegación del portal interno de Marketing.
+ *
+ * Only the dashboard is available. Every other section is «Próximamente»: it has NO `href`, so it can
+ * never be navigated to, and no placeholder data or metrics exist for it (M2+).
+ * Solo el dashboard está disponible; el resto es «Próximamente», sin `href` ni datos inventados.
+ */
+
+export interface MarketingNavItem {
+  id: string;
+  label: string;
+  /** Present only for available sections. / Solo en secciones disponibles. */
+  href?: string;
+  /** `true` = not implemented yet: rendered disabled with «Próximamente». */
+  soon: boolean;
+}
+
+export interface MarketingNavGroup {
+  id: string;
+  label: string;
+  items: MarketingNavItem[];
+}
+
+export const MARKETING_PORTAL_HOME_HREF = '/marketing';
+export const MARKETING_LOGIN_HREF = '/marketing/login';
+export const MARKETING_LOGOUT_HREF = '/marketing/logout';
+export const MARKETING_SOON_LABEL = 'Próximamente';
+
+export const MARKETING_NAV_GROUPS: MarketingNavGroup[] = [
+  {
+    id: 'general',
+    label: 'General',
+    items: [{ id: 'dashboard', label: 'Dashboard', href: MARKETING_PORTAL_HOME_HREF, soon: false }],
+  },
+  {
+    id: 'contacts',
+    label: 'Contactos',
+    items: [
+      { id: 'contacts-base', label: 'Base de contactos', soon: true },
+      { id: 'segmentation', label: 'Segmentación', soon: true },
+      { id: 'lists', label: 'Listados', soon: true },
+    ],
+  },
+  {
+    id: 'communication',
+    label: 'Comunicación',
+    items: [
+      { id: 'campaigns-email', label: 'Campañas Email', soon: true },
+      { id: 'campaigns-whatsapp', label: 'Campañas WhatsApp', soon: true },
+      { id: 'templates', label: 'Plantillas', soon: true },
+    ],
+  },
+  {
+    id: 'planning',
+    label: 'Planificación',
+    items: [{ id: 'calendar', label: 'Calendario de Marketing', soon: true }],
+  },
+  {
+    id: 'analytics',
+    label: 'Análisis',
+    items: [
+      { id: 'metrics', label: 'Métricas', soon: true },
+      { id: 'history', label: 'Historial de comunicaciones', soon: true },
+    ],
+  },
+];
+
+export function isMarketingNavItemActive(pathname: string, item: MarketingNavItem): boolean {
+  if (!item.href) return false;
+  return pathname === item.href;
+}

@@ -1682,6 +1682,10 @@ export class ApiRepository implements Repositories {
       this.client.get('/admin/campaigns/content-picker', query),
   };
 
+  marketing: import('./interfaces').MarketingRepo = {
+    me: async () => this.client.get('/marketing/me'),
+  };
+
   adminMarketingStaff: import('./interfaces').AdminMarketingStaffRepo = {
     list: async (query) =>
       this.client.get(

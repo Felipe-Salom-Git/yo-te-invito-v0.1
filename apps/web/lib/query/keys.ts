@@ -380,6 +380,11 @@ export const adminCampaignsKeys = {
     [...adminCampaignsKeys.all, 'picker', contentType, q] as const,
 };
 
+export const marketingKeys = {
+  all: ['marketing'] as const,
+  me: (userId: string) => [...marketingKeys.all, 'me', userId] as const,
+};
+
 export const adminMarketingStaffKeys = {
   all: ['admin', 'marketing-staff'] as const,
   list: (filtersKey: string) => [...adminMarketingStaffKeys.all, 'list', filtersKey] as const,

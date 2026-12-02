@@ -1,13 +1,14 @@
 'use client';
 
-import { useState, Suspense } from 'react';
-import { signIn, getSession } from 'next-auth/react';
+import { useEffect, useState, Suspense } from 'react';
+import { signIn, getSession, useSession } from 'next-auth/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AUTH_LOGIN_USER_MESSAGES } from '@yo-te-invito/shared';
 import type { Role } from '@yo-te-invito/shared';
 import { Button, Input, Card, CardHeader, CardContent } from '@/components';
 import { Logo } from '@/components/brand/Logo';
 import { resolvePostLoginHref } from '@/lib/navigation/rolePortalHome';
+import { isMarketingPortalRole } from '@/lib/marketing/portalGate';
 
 /**
  * M1-S3 — Independent sign-in for internal Marketing staff (D-MKT-8).
@@ -21,6 +22,16 @@ function MarketingLoginForm() {
   const callbackUrl = searchParams?.get('callbackUrl');
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const { data: current, status } = useSession();
+  const currentRole = (current?.user as { role?: Role } | undefined)?.role;
+
+  // A staff/admin session already exists: go to the portal. The portal gate never sends users back here
+  // while they are authenticated (denials are terminal screens), so this cannot loop.
+  useEffect(() => {
+    if (status === 'authenticated' && isMarketingPortalRole(currentRole)) {
+      router.replace(resolvePostLoginHref({ callbackUrl, email: current?.user?.email ?? null, role: currentRole }));
+    }
+  }, [status, currentRole, callbackUrl, current?.user?.email, router]);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

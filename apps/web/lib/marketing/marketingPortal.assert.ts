@@ -1,0 +1,139 @@
+/**
+ * M1-S4 — Unit assertions (pure logic, no React / DB / HTTP) for the internal Marketing portal.
+ * Aserciones unitarias de la lógica pura del portal de Marketing: decisión del gate (sin bucles de redirección),
+ * navegación («Próximamente» sin enlaces), menú y navbar del staff.
+ *
+ * NOT covered here (needs a browser / real session / migrated PostgreSQL): rendering, theme and responsive
+ * behaviour, real `/marketing/me` answers. Those stay «NO EJECUTADO».
+ *
+ * Run: pnpm --filter api run test:web-marketing-portal
+ */
+import { Role } from '@yo-te-invito/shared';
+import { getFooterVariant } from '../navigation/footerVisibility';
+import { PORTAL_NAV_BY_KEY } from '../navigation/portalNavConfig';
+import { getDefaultPortalHomeForRole } from '../navigation/rolePortalHome';
+import { getUserMenuLoggedInItems } from '../navigation/userNavConfig';
+import {
+  MARKETING_NAV_GROUPS,
+  MARKETING_SOON_LABEL,
+  isMarketingNavItemActive,
+} from './marketingNavConfig';
+import {
+  decideMarketingGate,
+  isMarketingPortalRole,
+  marketingMeStateFromError,
+  type MarketingMeState,
+  type MarketingSessionStatus,
+} from './portalGate';
+import { getNavbarChrome, isInternalStaffRole } from './staffChrome';
+
+function assert(cond: unknown, msg: string): asserts cond {
+  if (!cond) throw new Error(`FAIL: ${msg}`);
+  console.log(`OK: ${msg}`);
+}
+
+const SESSION_STATES: MarketingSessionStatus[] = ['loading', 'authenticated', 'unauthenticated'];
+const ME_STATES: MarketingMeState[] = ['idle', 'loading', 'success', 'forbidden', 'unauthorized', 'error'];
+const ALL_ROLES: unknown[] = [...Object.values(Role), undefined, 'UNKNOWN_ROLE'];
+
+function testGateMatrix() {
+  let combos = 0;
+  for (const sessionStatus of SESSION_STATES) {
+    for (const role of ALL_ROLES) {
+      for (const me of ME_STATES) {
+        combos += 1;
+        const d = decideMarketingGate({ sessionStatus, role, me });
+        if (sessionStatus === 'loading') {
+          assert(d.kind === 'loading', `loading session → loader (${String(role)}/${me})`);
+        } else if (sessionStatus === 'unauthenticated') {
+          assert(d.kind === 'redirect-login', `no session → login (${String(role)}/${me})`);
+        } else if (!isMarketingPortalRole(role)) {
+          assert(d.kind === 'redirect-home', `role ${String(role)} never reaches the portal (${me})`);
+        } else {
+          const expected = { success: 'ready', forbidden: 'forbidden', unauthorized: 'session-invalid', error: 'error', idle: 'loading', loading: 'loading' }[me];
+          assert(d.kind === expected, `staff-area role ${String(role)} + ${me} → ${expected}`);
+        }
+        // `ready` requires an authenticated session, an allowed role AND the server's approval.
+        if (d.kind === 'ready') {
+          assert(sessionStatus === 'authenticated' && isMarketingPortalRole(role) && me === 'success', 'ready only with session + role + server approval');
+        }
+      }
+    }
+  }
+  assert(combos === 3 * ALL_ROLES.length * 6, `exhaustive matrix covered (${combos} combinations)`);
+}
+
+function testNoRedirectLoops() {
+  // Redirect targets: unauthenticated → /marketing/login (a public page that does not redirect when unauthenticated);
+  // other roles → their own portal home, which must never be /marketing or /marketing/login.
+  for (const role of Object.values(Role).filter((r) => !isMarketingPortalRole(r))) {
+    const home = getDefaultPortalHomeForRole(role);
+    assert(!home.startsWith('/marketing'), `${role} is redirected to its own portal (${home}), never back into /marketing`);
+  }
+  // Terminal denials never redirect.
+  for (const me of ['forbidden', 'unauthorized', 'error'] as const) {
+    const d = decideMarketingGate({ sessionStatus: 'authenticated', role: Role.MARKETING, me });
+    assert(!d.kind.startsWith('redirect'), `denial "${me}" is a terminal screen, not a redirect (no loops)`);
+  }
+  assert(getDefaultPortalHomeForRole(Role.MARKETING) === '/marketing', 'MARKETING post-login home is /marketing');
+  assert(getDefaultPortalHomeForRole(Role.ADMIN) === '/admin', 'ADMIN home is unchanged (/admin)');
+  assert(marketingMeStateFromError(403) === 'forbidden' && marketingMeStateFromError(401) === 'unauthorized', 'API 403/401 map to forbidden/session-invalid');
+  assert(marketingMeStateFromError(500) === 'error' && marketingMeStateFromError(undefined) === 'error', 'other failures map to error (retryable)');
+}
+
+function testNavigation() {
+  const labels = MARKETING_NAV_GROUPS.map((g) => [g.label, g.items.map((i) => i.label)]);
+  assert(
+    JSON.stringify(labels) ===
+      JSON.stringify([
+        ['General', ['Dashboard']],
+        ['Contactos', ['Base de contactos', 'Segmentación', 'Listados']],
+        ['Comunicación', ['Campañas Email', 'Campañas WhatsApp', 'Plantillas']],
+        ['Planificación', ['Calendario de Marketing']],
+        ['Análisis', ['Métricas', 'Historial de comunicaciones']],
+      ]),
+    'navigation groups and sections match the approved structure',
+  );
+  const items = MARKETING_NAV_GROUPS.flatMap((g) => g.items);
+  assert(new Set(items.map((i) => i.id)).size === items.length, 'navigation ids are unique');
+  const available = items.filter((i) => !i.soon);
+  assert(available.length === 1 && available[0].id === 'dashboard' && available[0].href === '/marketing', 'only the dashboard is available');
+  assert(items.filter((i) => i.soon).every((i) => i.href === undefined), '«Próximamente» sections have no href (cannot be opened)');
+  assert(MARKETING_SOON_LABEL === 'Próximamente', 'disabled sections are labelled «Próximamente»');
+  assert(items.filter((i) => i.soon).every((i) => !isMarketingNavItemActive('/marketing', i)), 'disabled sections are never active');
+  assert(isMarketingNavItemActive('/marketing', available[0]) && !isMarketingNavItemActive('/admin', available[0]), 'dashboard is active only on /marketing');
+  assert(PORTAL_NAV_BY_KEY.admin.items.some((i) => i.href === '/marketing'), 'ADMIN portal links to the Marketing tools');
+  assert(PORTAL_NAV_BY_KEY.admin.items.some((i) => i.href === '/admin/marketing-staff'), 'ADMIN portal links to the staff management section');
+}
+
+function testStaffSeparation() {
+  const staffMenu = getUserMenuLoggedInItems(null, Role.MARKETING);
+  assert(JSON.stringify(staffMenu.map((i) => i.id)) === JSON.stringify(['portal-home', 'logout']), 'MARKETING menu: only portal + sign-out');
+  assert(staffMenu.every((i) => !i.href.startsWith('/me') && !i.href.startsWith('/admin')), 'MARKETING menu has no consumer or admin links');
+  assert(staffMenu.find((i) => i.id === 'portal-home')?.href === '/marketing', 'MARKETING menu points to /marketing');
+  assert(staffMenu.find((i) => i.id === 'logout')?.href === '/marketing/logout', 'MARKETING sign-out returns to the staff sign-in');
+
+  const adminMenu = getUserMenuLoggedInItems('a@b.c', Role.ADMIN);
+  assert(adminMenu.some((i) => i.href === '/admin') && adminMenu.some((i) => i.href === '/logout'), 'ADMIN menu unchanged');
+  const userMenu = getUserMenuLoggedInItems('u@b.c', Role.USER);
+  assert(userMenu.some((i) => i.id === 'account') && userMenu.some((i) => i.id === 'tickets'), 'USER menu unchanged (account, tickets)');
+  const producerMenu = getUserMenuLoggedInItems('p@b.c', Role.PRODUCER_OWNER);
+  assert(producerMenu.some((i) => i.id === 'account'), 'commercial roles menu unchanged');
+
+  const staff = getNavbarChrome(Role.MARKETING);
+  assert(!staff.showCart && !staff.showPublicLinks && !staff.showMobilePublicNav && !staff.showConsumerQueries, 'MARKETING navbar: no cart, public links, public drawer or consumer queries');
+  assert(staff.logoHref === '/marketing', 'MARKETING navbar logo goes to the Marketing portal');
+  for (const role of [...Object.values(Role).filter((r) => r !== Role.MARKETING), undefined]) {
+    const c = getNavbarChrome(role);
+    assert(c.showCart && c.showPublicLinks && c.showMobilePublicNav && c.showConsumerQueries && c.logoHref === null, `navbar unchanged for ${String(role)}`);
+  }
+  assert(isInternalStaffRole(Role.MARKETING) && !isInternalStaffRole(Role.ADMIN) && !isInternalStaffRole(Role.SCANNER), 'only MARKETING is treated as internal staff chrome (ADMIN and SCANNER untouched)');
+  assert(getFooterVariant('/marketing') === 'hidden' && getFooterVariant('/marketing/login') === 'hidden', 'no public footer on the Marketing portal and its sign-in');
+  assert(getFooterVariant('/home') === 'full', 'public footer unchanged');
+}
+
+testGateMatrix();
+testNoRedirectLoops();
+testNavigation();
+testStaffSeparation();
+console.log('\nALL MARKETING PORTAL LOGIC ASSERTIONS PASSED (pure logic; no browser/session/PostgreSQL/HTTP executed)');

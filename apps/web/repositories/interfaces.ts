@@ -3560,6 +3560,7 @@ export interface Repositories {
   adminPayments: AdminPaymentsRepo;
   adminCampaigns: AdminCampaignsRepo;
   adminMarketingStaff: AdminMarketingStaffRepo;
+  marketing: MarketingRepo;
   adminBenefitAgreements: AdminBenefitAgreementsRepo;
   adminBenefitSettlements: AdminBenefitSettlementsRepo;
   adminBenefitReporting: AdminBenefitReportingRepo;
@@ -3604,4 +3605,9 @@ export interface AdminMarketingStaffRepo {
     body: import('@yo-te-invito/shared').ResetMarketingStaffPasswordBody,
   ): Promise<import('@yo-te-invito/shared').MarketingStaffCredentialResponse>;
   remove(userId: string): Promise<import('@yo-te-invito/shared').MarketingStaffSummary>;
+}
+
+/** M1-S4 — Identity of the authenticated Marketing-area account (server-verified). */
+export interface MarketingRepo {
+  me(): Promise<import('@yo-te-invito/shared').MarketingMeResponse>;
 }

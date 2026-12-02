@@ -13,6 +13,7 @@ const PORTAL_PREFIXES = [
   '/hotel',
   '/referrer',
   '/cuenta',
+  '/marketing',
 ] as const;
 
 function normalizePathname(pathname: string | null | undefined): string {

@@ -32,6 +32,12 @@ const USER_MENU_COMMERCIAL: UserMenuItem[] = [
   { id: 'logout', label: 'Cerrar sesión', href: '/logout' },
 ];
 
+/** Internal staff: only their own tools — no consumer account, tickets or other portals (D-MKT-8). */
+const USER_MENU_MARKETING: UserMenuItem[] = [
+  { id: 'portal-home', label: 'Portal Marketing', href: '/marketing' },
+  { id: 'logout', label: 'Cerrar sesión', href: '/marketing/logout' },
+];
+
 /** @deprecated Use `getUserMenuLoggedInItems(email, role)` — legacy default was `/profiles`. */
 export const USER_MENU_PORTAL_HOME_HREF = '/me';
 
@@ -42,6 +48,10 @@ export function getUserMenuLoggedInItems(
 ): UserMenuItem[] {
   const portalHome = getPortalHomeHrefForUser(userEmail, role);
   const portalLabel = getPortalHomeMenuLabel(userEmail, role);
+
+  if (role === Role.MARKETING) {
+    return USER_MENU_MARKETING;
+  }
 
   if (role === Role.ADMIN && shouldUseStandardUserPortal(userEmail, role) === false) {
     return USER_MENU_ADMIN_ONLY.map((item) =>
