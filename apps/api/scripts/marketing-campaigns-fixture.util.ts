@@ -18,6 +18,10 @@ import { CampaignRecipientGuardService } from '../src/modules/marketing-campaign
 import { CommercialEligibilityService } from '../src/modules/consent/commercial-eligibility.service';
 import { ConsentOptOutService } from '../src/modules/consent/consent-opt-out.service';
 import { MarketingPreferencesService } from '../src/modules/marketing-preferences/marketing-preferences.service';
+import { CampaignDispatcherService } from '../src/modules/marketing-campaigns/campaign-dispatcher.service';
+import { CampaignMetricsService } from '../src/modules/marketing-campaigns/campaign-metrics.service';
+import { CampaignResendService } from '../src/modules/marketing-campaigns/campaign-resend.service';
+import { CampaignRunnerService, type CampaignJobQueue } from '../src/modules/marketing-campaigns/campaign-runner.service';
 import { RecipientUnsubscribeService } from '../src/modules/marketing-preferences/recipient-unsubscribe.service';
 import { ContactEligibilityBatchService } from '../src/modules/marketing-contacts/contact-eligibility-batch.service';
 import { MarketingAudit } from '../src/modules/marketing-contacts/marketing-audit';
@@ -32,6 +36,7 @@ export const OPEN_ENV: Record<string, string> = {
   MARKETING_ALLOWED_SENDER_ADDRESSES: `${SENDER_ADDRESS}, other@yoteinvito.test`,
   MARKETING_UNSUBSCRIBE_SECRET: 'unit-test-secret-unit-test-secret-0123456789',
   WEB_APP_URL: 'https://app.yoteinvito.test',
+  API_PUBLIC_URL: 'https://api.yoteinvito.test',
   MARKETING_ALLOWED_IMAGE_HOSTS: 'img.yoteinvito.test',
 };
 
@@ -58,6 +63,30 @@ export class FakeContent {
   }
   async listPicker() {
     return [...this.items.entries()].map(([k, v]) => ({ id: k.split(':')[1], title: v.title, benefit: v.benefit }));
+  }
+}
+
+type MailResult = { ok: true; providerMessageId?: string } | { ok: false; errorCode: string; retryable: boolean; failureKind?: string };
+
+/** Stub of EmailService: records every call and answers from a script (default: accepted). NOT an SMTP server. */
+export class FakeMail {
+  calls: any[] = [];
+  script: Array<MailResult | 'THROW'> = [];
+  onSend: ((opts: any) => Promise<void>) | null = null;
+  private n = 0;
+  async send(opts: any): Promise<MailResult> {
+    this.calls.push(opts);
+    if (this.onSend) await this.onSend(opts);
+    const next = this.script.shift();
+    if (next === 'THROW') throw new Error('provider exploded');
+    return next ?? { ok: true, providerMessageId: `pm-${++this.n}` };
+  }
+}
+
+export class FakeQueue implements CampaignJobQueue {
+  jobs: Array<{ recipientId: string; attempt: number }> = [];
+  async enqueueRecipient(recipientId: string, attempt: number) {
+    this.jobs.push({ recipientId, attempt });
   }
 }
 
@@ -89,8 +118,15 @@ export async function campaignFixture(opts: { env?: Record<string, string>; stor
   const optOut = new ConsentOptOutService(s.db.prisma as never, s.consent);
   const unsub = new RecipientUnsubscribeService(s.db.prisma as never, optOut);
   const prefs = new MarketingPreferencesService(s.db.prisma as never, optOut, unsub);
+  const mail = new FakeMail();
+  const queue = new FakeQueue();
+  const dispatcher = new CampaignDispatcherService(prisma, cfg, limiter, guard, mail as never, s.consent);
+  const runner = new CampaignRunnerService(prisma, cfg, senders, publications, audience, audit);
+  runner.attachQueue(queue);
+  const resend = new CampaignResendService(prisma, audit, limiter, cfg, campaigns);
+  const metrics = new CampaignMetricsService(prisma, limiter, campaigns);
   const logs = () => s.db.rows('auditLog').filter((l) => String(l.action).startsWith('MARKETING_'));
-  return { s, v, facade, prisma, audit, limiter, cfg, content, publications, senders, templates, contacts, estimate, campaigns, confirmation, cancellation, batch, audience, eligibility, guard, optOut, unsub, prefs, logs };
+  return { s, v, facade, prisma, audit, limiter, cfg, content, publications, senders, templates, contacts, estimate, campaigns, confirmation, cancellation, batch, audience, eligibility, guard, optOut, unsub, prefs, mail, queue, dispatcher, runner, resend, metrics, logs };
 }
 
 export type CampaignFixture = Awaited<ReturnType<typeof campaignFixture>>;

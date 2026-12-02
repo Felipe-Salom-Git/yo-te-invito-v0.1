@@ -22,6 +22,10 @@ export interface CampaignRuntimeConfig {
   retry: RetryPolicy;
   /** Base URL of the public web (unsubscribe and publication links). */
   webBaseUrl: string;
+  /** `API_PUBLIC_URL`: public base of the API, target of the one-click `List-Unsubscribe-Post`. Without it nothing is sent. */
+  apiBaseUrl: string | null;
+  /** `MARKETING_EMAIL_RATE_PER_SECOND` (1..20, default 2): sends per second of the worker (the provider limits are the operator's). */
+  ratePerSecond: number;
 }
 
 export const MIN_UNSUBSCRIBE_SECRET_LENGTH = 32;
@@ -62,11 +66,13 @@ export function readCampaignConfig(env: Record<string, string | undefined> = pro
     unsubscribeSecret: secret.length >= MIN_UNSUBSCRIBE_SECRET_LENGTH ? secret : null,
     retry: parseRetryPolicy(env),
     webBaseUrl,
+    apiBaseUrl: (env.API_PUBLIC_URL ?? '').trim().startsWith('https://') ? (env.API_PUBLIC_URL as string).trim().replace(/\/$/, '') : null,
+    ratePerSecond: Math.min(20, Math.max(1, Number.parseInt(env.MARKETING_EMAIL_RATE_PER_SECOND ?? '', 10) || 2)),
   };
 }
 
 /** Reasons why the engine cannot send right now (empty = every gate is open). Used by the confirmation, the starter and the worker. */
-export type SendingBlocker = 'SENDING_DISABLED' | 'BUDGET_ZERO' | 'NO_SENDER_ADDRESSES' | 'NO_UNSUBSCRIBE_SECRET';
+export type SendingBlocker = 'SENDING_DISABLED' | 'BUDGET_ZERO' | 'NO_SENDER_ADDRESSES' | 'NO_UNSUBSCRIBE_SECRET' | 'NO_API_PUBLIC_URL';
 
 export function sendingBlockers(config: CampaignRuntimeConfig): SendingBlocker[] {
   const out: SendingBlocker[] = [];
@@ -74,6 +80,8 @@ export function sendingBlockers(config: CampaignRuntimeConfig): SendingBlocker[]
   if (config.dailyBudget <= 0) out.push('BUDGET_ZERO');
   if (config.allowedSenderAddresses.length === 0) out.push('NO_SENDER_ADDRESSES');
   if (!config.unsubscribeSecret) out.push('NO_UNSUBSCRIBE_SECRET');
+  // The List-Unsubscribe one-click link needs an https public API URL: no mail without a working unsubscribe.
+  if (!config.apiBaseUrl) out.push('NO_API_PUBLIC_URL');
   return out;
 }
 

@@ -8,6 +8,8 @@ import {
   createSenderBodySchema,
   createTemplateBodySchema,
   publicationSearchQuerySchema,
+  recipientListQuerySchema,
+  resendBodySchema,
   updateCampaignBodySchema,
   updateSenderBodySchema,
   updateTemplateBodySchema,
@@ -15,6 +17,7 @@ import {
   type CancelCampaignBody,
   type ConfirmCampaignBody,
   type ConfirmationPreviewQuery,
+  type ResendBody,
   type CreateCampaignBody,
   type CreateSenderBody,
   type CreateTemplateBody,
@@ -32,6 +35,8 @@ import { CurrentMarketingContext } from '../marketing/marketing-context.decorato
 import { MarketingGuard } from '../marketing/marketing.guard';
 import { CampaignCancelService } from './campaign-cancel.service';
 import { CampaignConfirmationService } from './campaign-confirmation.service';
+import { CampaignMetricsService } from './campaign-metrics.service';
+import { CampaignResendService } from './campaign-resend.service';
 import { campaignErrorToHttp } from './campaign-errors';
 import { MarketingCampaignsService } from './marketing-campaigns.service';
 import { MarketingSendersService } from './marketing-senders.service';
@@ -61,6 +66,8 @@ export class MarketingCampaignsController {
     private readonly campaigns: MarketingCampaignsService,
     private readonly confirmation: CampaignConfirmationService,
     private readonly cancellation: CampaignCancelService,
+    private readonly metrics: CampaignMetricsService,
+    private readonly resend: CampaignResendService,
   ) {}
 
   @Get()
@@ -127,6 +134,26 @@ export class MarketingCampaignsController {
   @HttpCode(HttpStatus.OK)
   cancel(@CurrentMarketingContext() ctx: MarketingContext, @Param('id', idParam) id: string, @Body(new ZodValidationPipe(cancelCampaignBodySchema)) body: CancelCampaignBody) {
     return run(() => this.cancellation.cancel(ctx, id, body));
+  }
+
+  @Get(':id/metrics')
+  @Header('Cache-Control', NO_STORE)
+  metricsOf(@CurrentMarketingContext() ctx: MarketingContext, @Param('id', idParam) id: string) {
+    return run(() => this.metrics.metrics(ctx, id));
+  }
+
+  @Get(':id/recipients')
+  @Header('Cache-Control', NO_STORE)
+  recipients(@CurrentMarketingContext() ctx: MarketingContext, @Param('id', idParam) id: string, @Query(new ZodValidationPipe(recipientListQuerySchema)) q: z.infer<typeof recipientListQuerySchema>) {
+    return run(() => this.metrics.recipients(ctx, id, q));
+  }
+
+  /** Manual resend of FAILED / UNCERTAIN recipients (explicit acknowledgement of possible duplicates; owner only; enforced in the service). */
+  @Post(':id/resend')
+  @Header('Cache-Control', NO_STORE)
+  @HttpCode(HttpStatus.OK)
+  resendRecipients(@CurrentMarketingContext() ctx: MarketingContext, @Param('id', idParam) id: string, @Body(new ZodValidationPipe(resendBodySchema)) body: ResendBody) {
+    return run(() => this.resend.request(ctx, id, body));
   }
 
   /** ADMIN supervision only (enforced in the service). */

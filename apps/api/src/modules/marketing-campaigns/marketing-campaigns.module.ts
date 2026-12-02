@@ -5,6 +5,11 @@ import { MarketingContactsModule } from '../marketing-contacts/marketing-contact
 import { MarketingGuard } from '../marketing/marketing.guard';
 import { ConsentModule } from '../consent/consent.module';
 import { CampaignAudienceService } from './campaign-audience.service';
+import { CampaignDispatcherService } from './campaign-dispatcher.service';
+import { CampaignMetricsService } from './campaign-metrics.service';
+import { CampaignResendService } from './campaign-resend.service';
+import { CampaignRunnerService } from './campaign-runner.service';
+import { MarketingCampaignEngine } from './marketing-campaign-engine.service';
 import { CampaignRecipientGuardService } from './campaign-recipient-guard.service';
 import { CampaignAudienceEstimateService } from './campaign-audience-estimate.service';
 import { CampaignCancelService } from './campaign-cancel.service';
@@ -37,7 +42,12 @@ import { PublicationResolverService } from './publication-resolver.service';
     MarketingCampaignsService,
     CampaignConfirmationService,
     CampaignCancelService,
+    CampaignDispatcherService,
+    CampaignRunnerService,
+    CampaignResendService,
+    CampaignMetricsService,
+    MarketingCampaignEngine,
   ],
-  exports: [CampaignConfigService, PublicationResolverService, CampaignAudienceEstimateService, CampaignAudienceService, CampaignRecipientGuardService, MarketingCampaignsService],
+  exports: [CampaignConfigService, PublicationResolverService, CampaignAudienceEstimateService, CampaignAudienceService, CampaignRecipientGuardService, MarketingCampaignsService, CampaignRunnerService, CampaignDispatcherService],
 })
 export class MarketingCampaignsModule {}

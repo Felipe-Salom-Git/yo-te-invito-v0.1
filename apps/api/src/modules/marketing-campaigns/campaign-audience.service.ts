@@ -99,6 +99,8 @@ export class CampaignAudienceService {
         identityFingerprint: sha256(identity.valueNormalized),
         targetHint: maskEmail(identity.valueNormalized) ?? '***',
         messageKey: `m${randomBytes(15).toString('hex')}`,
+        // Every pending recipient is due from now: the reconciler (not an in-memory timer) drives the dispatch.
+        nextAttemptAt: now,
         unsubscribeTokenHash: hashUnsubscribeToken(deriveUnsubscribeToken(secret, id)),
       });
     }

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { RATE_RULES } from '../../common/rate-limit/rate-limit.rules';
 import type { RateRule, Reservation } from '../../common/rate-limit/rate-limit.types';
 import { RateLimiterService } from '../../common/rate-limit/rate-limiter.service';
@@ -19,8 +19,9 @@ export interface QuotaReservation {
 export class MarketingQuota {
   constructor(
     private readonly limiter: RateLimiterService,
-    private readonly requestRule: RateRule = RATE_RULES.RECIPIENTS_REQUESTS,
-    private readonly rowsRule: RateRule = RATE_RULES.RECIPIENTS_ROWS,
+    /** Rule overrides exist for the tests; Nest cannot inject interfaces, so they are @Optional and the real rules are the defaults. */
+    @Optional() private readonly requestRule: RateRule = RATE_RULES.RECIPIENTS_REQUESTS,
+    @Optional() private readonly rowsRule: RateRule = RATE_RULES.RECIPIENTS_ROWS,
   ) {}
 
   /** Reserves one request and `wantedRows` rows. A failed attempt (here or later) charges nothing once released. */

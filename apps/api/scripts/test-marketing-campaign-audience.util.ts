@@ -242,7 +242,7 @@ async function main() {
     assert(k({ responseCode: 451, response: '451 rate limit exceeded' }) === 'QUOTA' && k({ responseCode: 552, response: '552 daily quota exceeded' }) === 'QUOTA', 'quota/rate replies are provider-level');
     assert(k({ code: 'ECONNECTION' }) === 'CONNECTION' && k({ code: 'ETIMEDOUT', command: 'CONN' }) === 'CONNECTION', 'a failure to connect means nothing was handed over');
     assert(k({ code: 'ETIMEDOUT', command: 'DATA' }) === 'TIMEOUT' && k({ code: 'ECONNRESET' }) === 'TIMEOUT', 'a timeout after connecting is UNCERTAIN (the provider may have accepted it)');
-    assert(k(new Error('boom')) === 'UNKNOWN' && k(null) === 'UNKNOWN', 'anything else is UNKNOWN (uncertain)');
+    assert(k(new Error('boom')) === 'UNKNOWN' && k(null as never) === 'UNKNOWN', 'anything else is UNKNOWN (uncertain)');
   }
 
   // ============================================================ G. Legacy engine isolation (D-MKT-41)

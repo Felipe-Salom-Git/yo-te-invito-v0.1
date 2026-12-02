@@ -43,6 +43,14 @@ export interface MarketingAuditEntry {
 export class MarketingAudit {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** Actions of the engine itself (scheduler, worker): no human actor. Same rule: structured references only, never personal data. */
+  async recordSystem(tenantId: string, entry: MarketingAuditEntry, tx?: Pick<Prisma.TransactionClient, 'auditLog'>): Promise<void> {
+    const db = tx ?? this.prisma;
+    await db.auditLog.create({
+      data: { tenantId, actorId: 'SYSTEM', actorRole: 'SYSTEM', action: entry.action, entityType: entry.entityType, entityId: entry.entityId, metadata: entry.metadata },
+    });
+  }
+
   async record(ctx: MarketingContext, entry: MarketingAuditEntry, tx?: Pick<Prisma.TransactionClient, 'auditLog'>): Promise<void> {
     const db = tx ?? this.prisma;
     await db.auditLog.create({

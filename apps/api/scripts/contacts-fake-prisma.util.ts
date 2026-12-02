@@ -347,6 +347,18 @@ export function createContactsFakePrisma(options: FakeOptions = {}) {
         this.claimed.add(key);
       }
     }
+    /** UPDATE row lock (PostgreSQL READ COMMITTED): wait for a concurrent writer of the row, then the caller re-evaluates its WHERE. */
+    async lockRow(table: Table, id: string) {
+      const key = `row|${table}|${id}`;
+      for (let guard = 0; ; guard += 1) {
+        const owner = claims.get(key);
+        if (!owner || owner.txId === this.id) break;
+        if (guard > 50) throw new Error('fake prisma: deadlock');
+        await Promise.race([owner.done, new Promise<void>((_, rej) => setTimeout(() => rej(new Error('fake prisma: lock wait timeout')), 3000))]);
+      }
+      claims.set(key, { txId: this.id, done: this.done });
+      this.claimed.add(key);
+    }
     release() {
       this.finish();
       for (const key of this.claimed) if (claims.get(key)?.txId === this.id) claims.delete(key);
@@ -550,7 +562,11 @@ export function createContactsFakePrisma(options: FakeOptions = {}) {
       updateMany: async ({ where, data }: Row) => {
         await jitter();
         let count = 0;
-        for (const current of ctx.view(table).filter((r) => matches(r, where))) {
+        for (const candidate of ctx.view(table).filter((r) => matches(r, where))) {
+          // Like PostgreSQL: lock the row, then re-check the WHERE against the latest committed version (a concurrent winner makes this a no-op).
+          await ctx.lockRow(table, candidate.id);
+          const current = ctx.find(table, candidate.id);
+          if (!current || !matches(current, where)) continue;
           const next: Row = { ...current, ...normalizeData(data), updatedAt: current.updatedAt };
           updateGuard(table, current, next);
           next.updatedAt = new Date();

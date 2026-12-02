@@ -215,6 +215,7 @@ async function main() {
     ['the daily budget is 0', { ...OPEN_ENV, MARKETING_EMAIL_DAILY_BUDGET: '0' }],
     ['no sender address is authorised', { ...OPEN_ENV, MARKETING_ALLOWED_SENDER_ADDRESSES: '' }],
     ['there is no unsubscribe secret', { ...OPEN_ENV, MARKETING_UNSUBSCRIBE_SECRET: 'short' }],
+    ['there is no public API URL for the one-click unsubscribe', { ...OPEN_ENV, API_PUBLIC_URL: '' }],
   ] as const) {
     const f = await campaignFixture({ env: { ...OPEN_ENV } });
     await f.s.consent.grantConsent(grant(f.v.id));
