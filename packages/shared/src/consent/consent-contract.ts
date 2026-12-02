@@ -119,7 +119,7 @@ export type LiftSuppressionInput = z.input<typeof liftSuppressionInputSchema>;
 
 export type ConsentRecordResult =
   | { status: 'OK'; eventId: string; action: ConsentAction; streamSeq: number; replayed: boolean }
-  | { status: 'NOOP'; reason: 'ALREADY_SUPPRESSED' | 'ALREADY_REVOKED' | 'ALREADY_GRANTED' };
+  | { status: 'NOOP'; reason: 'ALREADY_SUPPRESSED' | 'ALREADY_REVOKED' | 'ALREADY_GRANTED' | 'NOTHING_TO_REVOKE' };
 
 /** Facts of a ledger event needed to derive the effective state (no personal data). */
 export interface ConsentEventFacts {

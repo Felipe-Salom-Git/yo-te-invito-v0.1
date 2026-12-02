@@ -345,10 +345,12 @@ async function main() {
       const p = join(dir, f);
       return statSync(p).isDirectory() ? walk(p) : p.endsWith('.ts') ? [p] : [];
     });
-    const consumers = walk(join(__dirname, '..', 'src')).filter((p) => !p.includes(`${join('modules', 'consent')}`) && /modules[\\/]consent|ConsentService|ConsentModule/.test(readFileSync(p, 'utf8')));
-    assert(consumers.length === 0, 'no existing module imports the consent services (D-MKT-24)');
+    // M3 (D-MKT-24): only the approved first consumers use the consent services
+    const allowed = [join('modules', 'consent'), join('modules', 'consumer-profile'), join('modules', 'marketing-preferences'), 'app.module.ts'];
+    const consumers = walk(join(__dirname, '..', 'src')).filter((p) => !allowed.some((x) => p.includes(x)) && /modules[\\/]consent|ConsentService|ConsentModule/.test(readFileSync(p, 'utf8')));
+    assert(consumers.length === 0, 'only the M3 consumers (consumer-profile, marketing-preferences opt-out bridge) use the consent services; campaigns, worker and others do not (D-MKT-24)');
     const appModule = readFileSync(join(__dirname, '..', 'src', 'app.module.ts'), 'utf8');
-    assert(!/Consent/.test(appModule), 'ConsentModule is not registered in AppModule');
+    assert(/ConsentModule/.test(appModule), 'ConsentModule is registered in AppModule (M3, with its first consumers)');
   }
 
   console.log('\nALL CONSENT SERVICE TESTS PASSED (in-memory Prisma; PostgreSQL NOT executed)');

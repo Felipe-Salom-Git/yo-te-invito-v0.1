@@ -246,7 +246,7 @@ async function main() {
     const sync = readFileSync(join(root, 'modules', 'consumer-profile', 'consumer-contact-sync.service.ts'), 'utf8');
     assert(!/findMany\(|deleteMany|\$queryRaw/.test(sync), 'static: the sync service has no bulk reads (no backfill, no contact queries)');
     const controllers = walk(join(root, 'modules', 'consumer-profile')).filter((f) => f.endsWith('.controller.ts'));
-    assert(controllers.every((f) => /public\/consent|me\//.test(readFileSync(f, 'utf8'))), 'static: the only controllers are the public consent text and the authenticated /me ones (no contact query endpoint)');
+    assert(controllers.every((f) => /@Controller\('(public\/consent|me)'\)/.test(readFileSync(f, 'utf8'))), 'static: the only controllers are the public consent text and the authenticated /me ones (no contact query endpoint)');
   }
 
   console.log('\nALL M3 CONTACT SYNC TESTS PASSED (in-memory Prisma; PostgreSQL NOT executed)');

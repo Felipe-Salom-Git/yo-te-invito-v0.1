@@ -262,8 +262,10 @@ async function main() {
       return statSync(p).isDirectory() ? walk(p) : p.endsWith('.ts') ? [p] : [];
     });
     const outside = walk(root).filter((p) => !p.includes(join('modules', 'consent')));
-    const consumers = outside.filter((p) => /CommercialEligibilityService|ContactRetentionService|ConsentService|ConsentTextService|ConsentModule|modules\/consent/.test(readFileSync(p, 'utf8')));
-    assert(consumers.length === 0, 'no existing module consumes the new services (no audience, worker or endpoint is switched on)');
+    const consumers = outside.filter((p) => /CommercialEligibilityService|ContactRetentionService/.test(readFileSync(p, 'utf8')));
+    assert(consumers.length === 0, 'nothing consumes the eligibility or retention services (no audience, worker or endpoint is switched on; M5)');
+    const audienceFiles = walk(join(root, 'modules', 'admin-campaigns')).filter((p) => /ConsentService|ConsentModule|consumer-profile|modules.consent/.test(readFileSync(p, 'utf8')));
+    assert(audienceFiles.length === 0, 'the campaign audience and worker do not use the consent ledger');
     const audience = readFileSync(join(root, 'modules', 'admin-campaigns', 'campaign-audience.service.ts'), 'utf8');
     const queue = readFileSync(join(root, 'modules', 'admin-campaigns', 'campaign-email-queue.service.ts'), 'utf8');
     const prefs = readFileSync(join(root, 'modules', 'marketing-preferences', 'marketing-preferences.service.ts'), 'utf8');

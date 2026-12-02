@@ -8,6 +8,7 @@
  * (`enforceMinAge`): new registrations require it; editing an existing profile never blocks an account for its age.
  */
 import { MIN_COMMERCIAL_AGE } from '../consent/consent-contract';
+import { CONSUMER_PROFILE_FIELD_NAMES, type ConsumerProfileFieldName } from '../consent/consumer-profile-fields';
 import { calculateAge, validateBirthDate } from './calendar-date';
 import { normalizePhone } from './phone';
 
@@ -16,8 +17,8 @@ export const CONSUMER_NAME_MAX = 100;
 export const CONSUMER_CITY_MIN = 2;
 export const CONSUMER_CITY_MAX = 120;
 
-export const CONSUMER_PROFILE_FIELDS = ['firstName', 'lastName', 'phone', 'city', 'dateOfBirth'] as const;
-export type ConsumerProfileField = (typeof CONSUMER_PROFILE_FIELDS)[number];
+export const CONSUMER_PROFILE_FIELDS = CONSUMER_PROFILE_FIELD_NAMES;
+export type ConsumerProfileField = ConsumerProfileFieldName;
 
 export type ConsumerProfileErrorCode =
   | 'REQUIRED'

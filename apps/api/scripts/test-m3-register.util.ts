@@ -328,6 +328,34 @@ async function main() {
     }
   }
 
+  // ============================================================ I. Web guarantees (static)
+  {
+    const web = join(__dirname, '..', '..', 'web');
+    const strip = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    const files = [
+      'components/auth/GoogleOnboardingForm.tsx',
+      'components/auth/register/RegisterCommercialConsent.tsx',
+      'components/auth/register/RegisterBuyerStep.tsx',
+      'components/me/MeProfileCompletionCard.tsx',
+      'components/me/MeCommercialConsentCard.tsx',
+      'lib/auth/register-consumer.ts',
+      'lib/auth/profile-api-errors.ts',
+    ];
+    for (const f of files) {
+      const code = strip(readFileSync(join(web, f), 'utf8'));
+      assert(!/\bfetch\(|localStorage|sessionStorage|indexedDB|document\.cookie/.test(code), `web: ${f} has no direct fetch or browser storage (repositories only)`);
+    }
+    const google = strip(readFileSync(join(web, 'components/auth/GoogleOnboardingForm.tsx'), 'utf8'));
+    assert(/history\.replaceState\(null/.test(google) && /useRef/.test(google), 'web: the ticket is kept in memory and removed from the address bar');
+    assert(!/type="password"|name="password"/.test(google), 'web: Google onboarding never asks for a password');
+    const consent = strip(readFileSync(join(web, 'components/auth/register/RegisterCommercialConsent.tsx'), 'utf8'));
+    assert(!/defaultChecked/.test(consent) && /checked=\{false\} disabled/.test(consent), 'web: consent boxes are never pre-checked and WhatsApp is disabled');
+    const card = strip(readFileSync(join(web, 'components/me/MeCommercialConsentCard.tsx'), 'utf8'));
+    assert(/useState\(false\)/.test(card) && !/useState\((true|data)/.test(card), 'web: the reconfirmation box starts unchecked and is never derived from the legacy subscription');
+    const config = strip(readFileSync(join(web, 'lib/auth/config.ts'), 'utf8'));
+    assert(/onboardingRequired === true/.test(config) && config.indexOf('onboardingRequired') < config.indexOf('mutableUser.accessToken'), 'web: a new Google account is redirected to the onboarding BEFORE any session data is assigned');
+  }
+
   console.log('\nALL M3 REGISTER TESTS PASSED (in-memory Prisma; PostgreSQL NOT executed)');
 }
 

@@ -20,6 +20,19 @@ import { CONSENT_EXCLUDED_ROLES, ConsentDomainError, assertActiveAdmin, derivedR
 const MAX_ATTEMPTS = 3;
 
 type Tx = Prisma.TransactionClient;
+
+/**
+ * M3 (D-MKT-28, D-MKT-30) — Optional hooks of a ledger operation. `afterWrite` runs INSIDE the same transaction, under the contact
+ * lock, after the ledger write (or no-op): whatever it writes commits or rolls back together with the ledger event, and a throw
+ * undoes everything. It is NOT a bypass: authorization, proofs and rules are evaluated exactly as before.
+ * `tolerateNothingToRevoke` turns the `NOTHING_TO_REVOKE` error of a revocation into a no-op (opt-out bridges must still finish).
+ */
+export interface ConsentCallOptions {
+  afterWrite?: (tx: Tx, outcome: ConsentRecordResult) => Promise<void>;
+  tolerateNothingToRevoke?: boolean;
+}
+
+const ADMIN_AUDIT_ACTION = { SUPPRESS: 'CONSENT_SUPPRESSED', LIFT: 'CONSENT_SUPPRESSION_LIFTED', REVOKE: 'CONSENT_REVOCATION_RECORDED' } as const;
 type ContactRow = NonNullable<Awaited<ReturnType<Tx['contact']['findFirst']>>>;
 type IdentityRow = NonNullable<Awaited<ReturnType<Tx['contactIdentity']['findFirst']>>>;
 
@@ -60,7 +73,7 @@ interface Planned {
 export class ConsentService {
   constructor(private readonly prisma: PrismaService) {}
 
-  requestConsent(raw: unknown): Promise<ConsentRecordResult> {
+  requestConsent(raw: unknown, options?: ConsentCallOptions): Promise<ConsentRecordResult> {
     const input = this.parse(requestConsentInputSchema, raw);
     return this.run('REQUEST', input, [input.textVersionId], async (tx, ctx) => {
       this.assertChannelOperational(input.channel);
@@ -73,10 +86,10 @@ export class ConsentService {
       }
       events.push({ action: 'REQUESTED', actorType: 'SUBJECT', actorUserId: null, userId: null, subjectProof: null, reasonCode: null, textVersionId: input.textVersionId });
       return { events };
-    }, false);
+    }, false, options);
   }
 
-  grantConsent(raw: unknown): Promise<ConsentRecordResult> {
+  grantConsent(raw: unknown, options?: ConsentCallOptions): Promise<ConsentRecordResult> {
     const input = this.parse(grantConsentInputSchema, raw);
     return this.run('GRANT', input, [input.proof, input.actorUserId ?? null, input.textVersionId], async (tx, ctx) => {
       if (input.proof === 'DOUBLE_OPT_IN') {
@@ -101,10 +114,10 @@ export class ConsentService {
       return {
         events: [{ action: 'GRANTED', actorType: 'SUBJECT', actorUserId: account.id, userId: account.id, subjectProof: input.proof, reasonCode: null, textVersionId: input.textVersionId }],
       };
-    }, false);
+    }, false, options);
   }
 
-  revokeConsent(raw: unknown): Promise<ConsentRecordResult> {
+  revokeConsent(raw: unknown, options?: ConsentCallOptions): Promise<ConsentRecordResult> {
     const input = this.parse(revokeConsentInputSchema, raw);
     return this.run('REVOKE', input, [input.actorType, input.actorUserId ?? null], async (tx, ctx) => {
       let userId: string | null = null;
@@ -117,15 +130,16 @@ export class ConsentService {
       }
       if (ctx.state.consent === 'REVOKED' && !ctx.state.pendingRequest) return { noop: 'ALREADY_REVOKED' };
       if (ctx.state.consent !== 'GRANTED' && !ctx.state.voidedBySuppression && !ctx.state.pendingRequest && ctx.state.consent !== 'REVOKED') {
+        if (options?.tolerateNothingToRevoke) return { noop: 'NOTHING_TO_REVOKE' };
         throw new ConsentDomainError('NOTHING_TO_REVOKE', 'There is no consent or pending request to revoke');
       }
       return {
         events: [{ action: 'REVOKED', actorType: input.actorType, actorUserId: input.actorUserId ?? null, userId, subjectProof: null, reasonCode: null, textVersionId: null }],
       };
-    }, true);
+    }, true, options);
   }
 
-  suppress(raw: unknown): Promise<ConsentRecordResult> {
+  suppress(raw: unknown, options?: ConsentCallOptions): Promise<ConsentRecordResult> {
     const input = this.parse(suppressConsentInputSchema, raw);
     return this.run('SUPPRESS', input, [input.actorType, input.actorUserId ?? null, input.reasonCode], async (tx, ctx) => {
       let userId: string | null = null;
@@ -146,10 +160,10 @@ export class ConsentService {
       return {
         events: [{ action: 'SUPPRESSED', actorType: input.actorType, actorUserId: input.actorUserId ?? null, userId, subjectProof: null, reasonCode: input.reasonCode, textVersionId: null }],
       };
-    }, true);
+    }, true, options);
   }
 
-  liftSuppression(raw: unknown): Promise<ConsentRecordResult> {
+  liftSuppression(raw: unknown, options?: ConsentCallOptions): Promise<ConsentRecordResult> {
     const input = this.parse(liftSuppressionInputSchema, raw);
     return this.run('LIFT', input, [input.actorUserId, input.reasonCode], async (tx, ctx) => {
       await this.assertAdmin(tx, input.tenantId, input.actorUserId);
@@ -158,7 +172,7 @@ export class ConsentService {
       return {
         events: [{ action: 'SUPPRESSION_LIFTED', actorType: 'ADMIN', actorUserId: input.actorUserId, userId: null, subjectProof: null, reasonCode: input.reasonCode, textVersionId: null }],
       };
-    }, true);
+    }, true, options);
   }
 
   /**
@@ -241,12 +255,17 @@ export class ConsentService {
     plan: (
       tx: Tx,
       ctx: { contact: ContactRow; identity: IdentityRow; state: EffectiveConsentState },
-    ) => Promise<{ events: Planned[] } | { noop: 'ALREADY_SUPPRESSED' | 'ALREADY_REVOKED' | 'ALREADY_GRANTED' }>,
+    ) => Promise<{ events: Planned[] } | { noop: 'ALREADY_SUPPRESSED' | 'ALREADY_REVOKED' | 'ALREADY_GRANTED' | 'NOTHING_TO_REVOKE' }>,
     allowRetiredIdentity: boolean,
+    options?: ConsentCallOptions,
   ): Promise<ConsentRecordResult> {
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
       try {
-        return await this.prisma.$transaction((tx) => this.execute(tx, op, base, hashParts, plan, allowRetiredIdentity));
+        return await this.prisma.$transaction(async (tx) => {
+          const outcome = await this.execute(tx, op, base, hashParts, plan, allowRetiredIdentity);
+          if (options?.afterWrite) await options.afterWrite(tx, outcome);
+          return outcome;
+        });
       } catch (error) {
         if (isRetryable(error) && attempt < MAX_ATTEMPTS) continue;
         if (isRetryable(error)) throw new ConsentDomainError('CONCURRENCY_EXHAUSTED', 'Concurrent consent change did not settle');
@@ -293,6 +312,7 @@ export class ConsentService {
 
     let seq = rows.reduce((max, r) => Math.max(max, r.streamSeq), 0);
     let last: { id: string; action: ConsentAction; streamSeq: number } | null = null;
+    const adminAction = op in ADMIN_AUDIT_ACTION ? ADMIN_AUDIT_ACTION[op as keyof typeof ADMIN_AUDIT_ACTION] : null;
     for (const [index, event] of planned.events.entries()) {
       seq += 1;
       const isLast = index === planned.events.length - 1;
@@ -320,6 +340,21 @@ export class ConsentService {
         },
       });
       last = { id: created.id, action: event.action, streamSeq: seq };
+      // M3 (D-MKT-30): administrative actions on consents are audited in the SAME transaction; an audit failure rolls the event back.
+      // Only references are stored (ids, channel, purpose, reason code): no personal data, text, token or credential.
+      if (adminAction && event.actorType === 'ADMIN' && event.actorUserId) {
+        await tx.auditLog.create({
+          data: {
+            tenantId,
+            actorId: event.actorUserId,
+            actorRole: 'ADMIN',
+            action: adminAction,
+            entityType: 'CommercialConsentEvent',
+            entityId: created.id,
+            metadata: { contactId, channel, purpose: base.purpose, ledgerAction: event.action, streamSeq: seq, reasonCode: event.reasonCode },
+          },
+        });
+      }
     }
     return { status: 'OK', eventId: (last as NonNullable<typeof last>).id, action: (last as NonNullable<typeof last>).action, streamSeq: (last as NonNullable<typeof last>).streamSeq, replayed: false };
   }

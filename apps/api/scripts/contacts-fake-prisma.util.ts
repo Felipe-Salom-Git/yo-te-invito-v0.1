@@ -418,6 +418,11 @@ export function createContactsFakePrisma(options: FakeOptions = {}) {
         const found = ctx.view(table).find((r) => matches(r, where));
         return found ? clone(found) : null;
       },
+      findUnique: async ({ where }: Row = {}) => {
+        await jitter();
+        const found = ctx.view(table).find((r) => matches(r, where));
+        return found ? clone(found) : null;
+      },
       findMany: async ({ where, take }: Row = {}) => {
         await jitter();
         const rows = ctx.view(table).filter((r) => matches(r, where));

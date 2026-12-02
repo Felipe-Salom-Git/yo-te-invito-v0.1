@@ -12,6 +12,8 @@ import {
 } from '@/components';
 import { MeOnboardingChecklist } from '@/components/onboarding/MeOnboardingChecklist';
 import { MeDashboardAlerts } from '@/components/me/MeDashboardAlerts';
+import { MeProfileCompletionCard } from '@/components/me/MeProfileCompletionCard';
+import { MeCommercialConsentCard } from '@/components/me/MeCommercialConsentCard';
 import { MeDashboardPushCta } from '@/components/me/MeDashboardPushCta';
 import { MeDashboardQuickLinks } from '@/components/me/MeDashboardQuickLinks';
 import { MeRecommendationsSection } from '@/components/me/MeRecommendationsSection';
@@ -59,6 +61,8 @@ export default function MeDashboardPage() {
       </p>
 
       <MeOnboardingChecklist />
+      <MeProfileCompletionCard />
+      <MeCommercialConsentCard variant="dashboard" />
       <MeDashboardAlerts dashboard={data} />
       <MeDashboardPushCta />
       <MeRecommendationsSection />

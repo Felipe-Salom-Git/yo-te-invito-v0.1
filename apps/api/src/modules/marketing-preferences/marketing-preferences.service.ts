@@ -16,7 +16,9 @@ import {
   type PublicMarketingUnsubscribePreview,
   type PublicMarketingUnsubscribeResponse,
 } from '@yo-te-invito/shared';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { ConsentOptOutService } from '../consent/consent-opt-out.service';
 import { isWhatsAppCampaignProviderConfigured } from './whatsapp-campaign-provider.util';
 
 function iso(value: Date | null | undefined): string | null {
@@ -29,7 +31,10 @@ function newUnsubscribeToken(): string {
 
 @Injectable()
 export class MarketingPreferencesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly optOut: ConsentOptOutService,
+  ) {}
 
   async getMine(tenantId: string, userId: string): Promise<MeMarketingPreferences> {
     const row = await this.prisma.userMarketingPreference.findFirst({
@@ -50,14 +55,37 @@ export class MarketingPreferencesService {
       });
     }
 
-    const existing = await this.prisma.userMarketingPreference.findFirst({
+    // M3 (D-MKT-28): an e-mail OPT-OUT is also recorded in the commercial ledger and invalidates pending consent intents, all in
+    // ONE transaction with the legacy write. The compatibility is one-directional: it never writes an opt-in.
+    if (body.emailOptIn === false) {
+      let dto: MeMarketingPreferences | null = null;
+      await this.optOut.recordOptOut({
+        tenantId,
+        userId,
+        source: 'ACCOUNT_PREFERENCES',
+        legacyWrite: async (tx) => {
+          dto = await this.writePatch(tx, tenantId, userId, body);
+        },
+      });
+      return dto ?? this.getMine(tenantId, userId);
+    }
+    return this.writePatch(this.prisma, tenantId, userId, body);
+  }
+
+  private async writePatch(
+    db: Pick<Prisma.TransactionClient, 'userMarketingPreference'>,
+    tenantId: string,
+    userId: string,
+    body: PatchMeMarketingPreferencesBody,
+  ): Promise<MeMarketingPreferences> {
+    const existing = await db.userMarketingPreference.findFirst({
       where: { tenantId, userId },
     });
     const now = new Date();
     const data = this.buildPatchData(existing, body, now);
 
     if (!existing) {
-      const created = await this.prisma.userMarketingPreference.create({
+      const created = await db.userMarketingPreference.create({
         data: {
           tenantId,
           userId,
@@ -67,7 +95,7 @@ export class MarketingPreferencesService {
       return this.toDto(created);
     }
 
-    const updated = await this.prisma.userMarketingPreference.update({
+    const updated = await db.userMarketingPreference.update({
       where: { id: existing.id },
       data,
     });
@@ -80,21 +108,25 @@ export class MarketingPreferencesService {
   }
 
   async unsubscribeByToken(token: string): Promise<PublicMarketingUnsubscribeResponse> {
+    // The token (validated here, no session) identifies the holder. M3 (D-MKT-28): the opt-out is ALWAYS propagated to the ledger
+    // and to the pending intents, also when the legacy flag was already off (a newer ledger grant may exist). Atomic.
     const row = await this.findPreferenceByUnsubscribeToken(token);
-
-    if (!row.emailOptIn) {
-      return buildMarketingUnsubscribeResult(false);
-    }
-
-    await this.prisma.userMarketingPreference.update({
-      where: { id: row.id },
-      data: {
-        emailOptIn: false,
-        emailOptOutAt: new Date(),
-        source: 'UNSUBSCRIBE',
+    let changedLegacy = false;
+    await this.optOut.recordOptOut({
+      tenantId: row.tenantId,
+      userId: row.userId,
+      source: 'UNSUBSCRIBE_TOKEN',
+      legacyWrite: async (tx) => {
+        const current = await tx.userMarketingPreference.findFirst({ where: { id: row.id } });
+        if (!current || !current.emailOptIn) return;
+        await tx.userMarketingPreference.update({
+          where: { id: row.id },
+          data: { emailOptIn: false, emailOptOutAt: new Date(), source: 'UNSUBSCRIBE' },
+        });
+        changedLegacy = true;
       },
     });
-    return buildMarketingUnsubscribeResult(true);
+    return buildMarketingUnsubscribeResult(changedLegacy);
   }
 
   private async findPreferenceByUnsubscribeToken(token: string) {

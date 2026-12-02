@@ -17,6 +17,9 @@ import { PreferredCitySelect } from '@/components/me/PreferredCitySelect';
 import { MeAccountProfiles } from '@/components/me/MeAccountProfiles';
 import { MeAccountAvatarSection } from '@/components/me/MeAccountAvatarSection';
 import { MeAccountCommunicationsSection } from '@/components/me/MeAccountCommunicationsSection';
+import { MeCommercialConsentCard } from '@/components/me/MeCommercialConsentCard';
+import { profileErrorsFromApi, type ProfileFieldErrors } from '@/lib/auth/profile-api-errors';
+import { calculateAge } from '@yo-te-invito/shared';
 import { useMeAccount, usePatchMeAccount, useChangePassword } from '@/lib/query/me-portal';
 import { useRepositories } from '@/repositories/context';
 import { getErrorMessage } from '@/lib/errors';
@@ -37,6 +40,8 @@ export default function MeAccountPage() {
   const [lastName, setLastName] = useState('');
   const [phone, setPhone] = useState('');
   const [city, setCity] = useState('');
+  const [dateOfBirth, setDateOfBirth] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<ProfileFieldErrors>({});
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
 
@@ -46,6 +51,7 @@ export default function MeAccountPage() {
       setLastName(account.lastName);
       setPhone(account.phone ?? '');
       setCity(account.city ?? '');
+      setDateOfBirth(account.dateOfBirth ?? '');
     }
   }, [account]);
 
@@ -78,10 +84,18 @@ export default function MeAccountPage() {
         lastName: lastName.trim(),
         phone: phone.trim() || null,
         city: city.trim() || null,
+        dateOfBirth: dateOfBirth || null,
       },
       {
-        onSuccess: () => addToast('Perfil actualizado', 'success'),
-        onError: (err) => addToast(getErrorMessage(err), 'error'),
+        onSuccess: () => {
+          setFieldErrors({});
+          addToast('Perfil actualizado', 'success');
+        },
+        onError: (err) => {
+          const errs = profileErrorsFromApi(err);
+          if (errs) setFieldErrors(errs);
+          else addToast(getErrorMessage(err), 'error');
+        },
       },
     );
   };
@@ -129,8 +143,20 @@ export default function MeAccountPage() {
         <h3 className="font-medium text-text">Datos personales</h3>
         <Input label="Nombre" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
         <Input label="Apellido" value={lastName} onChange={(e) => setLastName(e.target.value)} />
-        <Input label="Teléfono" value={phone} onChange={(e) => setPhone(e.target.value)} />
-        <PreferredCitySelect label="Ciudad" value={city} onChange={setCity} />
+        <Input label="Teléfono" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} error={fieldErrors.phone} />
+        <PreferredCitySelect label="Ciudad" value={city} onChange={setCity} error={fieldErrors.city} />
+        <Input
+          label="Fecha de nacimiento"
+          type="date"
+          min="1900-01-01"
+          max={new Date().toISOString().slice(0, 10)}
+          value={dateOfBirth}
+          onChange={(e) => setDateOfBirth(e.target.value)}
+          error={fieldErrors.dateOfBirth}
+        />
+        {dateOfBirth && calculateAge(dateOfBirth) !== null ? (
+          <p className="text-sm text-text-muted">Edad: {calculateAge(dateOfBirth)} años</p>
+        ) : null}
         <Button type="submit" disabled={patchAccount.isPending}>
           {patchAccount.isPending ? 'Guardando…' : 'Guardar perfil'}
         </Button>
@@ -156,6 +182,10 @@ export default function MeAccountPage() {
           {changePassword.isPending ? 'Guardando…' : 'Actualizar contraseña'}
         </Button>
       </form>
+
+      <div className="max-w-md">
+        <MeCommercialConsentCard variant="account" />
+      </div>
 
       <MeAccountCommunicationsSection />
 

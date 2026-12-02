@@ -16,6 +16,7 @@ import type {
   CreateTicketDateChangeRequestBody,
   MeCartCheckoutBody,
   MeTicketTransferOffersQuery,
+  MeConsentEmailBody,
   PatchMeAccountBody,
   PatchMeMarketingPreferencesBody,
   PatchTicketReminderBody,
@@ -204,6 +205,7 @@ export function usePatchMeAccount() {
       queryClient.invalidateQueries({ queryKey: mePortalKeys.account() });
       queryClient.invalidateQueries({ queryKey: mePortalKeys.preferences() });
       queryClient.invalidateQueries({ queryKey: mePortalKeys.dashboard() });
+      queryClient.invalidateQueries({ queryKey: mePortalKeys.profileCompletion() });
       queryClient.invalidateQueries({ queryKey: ['me'] });
       queryClient.invalidateQueries({ queryKey: ['user'] });
     },
@@ -236,6 +238,51 @@ export function usePatchMeMarketingPreferences() {
       queryClient.invalidateQueries({ queryKey: mePortalKeys.marketingPreferences() });
     },
   });
+}
+
+/** M3: "Completá tu perfil" (pending personal fields, percentage, age, reminder). */
+export function useProfileCompletion(enabled = true) {
+  const repos = useRepositories();
+  return useConsumerQuery({
+    queryKey: mePortalKeys.profileCompletion(),
+    queryFn: () => repos.mePortal.getProfileCompletion(),
+    enabled,
+  });
+}
+
+export function useSnoozeProfileReminder() {
+  const repos = useRepositories();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => repos.mePortal.snoozeProfileReminder(),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: mePortalKeys.profileCompletion() }),
+  });
+}
+
+/** M3: the holder's commercial e-mail consent in the new ledger. */
+export function useMeConsent(enabled = true) {
+  const repos = useRepositories();
+  return useConsumerQuery({
+    queryKey: mePortalKeys.consent(),
+    queryFn: () => repos.mePortal.getConsentState(),
+    enabled,
+  });
+}
+
+export function useConsentActions() {
+  const repos = useRepositories();
+  const queryClient = useQueryClient();
+  const done = () => {
+    void queryClient.invalidateQueries({ queryKey: mePortalKeys.consent() });
+    void queryClient.invalidateQueries({ queryKey: mePortalKeys.marketingPreferences() });
+  };
+  return {
+    confirmIntent: useMutation({ mutationFn: () => repos.mePortal.confirmConsentIntent(), onSuccess: done }),
+    setEmailConsent: useMutation({
+      mutationFn: (body: MeConsentEmailBody) => repos.mePortal.setEmailConsent(body),
+      onSuccess: done,
+    }),
+  };
 }
 
 export function useMeTicketDetail(ticketId: string, enabled = true) {

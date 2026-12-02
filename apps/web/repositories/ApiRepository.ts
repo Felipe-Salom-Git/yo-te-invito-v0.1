@@ -2678,6 +2678,11 @@ export class ApiRepository implements Repositories {
     patchMarketingPreferences: async (body) =>
       this.client.patch('/me/marketing-preferences', body),
     patchAccount: async (body) => this.client.patch('/me/account', body),
+    getProfileCompletion: async () => this.client.get('/me/profile-completion'),
+    snoozeProfileReminder: async () => this.client.post('/me/profile-completion/snooze', {}),
+    getConsentState: async () => this.client.get('/me/consent'),
+    confirmConsentIntent: async () => this.client.post('/me/consent/email/confirm-intent', {}),
+    setEmailConsent: async (body) => this.client.put('/me/consent/email', body),
     changePassword: async (body) => this.client.post('/me/account/change-password', body),
     getTicketDetail: async (ticketId) =>
       this.client.get(`/me/tickets/${encodeURIComponent(ticketId)}`),

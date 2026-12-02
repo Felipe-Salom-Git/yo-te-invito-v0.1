@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { COMMERCIAL_PROMOTIONS_PURPOSE, CONSENT_CHANNELS } from '@yo-te-invito/shared';
+import { COMMERCIAL_PROMOTIONS_PURPOSE, CONSENT_CHANNELS, type ConsentChannel } from '@yo-te-invito/shared';
 import { z } from 'zod';
 import { PrismaService } from '../../prisma/prisma.service';
 import { isRetryable } from '../contacts/contacts.util';
@@ -24,6 +24,23 @@ const registerTextVersionSchema = z
 export class ConsentTextService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** ADMIN read: every published version of a channel/purpose (newest first) and which one is in force (the latest). */
+  async list(tenantId: string, actorUserId: string, channel: ConsentChannel = 'EMAIL', purpose: string = COMMERCIAL_PROMOTIONS_PURPOSE) {
+    await assertActiveAdmin(this.prisma, tenantId, actorUserId);
+    const rows = await this.prisma.consentTextVersion.findMany({ where: { tenantId, channel, purpose } });
+    const sorted = [...rows].sort((a, b) => b.version - a.version);
+    return sorted.map((r, index) => ({
+      id: r.id,
+      version: r.version,
+      channel: r.channel,
+      purpose: r.purpose,
+      text: r.text,
+      contentHash: r.contentHash,
+      publishedAt: r.createdAt.toISOString(),
+      current: index === 0,
+    }));
+  }
+
   async register(raw: unknown): Promise<{ id: string; version: number; contentHash: string }> {
     const parsed = registerTextVersionSchema.safeParse(raw);
     if (!parsed.success) {
@@ -43,6 +60,19 @@ export class ConsentTextService {
           const version = existing.reduce((max, r) => Math.max(max, r.version), 0) + 1;
           const created = await tx.consentTextVersion.create({
             data: { tenantId: input.tenantId, channel: input.channel, purpose: input.purpose, version, text: input.text, contentHash: hashConsentText(input.text) },
+          });
+          // M3 (D-MKT-29): the publication is audited in the SAME transaction; a failed audit rolls the version back.
+          // Only references are stored (version, channel, purpose and the integrity hash): not the text.
+          await tx.auditLog.create({
+            data: {
+              tenantId: input.tenantId,
+              actorId: input.actorUserId,
+              actorRole: 'ADMIN',
+              action: 'CONSENT_TEXT_PUBLISHED',
+              entityType: 'ConsentTextVersion',
+              entityId: created.id,
+              metadata: { channel: input.channel, purpose: input.purpose, version: created.version, contentHash: created.contentHash },
+            },
           });
           return { id: created.id, version: created.version, contentHash: created.contentHash };
         });

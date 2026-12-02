@@ -2051,6 +2051,15 @@ export interface MePortalRepo {
   patchAccount(
     body: import('@yo-te-invito/shared').PatchMeAccountBody,
   ): Promise<import('@yo-te-invito/shared').MeAccount>;
+  /** M3: pending personal fields, percentage, age and reminder. The commercial consent is NOT part of it. */
+  getProfileCompletion(): Promise<import('@yo-te-invito/shared').ProfileCompletionStatus>;
+  snoozeProfileReminder(): Promise<{ snoozedUntil: string }>;
+  /** M3: the holder's own commercial e-mail consent (new ledger). */
+  getConsentState(): Promise<import('@yo-te-invito/shared').MeConsentState>;
+  confirmConsentIntent(): Promise<import('@yo-te-invito/shared').MeConsentActionResult>;
+  setEmailConsent(
+    body: import('@yo-te-invito/shared').MeConsentEmailBody,
+  ): Promise<import('@yo-te-invito/shared').MeConsentActionResult>;
   changePassword(
     body: import('@yo-te-invito/shared').ChangePasswordBody,
   ): Promise<import('@yo-te-invito/shared').ChangePasswordResponse>;
