@@ -2,8 +2,9 @@
  * M1-S4 — Navigation of the internal Marketing portal.
  * Navegación del portal interno de Marketing.
  *
- * The dashboard and (M4) the contacts base, segments and recipients lists are available. Every other section is «Próximamente»: it has NO `href`, so it can
- * never be navigated to, and no placeholder data or metrics exist for it (M2+).
+ * The dashboard, (M4) the contacts base, segments and recipients lists and (M5.1) the Email campaigns, templates, results and calendar are
+ * available. Every other section is «Próximamente»: it has NO `href`, so it can never be navigated to, and no placeholder data or metrics
+ * exist for it (WhatsApp: M6).
  * Solo el dashboard está disponible; el resto es «Próximamente», sin `href` ni datos inventados.
  */
 
@@ -26,6 +27,10 @@ export const MARKETING_PORTAL_HOME_HREF = '/marketing';
 export const MARKETING_CONTACTS_HREF = '/marketing/contactos';
 export const MARKETING_SEGMENTS_HREF = '/marketing/segmentos';
 export const MARKETING_RECIPIENTS_HREF = '/marketing/destinatarios';
+export const MARKETING_CAMPAIGNS_HREF = '/marketing/campanas';
+export const MARKETING_TEMPLATES_HREF = '/marketing/plantillas';
+export const MARKETING_RESULTS_HREF = '/marketing/resultados';
+export const MARKETING_CALENDAR_HREF = '/marketing/calendario';
 export const MARKETING_LOGIN_HREF = '/marketing/login';
 export const MARKETING_LOGOUT_HREF = '/marketing/logout';
 export const MARKETING_SOON_LABEL = 'Próximamente';
@@ -49,9 +54,10 @@ export const MARKETING_NAV_GROUPS: MarketingNavGroup[] = [
     id: 'communication',
     label: 'Comunicación',
     items: [
-      { id: 'campaigns-email', label: 'Campañas Email', soon: true },
+      { id: 'campaigns-email', label: 'Campañas Email', href: MARKETING_CAMPAIGNS_HREF, soon: false },
+      { id: 'templates', label: 'Plantillas', href: MARKETING_TEMPLATES_HREF, soon: false },
+      { id: 'results', label: 'Resultados', href: MARKETING_RESULTS_HREF, soon: false },
       { id: 'campaigns-whatsapp', label: 'Campañas WhatsApp', soon: true },
-      { id: 'templates', label: 'Plantillas', soon: true },
     ],
   },
   {

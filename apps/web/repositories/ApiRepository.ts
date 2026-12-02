@@ -1702,6 +1702,43 @@ export class ApiRepository implements Repositories {
       remove: async (id) => this.client.delete(`/marketing/segments/${encodeURIComponent(id)}`),
       preview: async (id) => this.client.get(`/marketing/segments/${encodeURIComponent(id)}/preview`),
     },
+    campaigns: {
+      list: async (query) => this.client.get('/marketing/campaigns', query),
+      get: async (id) => this.client.get(`/marketing/campaigns/${encodeURIComponent(id)}`),
+      create: async (body) => this.client.post('/marketing/campaigns', body),
+      update: async (id, body) => this.client.patch(`/marketing/campaigns/${encodeURIComponent(id)}`, body),
+      duplicate: async (id) => this.client.post(`/marketing/campaigns/${encodeURIComponent(id)}/duplicate`),
+      reopen: async (id) => this.client.post(`/marketing/campaigns/${encodeURIComponent(id)}/reopen`),
+      archive: async (id) => this.client.post(`/marketing/campaigns/${encodeURIComponent(id)}/archive`),
+      capabilities: async () => this.client.get('/marketing/campaigns/capabilities'),
+      calendar: async (query) => this.client.get('/marketing/campaigns/calendar', query),
+      audienceEstimate: async (body) => this.client.post('/marketing/campaigns/audience-estimate', body),
+      preview: async (body) => this.client.post('/marketing/campaigns/preview', body),
+      confirmationPreview: async (id, query) => this.client.get(`/marketing/campaigns/${encodeURIComponent(id)}/confirmation-preview`, query),
+      confirm: async (id, body) => this.client.post(`/marketing/campaigns/${encodeURIComponent(id)}/confirm`, body),
+      cancel: async (id, body) => this.client.post(`/marketing/campaigns/${encodeURIComponent(id)}/cancel`, body),
+      stop: async (id, body) => this.client.post(`/marketing/campaigns/${encodeURIComponent(id)}/stop`, body),
+      metrics: async (id) => this.client.get(`/marketing/campaigns/${encodeURIComponent(id)}/metrics`),
+      recipients: async (id, query) => this.client.get(`/marketing/campaigns/${encodeURIComponent(id)}/recipients`, query),
+      resend: async (id, body) => this.client.post(`/marketing/campaigns/${encodeURIComponent(id)}/resend`, body),
+    },
+    templates: {
+      list: async () => this.client.get('/marketing/templates'),
+      get: async (id) => this.client.get(`/marketing/templates/${encodeURIComponent(id)}`),
+      create: async (body) => this.client.post('/marketing/templates', body),
+      update: async (id, body) => this.client.patch(`/marketing/templates/${encodeURIComponent(id)}`, body),
+      archive: async (id) => this.client.post(`/marketing/templates/${encodeURIComponent(id)}/archive`),
+      versions: async (id) => this.client.get(`/marketing/templates/${encodeURIComponent(id)}/versions`),
+    },
+    senders: {
+      list: async () => this.client.get('/marketing/senders'),
+      create: async (body) => this.client.post('/marketing/senders', body),
+      update: async (id, body) => this.client.patch(`/marketing/senders/${encodeURIComponent(id)}`, body),
+    },
+    publications: {
+      search: async (query) => this.client.get('/marketing/publications', query),
+      snapshot: async (query) => this.client.get('/marketing/publications/snapshot', query),
+    },
   };
 
   adminMarketingStaff: import('./interfaces').AdminMarketingStaffRepo = {

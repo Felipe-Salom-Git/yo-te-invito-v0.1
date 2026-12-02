@@ -112,6 +112,16 @@ export class CampaignAudienceService {
     return { matching: matchingTotal, eligible: eligible.total, excluded, excludedReasons, recipients };
   }
 
+  /** Counts of exclusion reasons for a calculation that fits the technical limit; null when it cannot be completed (never a partial table). */
+  async excludedReasonsFor(tenantId: string, filters: ContactFilters, now: Date = new Date()): Promise<Record<string, number> | null> {
+    if (filters.eligibleEmail === false) return null;
+    const eligible = await this.contacts.resolve(tenantId, { ...filters, eligibleEmail: true }, ORDER, 0, CAMPAIGN_MAX_RECIPIENTS + 1, now);
+    if (!eligible.complete || eligible.total > CAMPAIGN_MAX_RECIPIENTS) return null;
+    const all = await this.contacts.resolve(tenantId, filters, ORDER, 0, 0, now);
+    if (!all.complete || all.total > CAMPAIGN_MAX_RECIPIENTS) return null;
+    return this.reasonsOfExcluded(tenantId, filters, eligible.rows.map((r) => r.id), now);
+  }
+
   private async reasonsOfExcluded(tenantId: string, filters: ContactFilters, eligibleIds: string[], now: Date): Promise<Record<string, number>> {
     const all = await this.contacts.resolve(tenantId, filters, ORDER, 0, CAMPAIGN_MAX_RECIPIENTS, now);
     if (!all.complete) return {};

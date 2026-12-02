@@ -19,6 +19,7 @@ import { CommercialEligibilityService } from '../src/modules/consent/commercial-
 import { ConsentOptOutService } from '../src/modules/consent/consent-opt-out.service';
 import { MarketingPreferencesService } from '../src/modules/marketing-preferences/marketing-preferences.service';
 import { CampaignDispatcherService } from '../src/modules/marketing-campaigns/campaign-dispatcher.service';
+import { CampaignPlanningService } from '../src/modules/marketing-campaigns/campaign-planning.service';
 import { CampaignMetricsService } from '../src/modules/marketing-campaigns/campaign-metrics.service';
 import { CampaignResendService } from '../src/modules/marketing-campaigns/campaign-resend.service';
 import { CampaignRunnerService, type CampaignJobQueue } from '../src/modules/marketing-campaigns/campaign-runner.service';
@@ -66,6 +67,23 @@ export class FakeContent {
   }
 }
 
+/** Stub of the public establishments (GastroProfile) of a tenant. NOT PostgreSQL. */
+export class FakeGastro {
+  rows: any[] = [];
+  add(row: Record<string, any>) {
+    this.rows.push({ tenantId: 't1', status: 'ACTIVE', publicEventId: 'ev-1', summary: null, description: null, city: null, bannerUrl: null, logoUrl: null, galleryUrls: null, ...row });
+  }
+  prisma = {
+    gastroProfile: {
+      findFirst: async ({ where }: any) => this.rows.find((r) => r.id === where.id && r.tenantId === where.tenantId && r.status === where.status && r.publicEventId !== null) ?? null,
+      findMany: async ({ where }: any) => {
+        const term = where.OR?.[0]?.displayName?.contains?.toLowerCase();
+        return this.rows.filter((r) => r.tenantId === where.tenantId && r.status === where.status && r.publicEventId !== null && (!term || r.displayName.toLowerCase().includes(term) || (r.city ?? '').toLowerCase().includes(term)));
+      },
+    },
+  };
+}
+
 type MailResult = { ok: true; providerMessageId?: string } | { ok: false; errorCode: string; retryable: boolean; failureKind?: string };
 
 /** Stub of EmailService: records every call and answers from a script (default: accepted). NOT an SMTP server. */
@@ -103,7 +121,8 @@ export async function campaignFixture(opts: { env?: Record<string, string>; stor
   const limiter = new RateLimiterService(opts.store === undefined ? new MemoryRateLimitStore(opts.clock) : opts.store);
   const cfg = new CampaignConfigService(opts.env ?? OPEN_ENV);
   const content = new FakeContent();
-  const publications = new PublicationResolverService(content as never);
+  const gastro = new FakeGastro();
+  const publications = new PublicationResolverService(content as never, gastro.prisma as never, cfg);
   const senders = new MarketingSendersService(prisma, audit, limiter, cfg);
   const templates = new MarketingTemplatesService(prisma, audit, limiter, cfg);
   const contacts = new MarketingContactsService(prisma, new ContactEligibilityBatchService(prisma), audit);
@@ -125,8 +144,9 @@ export async function campaignFixture(opts: { env?: Record<string, string>; stor
   runner.attachQueue(queue);
   const resend = new CampaignResendService(prisma, audit, limiter, cfg, campaigns);
   const metrics = new CampaignMetricsService(prisma, limiter, campaigns);
+  const planning = new CampaignPlanningService(prisma, limiter, cfg, campaigns, estimate, audience, publications);
   const logs = () => s.db.rows('auditLog').filter((l) => String(l.action).startsWith('MARKETING_'));
-  return { s, v, facade, prisma, audit, limiter, cfg, content, publications, senders, templates, contacts, estimate, campaigns, confirmation, cancellation, batch, audience, eligibility, guard, optOut, unsub, prefs, mail, queue, dispatcher, runner, resend, metrics, logs };
+  return { s, v, facade, prisma, audit, limiter, cfg, content, gastro, planning, publications, senders, templates, contacts, estimate, campaigns, confirmation, cancellation, batch, audience, eligibility, guard, optOut, unsub, prefs, mail, queue, dispatcher, runner, resend, metrics, logs };
 }
 
 export type CampaignFixture = Awaited<ReturnType<typeof campaignFixture>>;

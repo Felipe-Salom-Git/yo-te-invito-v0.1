@@ -6,6 +6,13 @@ import { ADMIN_CAMPAIGN_CONTENT_TYPES } from '../schemas/admin-campaigns';
  * scripts, no tracking). Variables come from a CLOSED list. Modelo de bloques de los emails de Marketing (datos puros).
  */
 export const CAMPAIGN_SCHEMA_VERSION = 1;
+/**
+ * Types of content a PUBLICATION block can promote (D-MKT-49). Marketing's OWN list: the legacy engine's list/enum
+ * (`ADMIN_CAMPAIGN_CONTENT_TYPES`) is untouched. `GASTRO_LOCATION` = one `GastroProfile` (an establishment, D-GAS-1).
+ * Tipos promocionables por Marketing (lista propia; el enum heredado no cambia).
+ */
+export const MARKETING_PUBLICATION_TYPES = [...ADMIN_CAMPAIGN_CONTENT_TYPES, 'GASTRO_LOCATION'] as const;
+export type MarketingPublicationType = (typeof MARKETING_PUBLICATION_TYPES)[number];
 export const CAMPAIGN_MAX_BLOCKS = 30;
 export const CAMPAIGN_MAX_PUBLICATIONS = 10;
 /** Closed list of merge variables. `firstName` falls back to a neutral greeting when the contact has no first name. */
@@ -58,7 +65,7 @@ export const buttonBlockSchema = z.object({ type: z.literal('button'), label: pl
 export const dividerBlockSchema = z.object({ type: z.literal('divider') }).strict();
 /** Promotes EXISTING platform content. The target URL is NEVER supplied by the client: the server builds it from the public route. */
 export const publicationBlockSchema = z
-  .object({ type: z.literal('publication'), contentType: z.enum(ADMIN_CAMPAIGN_CONTENT_TYPES), contentId: z.string().trim().min(1).max(64) })
+  .object({ type: z.literal('publication'), contentType: z.enum(MARKETING_PUBLICATION_TYPES), contentId: z.string().trim().min(1).max(64) })
   .strict();
 
 export const campaignBlockSchema = z.discriminatedUnion('type', [
@@ -90,7 +97,7 @@ export const campaignSendableBlocksSchema = z
 
 /** Frozen card of a PUBLICATION block (what the recipient sees), captured at confirmation. */
 export const publicationSnapshotSchema = z.object({
-  contentType: z.enum(ADMIN_CAMPAIGN_CONTENT_TYPES),
+  contentType: z.enum(MARKETING_PUBLICATION_TYPES),
   contentId: z.string(),
   typeLabel: z.string().max(60),
   title: z.string().max(200),

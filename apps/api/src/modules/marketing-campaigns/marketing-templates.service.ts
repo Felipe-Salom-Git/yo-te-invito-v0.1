@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { CAMPAIGN_SCHEMA_VERSION, segmentNameKey, type CampaignBlock, type CreateTemplateBody, type UpdateTemplateBody } from '@yo-te-invito/shared';
+import { CAMPAIGN_SCHEMA_VERSION, segmentNameKey, type TemplateVersionView, type CampaignBlock, type CreateTemplateBody, type UpdateTemplateBody } from '@yo-te-invito/shared';
 import { RATE_RULES } from '../../common/rate-limit/rate-limit.rules';
 import { RateLimiterService } from '../../common/rate-limit/rate-limiter.service';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -56,6 +56,22 @@ export class MarketingTemplatesService {
   async list(ctx: MarketingContext): Promise<TemplateView[]> {
     const rows = await this.prisma.marketingEmailTemplate.findMany({ where: { tenantId: ctx.tenantId, status: 'ACTIVE' }, orderBy: { name: 'asc' }, take: MAX_ACTIVE_TEMPLATES });
     return Promise.all(rows.map((r) => this.view(ctx, r)));
+  }
+
+  /** Immutable versions of a template, newest first (read only). A campaign keeps the content it was created from. */
+  async versions(ctx: MarketingContext, id: string): Promise<TemplateVersionView[]> {
+    const row = await this.prisma.marketingEmailTemplate.findFirst({ where: { id, tenantId: ctx.tenantId } });
+    if (!row) throw new CampaignError('TEMPLATE_NOT_FOUND');
+    const rows = await this.prisma.marketingEmailTemplateVersion.findMany({ where: { templateId: id, tenantId: ctx.tenantId }, orderBy: { version: 'desc' }, take: 100 });
+    return rows.map((v) => ({
+      version: v.version,
+      defaultSubject: v.defaultSubject,
+      blockCount: Array.isArray(v.blocks) ? v.blocks.length : 0,
+      blocks: (v.blocks as unknown[]) ?? [],
+      contentHashShort: v.contentHash.slice(0, 8),
+      createdAt: v.createdAt.toISOString(),
+      current: v.version === row.currentVersion,
+    }));
   }
 
   async get(ctx: MarketingContext, id: string): Promise<TemplateView> {

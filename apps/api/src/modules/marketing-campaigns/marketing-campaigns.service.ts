@@ -56,10 +56,24 @@ export class MarketingCampaignsService {
 
   async list(ctx: MarketingContext, query: CampaignListQuery): Promise<{ items: CampaignSummaryView[]; page: number; limit: number; total: number }> {
     await this.limiter.enforce(RATE_RULES.CAMPAIGN_READ, { tenantId: ctx.tenantId, subject: ctx.userId });
-    const where: Prisma.MarketingCampaignWhereInput = { tenantId: ctx.tenantId, archivedAt: null, ...(query.status ? { status: query.status } : {}) };
+    const range = (from?: string, to?: string) => (from || to ? { ...(from ? { gte: new Date(from) } : {}), ...(to ? { lt: new Date(to) } : {}) } : undefined);
+    const scheduled = range(query.scheduledFrom, query.scheduledTo);
+    const created = range(query.createdFrom, query.createdTo);
+    // `owner=mine` narrows to the caller's own campaigns; the default is the whole team of the tenant (D-MKT-39). Search is a
+    // case-insensitive «contains» on the internal name and the subject only (no personal data is searched).
+    const where: Prisma.MarketingCampaignWhereInput = {
+      tenantId: ctx.tenantId,
+      archivedAt: null,
+      ...(query.status ? { status: query.status } : {}),
+      ...(query.owner === 'mine' ? { createdByUserId: ctx.userId } : {}),
+      ...(query.q ? { OR: [{ name: { contains: query.q, mode: 'insensitive' as const } }, { subject: { contains: query.q, mode: 'insensitive' as const } }] } : {}),
+      ...(scheduled ? { scheduledAt: scheduled } : {}),
+      ...(created ? { createdAt: created } : {}),
+    };
+    const orderBy = [{ [query.sort ?? 'createdAt']: query.direction ?? 'desc' }, { id: 'asc' as const }] as Prisma.MarketingCampaignOrderByWithRelationInput[];
     const [total, rows] = await Promise.all([
       this.prisma.marketingCampaign.count({ where }),
-      this.prisma.marketingCampaign.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (query.page - 1) * query.limit, take: query.limit }),
+      this.prisma.marketingCampaign.findMany({ where, orderBy, skip: (query.page - 1) * query.limit, take: query.limit }),
     ]);
     return { items: rows.map((r) => toSummary(r, ctx)), page: query.page, limit: query.limit, total };
   }

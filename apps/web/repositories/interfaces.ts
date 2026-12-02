@@ -3652,8 +3652,55 @@ export interface MarketingSegmentsRepo {
   preview(id: string): Promise<import('@yo-te-invito/shared').SegmentPreview>;
 }
 
+/** M5.1 — Email campaigns (D-MKT-39…53). Tenant, owner and role are derived by the server; every rule is enforced there again. */
+export interface MarketingCampaignsRepo {
+  list(query: MarketingContactsQuery): Promise<import('@yo-te-invito/shared').CampaignListResponse>;
+  get(id: string): Promise<import('@yo-te-invito/shared').CampaignDetailView>;
+  create(body: import('@yo-te-invito/shared').CreateCampaignBody): Promise<import('@yo-te-invito/shared').CampaignDetailView>;
+  update(id: string, body: import('@yo-te-invito/shared').UpdateCampaignBody): Promise<import('@yo-te-invito/shared').CampaignDetailView>;
+  duplicate(id: string): Promise<import('@yo-te-invito/shared').CampaignDetailView>;
+  reopen(id: string): Promise<import('@yo-te-invito/shared').CampaignDetailView>;
+  archive(id: string): Promise<{ archived: true }>;
+  capabilities(): Promise<import('@yo-te-invito/shared').CampaignCapabilities>;
+  calendar(query: { from: string; to: string }): Promise<import('@yo-te-invito/shared').CampaignCalendarResponse>;
+  audienceEstimate(body: import('@yo-te-invito/shared').AudienceEstimateBody): Promise<import('@yo-te-invito/shared').AudienceEstimateResponse>;
+  preview(body: import('@yo-te-invito/shared').CampaignPreviewBody): Promise<import('@yo-te-invito/shared').CampaignPreviewResponse>;
+  confirmationPreview(id: string, query: { mode: 'NOW' | 'AT'; scheduledAt?: string; timezone?: string }): Promise<import('@yo-te-invito/shared').ConfirmationSummary>;
+  confirm(id: string, body: import('@yo-te-invito/shared').ConfirmCampaignBody): Promise<import('@yo-te-invito/shared').CampaignDetailView>;
+  cancel(id: string, body: import('@yo-te-invito/shared').CancelCampaignBody): Promise<import('@yo-te-invito/shared').CampaignDetailView>;
+  stop(id: string, body: import('@yo-te-invito/shared').CancelCampaignBody): Promise<import('@yo-te-invito/shared').CampaignDetailView>;
+  metrics(id: string): Promise<import('@yo-te-invito/shared').CampaignMetrics>;
+  recipients(id: string, query: { status?: string; page?: number; limit?: number }): Promise<import('@yo-te-invito/shared').CampaignRecipientsResponse>;
+  resend(id: string, body: import('@yo-te-invito/shared').ResendBody): Promise<import('@yo-te-invito/shared').CampaignResendResult>;
+}
+
+export interface MarketingTemplatesRepo {
+  list(): Promise<import('@yo-te-invito/shared').MarketingTemplateView[]>;
+  get(id: string): Promise<import('@yo-te-invito/shared').MarketingTemplateView>;
+  create(body: import('@yo-te-invito/shared').CreateTemplateBody): Promise<import('@yo-te-invito/shared').MarketingTemplateView>;
+  update(id: string, body: import('@yo-te-invito/shared').UpdateTemplateBody): Promise<import('@yo-te-invito/shared').MarketingTemplateView>;
+  archive(id: string): Promise<{ archived: true }>;
+  versions(id: string): Promise<import('@yo-te-invito/shared').TemplateVersionView[]>;
+}
+
+export interface MarketingSendersRepo {
+  list(): Promise<import('@yo-te-invito/shared').MarketingSenderView[]>;
+  create(body: import('@yo-te-invito/shared').CreateSenderBody): Promise<import('@yo-te-invito/shared').MarketingSenderView>;
+  update(id: string, body: import('@yo-te-invito/shared').UpdateSenderBody): Promise<import('@yo-te-invito/shared').MarketingSenderView>;
+}
+
+/** Existing public content of the tenant that a PUBLICATION block can promote (read only). */
+export interface MarketingPublicationsRepo {
+  search(query: { contentType: import('@yo-te-invito/shared').MarketingPublicationType; q?: string }): Promise<import('@yo-te-invito/shared').PublicationPickerItem[]>;
+  snapshot(query: { contentType: import('@yo-te-invito/shared').MarketingPublicationType; contentId: string }): Promise<import('@yo-te-invito/shared').PublicationSnapshot>;
+}
+
 export interface MarketingRepo {
   me(): Promise<import('@yo-te-invito/shared').MarketingMeResponse>;
   contacts: MarketingContactsRepo;
   segments: MarketingSegmentsRepo;
+  campaigns: MarketingCampaignsRepo;
+  templates: MarketingTemplatesRepo;
+  senders: MarketingSendersRepo;
+  publications: MarketingPublicationsRepo;
 }

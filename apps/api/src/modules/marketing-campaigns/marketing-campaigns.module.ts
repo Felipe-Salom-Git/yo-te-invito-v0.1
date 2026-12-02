@@ -7,6 +7,7 @@ import { ConsentModule } from '../consent/consent.module';
 import { CampaignAudienceService } from './campaign-audience.service';
 import { CampaignDispatcherService } from './campaign-dispatcher.service';
 import { CampaignMetricsService } from './campaign-metrics.service';
+import { CampaignPlanningService } from './campaign-planning.service';
 import { CampaignResendService } from './campaign-resend.service';
 import { CampaignRunnerService } from './campaign-runner.service';
 import { MarketingCampaignEngine } from './marketing-campaign-engine.service';
@@ -46,6 +47,7 @@ import { PublicationResolverService } from './publication-resolver.service';
     CampaignRunnerService,
     CampaignResendService,
     CampaignMetricsService,
+    CampaignPlanningService,
     MarketingCampaignEngine,
   ],
   exports: [CampaignConfigService, PublicationResolverService, CampaignAudienceEstimateService, CampaignAudienceService, CampaignRecipientGuardService, MarketingCampaignsService, CampaignRunnerService, CampaignDispatcherService],

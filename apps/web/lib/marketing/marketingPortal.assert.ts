@@ -94,7 +94,7 @@ function testNavigation() {
       JSON.stringify([
         ['General', ['Dashboard']],
         ['Contactos', ['Base de contactos', 'Segmentación', 'Listados']],
-        ['Comunicación', ['Campañas Email', 'Campañas WhatsApp', 'Plantillas']],
+        ['Comunicación', ['Campañas Email', 'Plantillas', 'Resultados', 'Campañas WhatsApp']],
         ['Planificación', ['Calendario de Marketing']],
         ['Análisis', ['Métricas', 'Historial de comunicaciones']],
       ]),
@@ -104,12 +104,16 @@ function testNavigation() {
   assert(new Set(items.map((i) => i.id)).size === items.length, 'navigation ids are unique');
   const available = items.filter((i) => !i.soon);
   assert(
-    available.length === 4 &&
+    available.length === 7 &&
       available[0].id === 'dashboard' && available[0].href === '/marketing' &&
       available[1].id === 'contacts-base' && available[1].href === '/marketing/contactos' &&
       available[2].id === 'segmentation' && available[2].href === '/marketing/segmentos' &&
-      available[3].id === 'lists' && available[3].href === '/marketing/destinatarios',
-    'only the dashboard and the M4 sections (contacts, segments, recipients) are available',
+      available[3].id === 'lists' && available[3].href === '/marketing/destinatarios' &&
+      available[4].id === 'campaigns-email' && available[4].href === '/marketing/campanas' &&
+      available[5].id === 'templates' && available[5].href === '/marketing/plantillas' &&
+      available[6].id === 'results' && available[6].href === '/marketing/resultados' &&
+      items.filter((i) => i.soon).map((i) => i.id).join(',') === 'campaigns-whatsapp,calendar,metrics,history',
+    'available: dashboard, M4 sections and the M5.1 campaigns, templates and results; WhatsApp, calendar (S4), metrics and history stay «Próximamente»',
   );
   assert(isMarketingNavItemActive('/marketing/contactos/abc', available[1]) && !isMarketingNavItemActive('/marketing/contactos', available[0]), 'the contact detail keeps its section active; the dashboard only matches exactly');
   assert(items.filter((i) => i.soon).every((i) => i.href === undefined), '«Próximamente» sections have no href (cannot be opened)');

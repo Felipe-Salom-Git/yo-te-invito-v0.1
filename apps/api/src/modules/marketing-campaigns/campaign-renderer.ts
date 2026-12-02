@@ -64,7 +64,7 @@ function htmlBlock(block: FrozenBlock, vars: { firstName: string | null }): stri
         `<div style="font-size:18px;font-weight:700;color:#111827;margin:4px 0">${escapeHtml(s.title)}</div>` +
         (s.description ? `<div style="font-size:14px;color:#374151;margin-bottom:6px">${escapeHtml(s.description)}</div>` : '') +
         (s.commercialInfo ? `<div style="font-size:14px;font-weight:600;color:#be123c;margin-bottom:10px">${escapeHtml(s.commercialInfo)}</div>` : '') +
-        `<a href="${escapeHtml(s.url)}" style="display:inline-block;background:#e11d48;color:#ffffff;text-decoration:none;font-weight:600;padding:10px 18px;border-radius:8px">Ver publicación</a></div></td></tr></table>`
+        `<a href="${escapeHtml(s.url)}" style="display:inline-block;background:#e11d48;color:#ffffff;text-decoration:none;font-weight:600;padding:10px 18px;border-radius:8px">${s.contentType === 'GASTRO_LOCATION' ? 'Visitar local' : 'Ver publicación'}</a></div></td></tr></table>`
       );
     }
   }

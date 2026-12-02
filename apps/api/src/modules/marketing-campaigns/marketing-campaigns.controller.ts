@@ -1,6 +1,10 @@
 import { Body, Controller, Get, Header, HttpCode, HttpStatus, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import {
+  audienceEstimateBodySchema,
+  campaignCalendarQuerySchema,
   campaignListQuerySchema,
+  campaignPreviewBodySchema,
+  publicationSnapshotQuerySchema,
   cancelCampaignBodySchema,
   confirmCampaignBodySchema,
   confirmationPreviewQuerySchema,
@@ -13,6 +17,9 @@ import {
   updateCampaignBodySchema,
   updateSenderBodySchema,
   updateTemplateBodySchema,
+  type AudienceEstimateBody,
+  type CampaignCalendarQuery,
+  type CampaignPreviewBody,
   type CampaignListQuery,
   type CancelCampaignBody,
   type ConfirmCampaignBody,
@@ -36,6 +43,7 @@ import { MarketingGuard } from '../marketing/marketing.guard';
 import { CampaignCancelService } from './campaign-cancel.service';
 import { CampaignConfirmationService } from './campaign-confirmation.service';
 import { CampaignMetricsService } from './campaign-metrics.service';
+import { CampaignPlanningService } from './campaign-planning.service';
 import { CampaignResendService } from './campaign-resend.service';
 import { campaignErrorToHttp } from './campaign-errors';
 import { MarketingCampaignsService } from './marketing-campaigns.service';
@@ -68,7 +76,35 @@ export class MarketingCampaignsController {
     private readonly cancellation: CampaignCancelService,
     private readonly metrics: CampaignMetricsService,
     private readonly resend: CampaignResendService,
+    private readonly planning: CampaignPlanningService,
   ) {}
+
+  // M5.1 (D-MKT-48): fixed routes are declared BEFORE `:id` so they are never read as an id.
+  @Get('capabilities')
+  @Header('Cache-Control', NO_STORE)
+  capabilities(@CurrentMarketingContext() ctx: MarketingContext) {
+    return run(() => this.planning.capabilities(ctx));
+  }
+
+  @Get('calendar')
+  @Header('Cache-Control', NO_STORE)
+  calendar(@CurrentMarketingContext() ctx: MarketingContext, @Query(new ZodValidationPipe(campaignCalendarQuerySchema)) q: CampaignCalendarQuery) {
+    return run(() => this.planning.calendar(ctx, q));
+  }
+
+  @Post('audience-estimate')
+  @Header('Cache-Control', NO_STORE)
+  @HttpCode(HttpStatus.OK)
+  audienceEstimate(@CurrentMarketingContext() ctx: MarketingContext, @Body(new ZodValidationPipe(audienceEstimateBodySchema)) body: AudienceEstimateBody) {
+    return run(() => this.planning.estimateAudience(ctx, body));
+  }
+
+  @Post('preview')
+  @Header('Cache-Control', NO_STORE)
+  @HttpCode(HttpStatus.OK)
+  previewEmail(@CurrentMarketingContext() ctx: MarketingContext, @Body(new ZodValidationPipe(campaignPreviewBodySchema)) body: CampaignPreviewBody) {
+    return run(() => this.planning.preview(ctx, body));
+  }
 
   @Get()
   @Header('Cache-Control', NO_STORE)
@@ -195,6 +231,12 @@ export class MarketingTemplatesController {
     return run(() => this.templates.update(ctx, id, body));
   }
 
+  @Get(':id/versions')
+  @Header('Cache-Control', NO_STORE)
+  versions(@CurrentMarketingContext() ctx: MarketingContext, @Param('id', idParam) id: string) {
+    return run(() => this.templates.versions(ctx, id));
+  }
+
   @Post(':id/archive')
   @Header('Cache-Control', NO_STORE)
   @HttpCode(HttpStatus.OK)
@@ -243,5 +285,13 @@ export class MarketingPublicationsController {
   async search(@CurrentMarketingContext() ctx: MarketingContext, @Query(new ZodValidationPipe(publicationSearchQuerySchema)) q: z.infer<typeof publicationSearchQuerySchema>) {
     await this.limiter.enforce(RATE_RULES.PUBLICATION_SEARCH, { tenantId: ctx.tenantId, subject: ctx.userId });
     return this.publications.search(ctx.tenantId, q.contentType, q.q);
+  }
+
+  /** Card of ONE public item (what the recipient would see), for the editor's selector. Unavailable content is a uniform error. */
+  @Get('snapshot')
+  @Header('Cache-Control', NO_STORE)
+  async snapshot(@CurrentMarketingContext() ctx: MarketingContext, @Query(new ZodValidationPipe(publicationSnapshotQuerySchema)) q: z.infer<typeof publicationSnapshotQuerySchema>) {
+    await this.limiter.enforce(RATE_RULES.PUBLICATION_SEARCH, { tenantId: ctx.tenantId, subject: ctx.userId });
+    return run(() => this.publications.snapshotOf(ctx.tenantId, q.contentType, q.contentId));
   }
 }

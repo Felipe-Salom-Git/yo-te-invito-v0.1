@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { segmentFiltersSchema } from '../marketing/segment-contract';
-import { campaignDraftBlocksSchema, campaignSendableBlocksSchema, type FrozenContent } from './blocks';
+import { MARKETING_PUBLICATION_TYPES, campaignDraftBlocksSchema, campaignSendableBlocksSchema, type FrozenContent, type PublicationSnapshot } from './blocks';
 import { DEFAULT_CAMPAIGN_TIMEZONE, MARKETING_CAMPAIGN_STATUSES, MARKETING_RECIPIENT_STATUSES, type MarketingCampaignStatus, type MarketingRecipientStatus } from './lifecycle';
 
 /**
@@ -103,6 +103,16 @@ export type ResendBody = z.infer<typeof resendBodySchema>;
 export const campaignListQuerySchema = z
   .object({
     status: z.enum(MARKETING_CAMPAIGN_STATUSES).optional(),
+    /** Name / subject contains (case-insensitive). */
+    q: z.string().trim().min(1).max(80).optional(),
+    /** `mine` = only the caller's campaigns (default: the whole team, D-MKT-39). */
+    owner: z.enum(['mine', 'all']).default('all'),
+    scheduledFrom: z.string().datetime({ offset: true }).optional(),
+    scheduledTo: z.string().datetime({ offset: true }).optional(),
+    createdFrom: z.string().datetime({ offset: true }).optional(),
+    createdTo: z.string().datetime({ offset: true }).optional(),
+    sort: z.enum(['createdAt', 'updatedAt', 'scheduledAt', 'name']).default('createdAt'),
+    direction: z.enum(['asc', 'desc']).default('desc'),
     page: z.preprocess((v) => (typeof v === 'string' ? Number(v) : v), z.number().int().min(1).max(200).default(1)),
     limit: z.preprocess((v) => (typeof v === 'string' ? Number(v) : v), z.number().int().min(1).max(50).default(20)),
   })
@@ -136,8 +146,87 @@ export const updateSenderBodySchema = z
 export type UpdateSenderBody = z.infer<typeof updateSenderBodySchema>;
 
 export const publicationSearchQuerySchema = z
-  .object({ contentType: z.enum(['GASTRO_DISCOUNT', 'ACTIVITY_COUPON', 'EVENT', 'EXCURSION']), q: z.string().trim().max(80).optional() })
+  .object({ contentType: z.enum(MARKETING_PUBLICATION_TYPES), q: z.string().trim().max(80).optional() })
   .strict();
+
+/** Card of ONE public content item of the tenant (the same snapshot that is frozen at confirmation). */
+export const publicationSnapshotQuerySchema = z.object({ contentType: z.enum(MARKETING_PUBLICATION_TYPES), contentId: id }).strict();
+
+// --- M5.1 (D-MKT-48): additive reads for the visual portal ---
+export const CAMPAIGN_CALENDAR_MAX_DAYS = 62;
+export const CAMPAIGN_CALENDAR_MAX_ITEMS = 500;
+export const campaignCalendarQuerySchema = z
+  .object({ from: z.string().datetime({ offset: true }), to: z.string().datetime({ offset: true }) })
+  .strict()
+  .refine((v) => new Date(v.to).getTime() > new Date(v.from).getTime(), 'to debe ser posterior a from')
+  .refine((v) => new Date(v.to).getTime() - new Date(v.from).getTime() <= CAMPAIGN_CALENDAR_MAX_DAYS * 86_400_000, `Rango máximo de ${CAMPAIGN_CALENDAR_MAX_DAYS} días`);
+export type CampaignCalendarQuery = z.infer<typeof campaignCalendarQuerySchema>;
+
+/** Only REAL dates of the lifecycle: a draft has none (it never gets an invented date). */
+export interface CampaignCalendarItem {
+  id: string;
+  name: string;
+  status: MarketingCampaignStatus;
+  scheduledAt: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  timezone: string;
+  mine: boolean;
+  createdByName: string | null;
+}
+export interface CampaignCalendarResponse {
+  items: CampaignCalendarItem[];
+  /** true when there were more campaigns than the cap: the view must say the month is incomplete. */
+  truncated: boolean;
+}
+
+/** Operational state WITHOUT secrets: a boolean and a generic reason; never the budget, the lists or the variables. */
+export interface CampaignCapabilities {
+  role: 'MARKETING' | 'ADMIN';
+  canWrite: boolean;
+  sendingAvailable: boolean;
+  unavailableReason: 'DISABLED_BY_CONFIGURATION' | null;
+  maxRecipients: number;
+  defaultTimezone: string;
+}
+
+export const audienceEstimateBodySchema = z.object({ audience: campaignAudienceSchema }).strict();
+export type AudienceEstimateBody = z.infer<typeof audienceEstimateBodySchema>;
+export interface AudienceEstimateResponse {
+  matching: number;
+  eligible: number;
+  excluded: number;
+  /** Counts per reason; null when it could not be computed (never a partial table). */
+  excludedReasons: Record<string, number> | null;
+  limit: number;
+}
+
+export const PREVIEW_VIEWPORTS = ['desktop', 'mobile'] as const;
+const previewViewport = z.enum(PREVIEW_VIEWPORTS).default('desktop');
+export const campaignPreviewBodySchema = z.union([
+  z.object({ campaignId: id, viewport: previewViewport }).strict(),
+  z.object({ subject: subject.optional(), preheader: preheader.nullable().optional(), blocks: campaignDraftBlocksSchema, viewport: previewViewport }).strict(),
+]);
+export type CampaignPreviewBody = z.infer<typeof campaignPreviewBodySchema>;
+export interface CampaignPreviewResponse {
+  subject: string;
+  html: string;
+  text: string;
+  viewport: 'desktop' | 'mobile';
+  /** Non-blocking notes (e.g. a publication that is not available now, a link host that is not allowed). */
+  warnings: string[];
+}
+
+export interface TemplateVersionView {
+  version: number;
+  defaultSubject: string;
+  blockCount: number;
+  blocks: unknown[];
+  contentHashShort: string;
+  createdAt: string;
+  current: boolean;
+}
+export type { PublicationSnapshot };
 
 // --- views (no personal data beyond masked hints) ---
 export interface CampaignSummaryView {
@@ -206,3 +295,64 @@ export interface CampaignMetrics {
 
 export const DEFAULT_TIMEZONE = DEFAULT_CAMPAIGN_TIMEZONE;
 export type { MarketingRecipientStatus };
+
+// --- response shapes consumed by the portal (mirror the API views; the server stays the authority) ---
+export interface CampaignListResponse {
+  items: CampaignSummaryView[];
+  page: number;
+  limit: number;
+  total: number;
+}
+export interface MarketingTemplateView {
+  id: string;
+  name: string;
+  status: 'ACTIVE' | 'ARCHIVED';
+  version: number;
+  defaultSubject: string;
+  blocks: unknown[];
+  mine: boolean;
+  createdByName: string | null;
+  updatedAt: string;
+}
+export interface MarketingSenderView {
+  id: string;
+  name: string;
+  fromName: string;
+  fromAddress: string;
+  replyTo: string | null;
+  status: 'ACTIVE' | 'DISABLED';
+  authorizedByServer: boolean;
+}
+export interface PublicationPickerItem {
+  id: string;
+  title: string;
+  benefit: string | null;
+}
+export interface CampaignRecipientRow {
+  id: string;
+  /** Masked e-mail (never the full address). */
+  target: string;
+  status: MarketingRecipientStatus;
+  skipReason: string | null;
+  failureCode: string | null;
+  lastResult: string | null;
+  attempts: number;
+  lastAttemptAt: string | null;
+  nextAttemptAt: string | null;
+  sentAt: string | null;
+  resendCount: number;
+  unsubscribed: boolean;
+}
+export interface CampaignRecipientsResponse {
+  items: CampaignRecipientRow[];
+  page: number;
+  limit: number;
+  total: number;
+}
+export interface CampaignResendResult {
+  requested: number;
+  queued: number;
+  replayed: boolean;
+  rejected: Array<{ recipientId: string; reason: string }>;
+  warning: 'POSSIBLE_DUPLICATES';
+}

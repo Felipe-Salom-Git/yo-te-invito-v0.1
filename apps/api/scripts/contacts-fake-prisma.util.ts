@@ -24,14 +24,22 @@ const TABLES: Table[] = ['tenant', 'user', 'marketingStaffAccount', 'scannerAcco
 function matchValue(actual: unknown, cond: unknown): boolean {
   if (cond !== null && typeof cond === 'object' && !(cond instanceof Date)) {
     const c = cond as Row;
-    if ('in' in c) return (c.in as unknown[]).includes(actual);
-    if ('not' in c) return actual !== c.not;
     const cmp = (x: unknown) => (x instanceof Date ? x.getTime() : (x as number));
-    if ('gt' in c) return actual != null && cmp(actual) > cmp(c.gt);
-    if ('gte' in c) return actual != null && cmp(actual) >= cmp(c.gte);
-    if ('lt' in c) return actual != null && cmp(actual) < cmp(c.lt);
-    if ('lte' in c) return actual != null && cmp(actual) <= cmp(c.lte);
-    throw new Error(`fake prisma: unsupported condition ${JSON.stringify(cond)}`);
+    const known = ['in', 'not', 'gt', 'gte', 'lt', 'lte', 'contains', 'mode'];
+    if (Object.keys(c).some((k) => !known.includes(k))) throw new Error(`fake prisma: unsupported condition ${JSON.stringify(cond)}`);
+    // Every operator present must hold (Prisma ANDs them: a range is { gte, lte }).
+    if ('in' in c && !(c.in as unknown[]).includes(actual)) return false;
+    if ('not' in c && actual === c.not) return false;
+    if ('gt' in c && !(actual != null && cmp(actual) > cmp(c.gt))) return false;
+    if ('gte' in c && !(actual != null && cmp(actual) >= cmp(c.gte))) return false;
+    if ('lt' in c && !(actual != null && cmp(actual) < cmp(c.lt))) return false;
+    if ('lte' in c && !(actual != null && cmp(actual) <= cmp(c.lte))) return false;
+    if ('contains' in c) {
+      if (typeof actual !== 'string') return false;
+      const ci = c.mode === 'insensitive';
+      if (!(ci ? actual.toLowerCase().includes(String(c.contains).toLowerCase()) : actual.includes(String(c.contains)))) return false;
+    }
+    return true;
   }
   if (actual instanceof Date && cond instanceof Date) return actual.getTime() === cond.getTime();
   return (actual ?? null) === (cond ?? null);
@@ -46,6 +54,14 @@ function normalizeData(data: Row): Row {
 
 function matches(row: Row, where: Row = {}): boolean {
   for (const [k, v] of Object.entries(where)) {
+    if (k === 'OR') {
+      if (!(v as Row[]).some((w) => matches(row, w))) return false;
+      continue;
+    }
+    if (k === 'AND') {
+      if (!(Array.isArray(v) ? v : [v]).every((w: Row) => matches(row, w))) return false;
+      continue;
+    }
     if (k === 'NOT') {
       const list = Array.isArray(v) ? v : [v];
       if (list.some((w: Row) => matches(row, w))) return false;
@@ -527,9 +543,25 @@ export function createContactsFakePrisma(options: FakeOptions = {}) {
         const found = ctx.view(table).find((r) => matches(r, where));
         return found ? clone(found) : null;
       },
-      findMany: async ({ where, take }: Row = {}) => {
+      findMany: async ({ where, take, skip, orderBy }: Row = {}) => {
         await jitter();
-        const rows = ctx.view(table).filter((r) => matches(r, where));
+        let rows = ctx.view(table).filter((r) => matches(r, where));
+        const orders: Row[] = orderBy ? (Array.isArray(orderBy) ? orderBy : [orderBy]) : [];
+        if (orders.length > 0) {
+          const key = (x: unknown) => (x instanceof Date ? x.getTime() : x);
+          rows = [...rows].sort((x, y) => {
+            for (const o of orders) {
+              const [f, d] = Object.entries(o)[0] as [string, string];
+              const [p, q] = [key(x[f]), key(y[f])] as [any, any];
+              if (p === q) continue;
+              if (p == null) return 1;
+              if (q == null) return -1;
+              return (p < q ? -1 : 1) * (d === 'desc' ? -1 : 1);
+            }
+            return 0;
+          });
+        }
+        rows = rows.slice(skip ?? 0);
         return rows.slice(0, take ?? rows.length).map(clone);
       },
       create: async ({ data }: Row) => {

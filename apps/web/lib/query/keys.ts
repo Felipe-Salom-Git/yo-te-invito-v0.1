@@ -391,6 +391,18 @@ export const marketingKeys = {
   stats: (userId: string) => [...marketingKeys.all, 'stats', userId] as const,
   segments: (userId: string) => [...marketingKeys.all, 'segments', userId] as const,
   segmentPreview: (userId: string, id: string) => [...marketingKeys.all, 'segment-preview', userId, id] as const,
+  // M5.1: every key carries the user id so cached campaign data is never shown to another account on the same browser.
+  campaignsAll: (userId: string) => [...marketingKeys.all, 'campaigns', userId] as const,
+  campaigns: (userId: string, queryKey: string) => [...marketingKeys.all, 'campaigns', userId, 'list', queryKey] as const,
+  campaign: (userId: string, id: string) => [...marketingKeys.all, 'campaigns', userId, 'detail', id] as const,
+  campaignMetrics: (userId: string, id: string) => [...marketingKeys.all, 'campaigns', userId, 'metrics', id] as const,
+  campaignRecipients: (userId: string, id: string, queryKey: string) => [...marketingKeys.all, 'campaigns', userId, 'recipients', id, queryKey] as const,
+  capabilities: (userId: string) => [...marketingKeys.all, 'capabilities', userId] as const,
+  calendar: (userId: string, rangeKey: string) => [...marketingKeys.all, 'calendar', userId, rangeKey] as const,
+  templatesAll: (userId: string) => [...marketingKeys.all, 'templates', userId] as const,
+  templateVersions: (userId: string, id: string) => [...marketingKeys.all, 'templates', userId, 'versions', id] as const,
+  senders: (userId: string) => [...marketingKeys.all, 'senders', userId] as const,
+  publications: (userId: string, type: string, q: string) => [...marketingKeys.all, 'publications', userId, type, q] as const,
 };
 
 export const adminMarketingStaffKeys = {

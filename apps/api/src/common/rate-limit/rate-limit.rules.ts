@@ -23,6 +23,7 @@ export const RATE_RULES = Object.freeze({
   CAMPAIGN_READ: rule('mkt-cmp-read', 120, MIN),
   CAMPAIGN_WRITE: rule('mkt-cmp-write', 60, MIN),
   CAMPAIGN_AUDIENCE_PREVIEW: rule('mkt-cmp-aud', 30, 10 * MIN),
+  CAMPAIGN_PREVIEW: rule('mkt-cmp-preview', 60, MIN),
   CAMPAIGN_CONFIRM: rule('mkt-cmp-confirm', 10, 10 * MIN),
   CAMPAIGN_CANCEL: rule('mkt-cmp-cancel', 20, 10 * MIN),
   CAMPAIGN_RESEND: rule('mkt-cmp-resend', 5, HOUR),
