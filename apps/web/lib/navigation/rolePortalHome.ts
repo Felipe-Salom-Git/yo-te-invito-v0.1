@@ -46,8 +46,15 @@ export function isSafePostLoginCallbackUrl(callbackUrl: string | null | undefine
     const path = decodeURIComponent(callbackUrl.trim());
     if (!path.startsWith('/')) return false;
     if (path.startsWith('//')) return false;
+    // Browsers normalise a backslash to a slash and drop tab/newline ("/\\evil.com", "/%09/evil.com" become
+    // "//evil.com"): reject backslashes and control characters, then require the same origin (M1 audit M1).
+    // Los navegadores normalizan "\\" y descartan tabs: se rechazan y se exige el mismo origen.
+    if (/[\\\u0000-\u001f\u007f]/.test(path)) return false;
+    if (new URL(path, 'http://yti.invalid').origin !== 'http://yti.invalid') return false;
     if (path === '/profiles' || path.startsWith('/profiles/')) return false;
     if (path.startsWith('/login') || path.startsWith('/logout')) return false;
+    // The staff sign-in/sign-out pages are never a post-login destination.
+    if (/^\/marketing\/(login|logout)(?:[/?#]|$)/.test(path)) return false;
     return true;
   } catch {
     return false;

@@ -12,10 +12,12 @@ export default function MarketingLogoutPage() {
 
   useEffect(() => {
     notifyWebExplicitLogout();
-    signOut({ redirect: false }).then(() => {
-      router.replace(MARKETING_LOGIN_HREF);
-      router.refresh();
-    });
+    signOut({ redirect: false })
+      .catch(() => undefined)
+      .then(() => {
+        router.replace(MARKETING_LOGIN_HREF);
+        router.refresh();
+      });
   }, [router]);
 
   return (

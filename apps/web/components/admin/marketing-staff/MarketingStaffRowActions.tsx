@@ -31,6 +31,7 @@ type MarketingStaffRowActionsProps = {
 export function MarketingStaffRowActions({ account, onPasswordGenerated }: MarketingStaffRowActionsProps) {
   const { addToast } = useToast();
   const allowed = marketingStaffAllowedActions(account.state);
+  const who = account.username ?? `${account.firstName} ${account.lastName}`.trim();
   const [panel, setPanel] = useState<Panel>(null);
   const [firstName, setFirstName] = useState(account.firstName);
   const [lastName, setLastName] = useState(account.lastName);
@@ -87,20 +88,20 @@ export function MarketingStaffRowActions({ account, onPasswordGenerated }: Marke
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-1">
-        {allowed.edit ? <Button size="xs" variant="outline" disabled={busy} onClick={() => setPanel('edit')}>Editar</Button> : null}
-        {allowed.setPassword ? <Button size="xs" variant="outline" disabled={busy} onClick={() => setPanel('password')}>Contraseña</Button> : null}
+        {allowed.edit ? <Button size="xs" variant="outline" disabled={busy} aria-label={`Editar ${who}`} onClick={() => setPanel('edit')}>Editar</Button> : null}
+        {allowed.setPassword ? <Button size="xs" variant="outline" disabled={busy} aria-label={`Contraseña de ${who}`} onClick={() => setPanel('password')}>Contraseña</Button> : null}
         {allowed.suspend ? (
-          <Button size="xs" variant="outline" disabled={busy} onClick={() => run(() => suspend.mutateAsync(account.userId), 'Cuenta suspendida')}>
+          <Button size="xs" variant="outline" disabled={busy} aria-label={`Suspender ${who}`} onClick={() => run(() => suspend.mutateAsync(account.userId), 'Cuenta suspendida')}>
             Suspender
           </Button>
         ) : null}
         {allowed.reactivate ? (
-          <Button size="xs" variant="outline" disabled={busy} onClick={() => run(() => reactivate.mutateAsync(account.userId), 'Cuenta reactivada')}>
+          <Button size="xs" variant="outline" disabled={busy} aria-label={`Reactivar ${who}`} onClick={() => run(() => reactivate.mutateAsync(account.userId), 'Cuenta reactivada')}>
             Reactivar
           </Button>
         ) : null}
-        {allowed.revoke ? <Button size="xs" variant="outline" disabled={busy} onClick={() => setPanel('revoke')}>Revocar</Button> : null}
-        {allowed.remove ? <Button size="xs" variant="ghost" disabled={busy} onClick={() => setPanel('delete')}>Eliminar</Button> : null}
+        {allowed.revoke ? <Button size="xs" variant="outline" disabled={busy} aria-label={`Revocar acceso de ${who}`} onClick={() => setPanel('revoke')}>Revocar</Button> : null}
+        {allowed.remove ? <Button size="xs" variant="ghost" disabled={busy} aria-label={`Eliminar ${who}`} onClick={() => setPanel('delete')}>Eliminar</Button> : null}
       </div>
 
       {panel === 'edit' ? (
@@ -171,7 +172,11 @@ export function MarketingStaffRowActions({ account, onPasswordGenerated }: Marke
         </div>
       ) : null}
 
-      {error ? <p className="text-sm text-red-400">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-sm text-red-400">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -51,7 +51,7 @@ export class CampaignAudienceService {
         tenantId: params.tenantId,
         id: { in: prefs.map((p) => p.userId) },
         status: 'ACTIVE',
-        role: { not: 'SCANNER' },
+        role: { notIn: ['SCANNER', 'MARKETING'] },
         email: { not: null },
         emailVerified: { not: null },
       },

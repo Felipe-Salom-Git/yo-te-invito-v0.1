@@ -92,6 +92,7 @@ export const EMAIL_CAMPAIGN_SKIP_REASONS = [
   'UNVERIFIED_EMAIL',
   'INACTIVE_USER',
   'SCANNER_ROLE',
+  'STAFF_ROLE',
   'TENANT_MISMATCH',
   'USER_GONE',
 ] as const;
@@ -119,6 +120,10 @@ export function isEmailCampaignEligible(
   }
   if (input.role === 'SCANNER') {
     return { ok: false, reason: 'SCANNER_ROLE' };
+  }
+  // Internal MARKETING staff is never a campaign recipient, whatever its email/opt-in state (D-MKT-8).
+  if (input.role === 'MARKETING') {
+    return { ok: false, reason: 'STAFF_ROLE' };
   }
   if (!input.email?.trim()) {
     return { ok: false, reason: 'NO_EMAIL' };

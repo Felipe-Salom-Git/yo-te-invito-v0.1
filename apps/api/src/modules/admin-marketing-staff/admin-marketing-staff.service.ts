@@ -8,6 +8,7 @@ import {
   AUTH_SESSION_REVOKE_REASONS,
   ErrorCode,
   type CreateMarketingStaffBody,
+  type MarketingStaffAccessState,
   type MarketingStaffCredentialResponse,
   type MarketingStaffListQuery,
   type MarketingStaffListResponse,
@@ -30,6 +31,8 @@ import {
 
 export type StaffActor = { id: string; tenantId: string; role: string };
 
+type Tx = Prisma.TransactionClient;
+
 const ACCOUNT_INCLUDE = {
   user: {
     select: { username: true, firstName: true, lastName: true, status: true, deletedAt: true },
@@ -46,6 +49,9 @@ const ACCOUNT_INCLUDE = {
  * - Passwords: only the scrypt hash is stored; clear text is never logged nor audited.
  * - States: ACTIVE ⇄ SUSPENDED; REVOKED and DELETED are permanent. Revocation never changes the role.
  * - Deletion is logical: the username is released (null) and history/audit are preserved.
+ * - Every state change runs under a row lock on the staff account and RE-VALIDATES the state inside the
+ *   transaction, so concurrent operations cannot resurrect a REVOKED/DELETED account (M1 audit M-2).
+ *   Cada cambio de estado bloquea la fila y revalida dentro de la transacción: sin carreras.
  */
 @Injectable()
 export class AdminMarketingStaffService {
@@ -78,7 +84,7 @@ export class AdminMarketingStaffService {
   }
 
   async getOne(tenantId: string, userId: string): Promise<MarketingStaffSummary> {
-    return toStaffSummary(await this.findAccount(tenantId, userId));
+    return toStaffSummary(await this.findAccount(this.prisma, tenantId, userId));
   }
 
   async create(actor: StaffActor, body: CreateMarketingStaffBody): Promise<MarketingStaffCredentialResponse> {
@@ -144,17 +150,20 @@ export class AdminMarketingStaffService {
   }
 
   async update(actor: StaffActor, userId: string, body: UpdateMarketingStaffBody): Promise<MarketingStaffSummary> {
-    const account = await this.findAccount(actor.tenantId, userId);
-    this.assertState(account, ['ACTIVE', 'SUSPENDED'], 'Solo se pueden editar cuentas activas o suspendidas');
-    const before = { firstName: account.user.firstName, lastName: account.user.lastName };
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: {
-        ...(body.firstName !== undefined ? { firstName: body.firstName } : {}),
-        ...(body.lastName !== undefined ? { lastName: body.lastName } : {}),
-      },
+    const { before, fresh } = await this.withLockedAccount(actor.tenantId, userId, async (tx, account) => {
+      this.assertState(account, ['ACTIVE', 'SUSPENDED'], 'Solo se pueden editar cuentas activas o suspendidas');
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          ...(body.firstName !== undefined ? { firstName: body.firstName } : {}),
+          ...(body.lastName !== undefined ? { lastName: body.lastName } : {}),
+        },
+      });
+      return {
+        before: { firstName: account.user.firstName, lastName: account.user.lastName },
+        fresh: await this.findAccount(tx, actor.tenantId, userId),
+      };
     });
-    const fresh = await this.findAccount(actor.tenantId, userId);
     await this.audit.logAction({
       tenantId: actor.tenantId,
       actorId: actor.id,
@@ -218,13 +227,13 @@ export class AdminMarketingStaffService {
     userId: string,
     body: ResetMarketingStaffPasswordBody,
   ): Promise<MarketingStaffCredentialResponse> {
-    const account = await this.findAccount(actor.tenantId, userId);
-    this.assertState(account, ['ACTIVE', 'SUSPENDED'], 'No se puede cambiar la contraseña de una cuenta revocada o eliminada');
     const generated = body.password ? undefined : generateStaffPassword();
     const plain = body.password ?? generated!;
-    await this.prisma.$transaction(async (tx) => {
+    const fresh = await this.withLockedAccount(actor.tenantId, userId, async (tx, account) => {
+      this.assertState(account, ['ACTIVE', 'SUSPENDED'], 'No se puede cambiar la contraseña de una cuenta revocada o eliminada');
       await tx.user.update({ where: { id: userId }, data: { passwordHash: hashPassword(plain) } });
       await revokeAllUserSessionsInDb(tx, userId, AUTH_SESSION_REVOKE_REASONS.PASSWORD_RESET);
+      return this.findAccount(tx, actor.tenantId, userId);
     });
     await this.audit.logAction({
       tenantId: actor.tenantId,
@@ -235,26 +244,26 @@ export class AdminMarketingStaffService {
       entityId: userId,
       metadata: { passwordSource: generated ? 'GENERATED' : 'ADMIN_DEFINED', sessionsRevoked: true },
     });
-    return { ...toStaffSummary(await this.findAccount(actor.tenantId, userId)), ...(generated ? { generatedPassword: generated } : {}) };
+    return { ...toStaffSummary(fresh), ...(generated ? { generatedPassword: generated } : {}) };
   }
 
   /** Logical delete: history and audit are preserved; the username is released for reuse. */
   async remove(actor: StaffActor, userId: string): Promise<MarketingStaffSummary> {
-    const account = await this.findAccount(actor.tenantId, userId);
-    this.assertState(account, ['ACTIVE', 'SUSPENDED', 'REVOKED'], 'La cuenta ya está eliminada');
-    const before = {
-      username: account.user.username,
-      firstName: account.user.firstName,
-      lastName: account.user.lastName,
-      state: staffStateOf(account),
-    };
     const now = new Date();
-    await this.prisma.$transaction(async (tx) => {
+    const { before, accountId, fresh } = await this.withLockedAccount(actor.tenantId, userId, async (tx, account) => {
+      this.assertState(account, ['ACTIVE', 'SUSPENDED', 'REVOKED'], 'La cuenta ya está eliminada');
+      const snapshot = {
+        username: account.user.username,
+        firstName: account.user.firstName,
+        lastName: account.user.lastName,
+        state: staffStateOf(account),
+      };
       await tx.user.update({
         where: { id: userId },
         data: { status: UserStatus.DELETED, deletedAt: now, passwordHash: null, username: null, sessionsRevokedAt: now },
       });
       await revokeAllUserSessionsInDb(tx, userId, AUTH_SESSION_REVOKE_REASONS.USER_DELETED, now);
+      return { before: snapshot, accountId: account.id, fresh: await this.findAccount(tx, actor.tenantId, userId) };
     });
     await this.audit.logAction({
       tenantId: actor.tenantId,
@@ -265,9 +274,9 @@ export class AdminMarketingStaffService {
       entityId: userId,
       before,
       after: { state: 'DELETED', usernameReleased: true },
-      metadata: { accountId: account.id },
+      metadata: { accountId },
     });
-    return toStaffSummary(await this.findAccount(actor.tenantId, userId));
+    return toStaffSummary(fresh);
   }
 
   // ── helpers ───────────────────────────────────────────────────────────────
@@ -276,19 +285,20 @@ export class AdminMarketingStaffService {
     actor: StaffActor,
     userId: string,
     spec: {
-      from: Array<ReturnType<typeof staffStateOf>>;
+      from: MarketingStaffAccessState[];
       message: string;
       action: AuditAction;
       metadata?: Record<string, unknown>;
-      apply: (tx: Prisma.TransactionClient, now: Date) => Promise<void>;
+      apply: (tx: Tx, now: Date) => Promise<void>;
     },
   ): Promise<MarketingStaffSummary> {
-    const account = await this.findAccount(actor.tenantId, userId);
-    this.assertState(account, spec.from, spec.message);
-    const before = { state: staffStateOf(account) };
     const now = new Date();
-    await this.prisma.$transaction(async (tx) => spec.apply(tx, now));
-    const fresh = await this.findAccount(actor.tenantId, userId);
+    const { before, fresh } = await this.withLockedAccount(actor.tenantId, userId, async (tx, account) => {
+      this.assertState(account, spec.from, spec.message);
+      const stateBefore = { state: staffStateOf(account) };
+      await spec.apply(tx, now);
+      return { before: stateBefore, fresh: await this.findAccount(tx, actor.tenantId, userId) };
+    });
     await this.audit.logAction({
       tenantId: actor.tenantId,
       actorId: actor.id,
@@ -303,9 +313,33 @@ export class AdminMarketingStaffService {
     return toStaffSummary(fresh);
   }
 
+  /**
+   * Runs `fn` in a transaction holding a row lock on the staff account, with the account re-read AFTER the
+   * lock is acquired (READ COMMITTED sees the latest committed state). Serializes concurrent operations.
+   */
+  private async withLockedAccount<T>(
+    tenantId: string,
+    userId: string,
+    fn: (tx: Tx, account: StaffAccountWithUser) => Promise<T>,
+  ): Promise<T> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`
+        SELECT "id" FROM "MarketingStaffAccount"
+        WHERE "userId" = ${userId} AND "tenantId" = ${tenantId}
+        FOR UPDATE
+      `;
+      const account = await this.findAccount(tx, tenantId, userId);
+      return fn(tx, account);
+    });
+  }
+
   /** Tenant-scoped lookup; a staff account of another tenant is reported as not found. */
-  private async findAccount(tenantId: string, userId: string): Promise<StaffAccountWithUser> {
-    const account = await this.prisma.marketingStaffAccount.findFirst({
+  private async findAccount(
+    client: Pick<Tx, 'marketingStaffAccount'>,
+    tenantId: string,
+    userId: string,
+  ): Promise<StaffAccountWithUser> {
+    const account = await client.marketingStaffAccount.findFirst({
       where: { userId, tenantId, user: { role: PrismaRole.MARKETING } },
       include: ACCOUNT_INCLUDE,
     });
@@ -315,7 +349,7 @@ export class AdminMarketingStaffService {
     return account;
   }
 
-  private assertState(account: StaffAccountWithUser, allowed: string[], message: string) {
+  private assertState(account: StaffAccountWithUser, allowed: MarketingStaffAccessState[], message: string) {
     if (!allowed.includes(staffStateOf(account))) {
       throw new ConflictException({ code: ErrorCode.CONFLICT, message });
     }

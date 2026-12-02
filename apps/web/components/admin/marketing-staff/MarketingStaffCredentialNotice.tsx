@@ -32,7 +32,8 @@ export function MarketingStaffCredentialNotice({
 
   return (
     <div
-      role="alert"
+      role="group"
+      aria-label="Contraseña generada, se muestra una sola vez"
       className="space-y-2 rounded-lg border border-amber-700/50 bg-amber-900/15 p-4 text-sm text-text"
     >
       <p className="font-semibold">Contraseña generada — se muestra una sola vez</p>
@@ -44,9 +45,12 @@ export function MarketingStaffCredentialNotice({
         <code className="select-all rounded border border-border bg-bg px-2 py-1 font-mono text-text">
           {password}
         </code>
-        <Button type="button" size="xs" variant="outline" onClick={copy}>
+        <Button type="button" size="xs" variant="outline" onClick={copy} aria-label="Copiar la contraseña generada">
           {copied ? 'Copiada' : 'Copiar'}
         </Button>
+        <span className="sr-only" role="status">
+          {copied ? 'Contraseña copiada' : ''}
+        </span>
         <Button type="button" size="xs" variant="secondary" onClick={onDismiss}>
           Ya la guardé, ocultar
         </Button>

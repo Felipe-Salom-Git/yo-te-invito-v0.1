@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -11,6 +12,7 @@ import {
   type AdminGastroLocationUpdateInput,
 } from '@yo-te-invito/shared';
 import { PrismaService } from '../../prisma/prisma.service';
+import { isConsumerRestrictedStaffRole } from '../../common/guards/not-staff-account.guard';
 import { SubcategoriesService } from '../subcategories/subcategories.service';
 import { AdminGastroService } from './admin-gastro.service';
 import {
@@ -51,7 +53,7 @@ export class AdminGastroLocationsService {
   private async assertOwnerUser(tenantId: string, ownerUserId: string) {
     const user = await this.prisma.user.findFirst({
       where: { id: ownerUserId, tenantId },
-      select: { id: true },
+      select: { id: true, role: true },
     });
     if (!user) {
       throw new NotFoundException({
@@ -59,7 +61,15 @@ export class AdminGastroLocationsService {
         message: 'Owner user not found',
       });
     }
-    return user;
+    // Internal staff (MARKETING) never receives commercial memberships (D-MKT-8, M1 audit M-1).
+    // El staff interno nunca recibe membresías comerciales.
+    if (isConsumerRestrictedStaffRole(user.role)) {
+      throw new ForbiddenException({
+        code: ErrorCode.FORBIDDEN,
+        message: 'Internal staff accounts cannot own commercial profiles',
+      });
+    }
+    return { id: user.id };
   }
 
   private async ensureOwnerMembership(

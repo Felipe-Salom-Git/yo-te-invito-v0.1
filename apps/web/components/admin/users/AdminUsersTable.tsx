@@ -58,7 +58,7 @@ export function AdminUsersTable({
                 <p className="font-medium text-text">
                   {user.firstName} {user.lastName}
                 </p>
-                <p className="text-xs text-text-muted">{user.email}</p>
+                <p className="text-xs text-text-muted">{user.email || 'Sin email (cuenta de staff)'}</p>
               </td>
               <td className="px-4 py-3">
                 <AdminUserRoleBadge role={user.role} />
@@ -92,7 +92,7 @@ export function AdminUsersTable({
                     <AdminDeepDeleteButton
                       entityType="USER"
                       entityId={user.id}
-                      entityLabel={user.email}
+                      entityLabel={user.email || `${user.firstName} ${user.lastName}`.trim()}
                       buttonLabel="Eliminación profunda"
                       compact
                       onSuccess={onUserDeepDeleted}

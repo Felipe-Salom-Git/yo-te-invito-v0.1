@@ -32,6 +32,26 @@ export function isMarketingPortalRole(role: unknown): boolean {
   return role === Role.MARKETING || role === Role.ADMIN;
 }
 
+/**
+ * Server-answer state from the `/marketing/me` query. A transient failure (network/5xx) on a background
+ * refetch keeps an already verified portal; only 401/403 withdraw access (M1 audit M2).
+ * Un fallo transitorio en un refetch no desmonta el portal ya verificado; solo 401/403 retiran el acceso.
+ */
+export function marketingMeStateFromQuery(q: {
+  enabled: boolean;
+  isError: boolean;
+  isSuccess: boolean;
+  hasData: boolean;
+  errorStatus?: number;
+}): MarketingMeState {
+  if (!q.enabled) return 'idle';
+  if (q.isError) {
+    const state = marketingMeStateFromError(q.errorStatus);
+    return state === 'error' && q.hasData ? 'success' : state;
+  }
+  return q.isSuccess ? 'success' : 'loading';
+}
+
 export function decideMarketingGate(input: {
   sessionStatus: MarketingSessionStatus;
   role: unknown;

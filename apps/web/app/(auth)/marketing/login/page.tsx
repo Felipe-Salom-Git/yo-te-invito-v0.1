@@ -58,6 +58,10 @@ function MarketingLoginForm() {
       }
       const session = await getSession();
       const role = (session?.user as { role?: Role } | undefined)?.role;
+      if (!session || !role) {
+        setError('No se pudo iniciar la sesión. Intentá nuevamente.');
+        return;
+      }
       router.push(resolvePostLoginHref({ callbackUrl, email: session?.user?.email ?? null, role }));
       router.refresh();
     } finally {

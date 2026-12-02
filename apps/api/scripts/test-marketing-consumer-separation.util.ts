@@ -12,9 +12,12 @@
 import 'reflect-metadata';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import type { ExecutionContext } from '@nestjs/common';
-import { Role } from '@yo-te-invito/shared';
+import { Role, isEmailCampaignEligible } from '@yo-te-invito/shared';
+import { hashPassword } from '../src/common/password.util';
+import { CampaignAudienceService } from '../src/modules/admin-campaigns/campaign-audience.service';
+import { AdminGastroLocationsService } from '../src/modules/admin/admin-gastro-locations.service';
 import { AuthService } from '../src/auth/auth.service';
 import { NotStaffAccountGuard } from '../src/common/guards/not-staff-account.guard';
 import { TicketTransferOfferService } from '../src/modules/me/ticket-transfer-offer.service';
@@ -205,11 +208,72 @@ async function testApplyRoleAndTransfers() {
   assert((await transfers.resolveBuyer('tenant-a', 'seller', { buyerUserId: 'u2' })).buyerUserId === 'u2', 'transfer: regular recipients still work');
 }
 
+async function testAuditFindings() {
+  // M-1 — an ADMIN cannot hand a commercial (gastro) membership to an internal staff account.
+  const gastro = Object.create(AdminGastroLocationsService.prototype) as unknown as {
+    prisma: unknown;
+    assertOwnerUser: (t: string, id: string) => Promise<{ id: string }>;
+  };
+  const users: Record<string, { id: string; role: string }> = {
+    mk: { id: 'mk', role: Role.MARKETING },
+    u1: { id: 'u1', role: Role.USER },
+    sc: { id: 'sc', role: Role.SCANNER },
+  };
+  gastro.prisma = { user: { findFirst: async ({ where }: { where: { id: string } }) => users[where.id] ?? null } };
+  await rejects(() => gastro.assertOwnerUser('tenant-a', 'mk'), ForbiddenException, 'gastro owner: a MARKETING account cannot become a profile owner (403)');
+  await rejects(() => gastro.assertOwnerUser('tenant-a', 'ghost'), NotFoundException, 'gastro owner: unknown user still 404');
+  assert((await gastro.assertOwnerUser('tenant-a', 'u1')).id === 'u1', 'gastro owner: regular users still accepted');
+  assert((await gastro.assertOwnerUser('tenant-a', 'sc')).id === 'sc', 'gastro owner: SCANNER behaviour intentionally unchanged (out of M1 scope)');
+
+  // B-1 — MARKETING is excluded from campaigns by ROLE, not only because it has no email.
+  const fullyEligible = { emailOptIn: true, email: 'x@y.com', emailVerified: new Date(), status: 'ACTIVE', userTenantId: 't', campaignTenantId: 't' };
+  const staffCheck = isEmailCampaignEligible({ ...fullyEligible, role: Role.MARKETING });
+  assert(!staffCheck.ok && staffCheck.reason === 'STAFF_ROLE', 'campaign eligibility: MARKETING rejected even with email, verification and opt-in');
+  assert(isEmailCampaignEligible({ ...fullyEligible, role: Role.USER }).ok === true, 'campaign eligibility: regular users unaffected');
+  const scannerCheck = isEmailCampaignEligible({ ...fullyEligible, role: Role.SCANNER });
+  assert(!scannerCheck.ok && scannerCheck.reason === 'SCANNER_ROLE', 'campaign eligibility: SCANNER reason unchanged');
+  let captured: { where: { role: { notIn: string[] } } } | undefined;
+  const staffRowFromBrokenDb = { id: 'mk', email: 'mk@y.com', emailVerified: new Date(), status: 'ACTIVE', role: Role.MARKETING, tenantId: 't', preferences: null };
+  const audience = new CampaignAudienceService({
+    userMarketingPreference: { findMany: async () => [{ userId: 'mk' }] },
+    user: { findMany: async (args: typeof captured) => { captured = args; return [staffRowFromBrokenDb]; } },
+  } as never);
+  const members = await audience.resolve({ tenantId: 't', campaignTenantId: 't', audienceKind: 'ALL_ELIGIBLE', contentType: 'GASTRO_DISCOUNT', contentId: 'c' });
+  assert(!!captured?.where.role.notIn.includes('MARKETING') && captured.where.role.notIn.includes('SCANNER'), 'campaign audience query excludes MARKETING and SCANNER roles');
+  assert(members.length === 0, 'campaign audience: a MARKETING row is dropped even if the DB filter were bypassed (second line of defence)');
+
+  // I-4a — AuthService.login with a staff account in every state (username identifier, no email).
+  const PASSWORD = 'Correct-Horse-Battery-9';
+  const staffRow = (over: Record<string, unknown> = {}) => ({
+    id: 'm1', tenantId: 'tenant-a', email: null, username: 'ana.mk', role: Role.MARKETING, status: 'ACTIVE', firstName: 'Ana', lastName: 'Mk',
+    passwordHash: hashPassword(PASSWORD), emailVerified: new Date(), sessionsRevokedAt: null, deletedAt: null,
+    tenant: { isActive: true, deletedAt: null }, scannerAccountAsScanner: null, ...over,
+  });
+  const loginWith = (row: Record<string, unknown> | null, password = PASSWORD) => {
+    const svc = Object.create(AuthService.prototype) as unknown as {
+      login: (b: unknown) => Promise<unknown>;
+      [k: string]: unknown;
+    };
+    const limiter = { consume: () => ({ ok: true }) };
+    svc.loginIpLimiter = limiter;
+    svc.loginIdentifierLimiter = limiter;
+    svc.prisma = { user: { findFirst: async ({ where }: { where: { username?: string; deletedAt: null } }) => (row && row.username === where.username && row.deletedAt === where.deletedAt ? row : null) } };
+    svc.authSessions = { issueSessionForUser: async () => { throw new Error('SESSION_ISSUED'); } };
+    return svc.login({ email: 'ana.mk', password, clientType: 'WEB' });
+  };
+  await rejects(() => loginWith(staffRow({ status: 'SUSPENDED' })), UnauthorizedException, 'login: SUSPENDED/REVOKED staff cannot sign in (401)');
+  await rejects(() => loginWith(staffRow({ status: 'DELETED', deletedAt: new Date(), username: null, passwordHash: null })), UnauthorizedException, 'login: DELETED staff cannot sign in (401)');
+  await rejects(() => loginWith(staffRow({ tenant: { isActive: false, deletedAt: null } })), UnauthorizedException, 'login: staff of an inactive tenant cannot sign in (401)');
+  await rejects(() => loginWith(staffRow(), 'wrong-password-1'), UnauthorizedException, 'login: wrong password → 401');
+  try { await loginWith(staffRow()); } catch (e) { assert((e as Error).message === 'SESSION_ISSUED', 'login: ACTIVE staff reaches issuance and nothing else rejected it'); }
+}
+
 async function main() {
   testGuardBehaviour();
   testGuardIsAppliedEverywhere();
   await testPublicOrders();
   await testApplyRoleAndTransfers();
+  await testAuditFindings();
   console.log('\nALL STAFF/CONSUMER SEPARATION UNIT TESTS PASSED (mocks only; no PostgreSQL/HTTP/Google integration executed)');
 }
 

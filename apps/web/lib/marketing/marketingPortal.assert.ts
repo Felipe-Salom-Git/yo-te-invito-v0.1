@@ -11,7 +11,9 @@
 import { Role } from '@yo-te-invito/shared';
 import { getFooterVariant } from '../navigation/footerVisibility';
 import { PORTAL_NAV_BY_KEY } from '../navigation/portalNavConfig';
-import { getDefaultPortalHomeForRole } from '../navigation/rolePortalHome';
+import { ApiClientError } from '../api/client';
+import { shouldRetryQuery } from '../query/queryRetry';
+import { getDefaultPortalHomeForRole, isSafePostLoginCallbackUrl } from '../navigation/rolePortalHome';
 import { getUserMenuLoggedInItems } from '../navigation/userNavConfig';
 import {
   MARKETING_NAV_GROUPS,
@@ -22,6 +24,7 @@ import {
   decideMarketingGate,
   isMarketingPortalRole,
   marketingMeStateFromError,
+  marketingMeStateFromQuery,
   type MarketingMeState,
   type MarketingSessionStatus,
 } from './portalGate';
@@ -132,8 +135,53 @@ function testStaffSeparation() {
   assert(getFooterVariant('/home') === 'full', 'public footer unchanged');
 }
 
+function testAuditFixes() {
+  // M2 — a transient failure of a background refetch keeps a verified portal; only 401/403 withdraw access.
+  const base = { enabled: true, isError: true, isSuccess: false, hasData: true };
+  assert(marketingMeStateFromQuery({ ...base, errorStatus: 500 }) === 'success', 'refetch 5xx with data keeps the portal (no teardown)');
+  assert(marketingMeStateFromQuery({ ...base, errorStatus: undefined }) === 'success', 'refetch network error with data keeps the portal');
+  assert(marketingMeStateFromQuery({ ...base, errorStatus: 403 }) === 'forbidden', 'refetch 403 withdraws access even with cached data (revocation)');
+  assert(marketingMeStateFromQuery({ ...base, errorStatus: 401 }) === 'unauthorized', 'refetch 401 withdraws access even with cached data');
+  assert(marketingMeStateFromQuery({ ...base, hasData: false, errorStatus: 500 }) === 'error', 'initial failure without data is an error screen');
+  assert(marketingMeStateFromQuery({ enabled: false, isError: false, isSuccess: false, hasData: false }) === 'idle', 'disabled query is idle');
+  assert(marketingMeStateFromQuery({ enabled: true, isError: false, isSuccess: true, hasData: true }) === 'success', 'successful query is success');
+  assert(marketingMeStateFromQuery({ enabled: true, isError: false, isSuccess: false, hasData: false }) === 'loading', 'pending query is loading');
+
+  // M1 — open redirect hardening of the post-login callback.
+  for (const bad of [
+    '//evil.com',
+    '/%5Cevil.com',
+    '/%09/evil.com',
+    '/%0A/evil.com',
+    '/%2F/evil.com',
+    'https://evil.com',
+    'javascript:alert(1)',
+    '/profiles',
+    '/login',
+    '/logout',
+    '/marketing/login',
+    '/marketing/logout',
+    '/marketing/login?callbackUrl=%2Fmarketing',
+    '/marketing/logout/',
+    '',
+    '   ',
+  ]) {
+    assert(!isSafePostLoginCallbackUrl(bad), `unsafe callback rejected: ${JSON.stringify(bad)}`);
+  }
+  for (const good of ['/marketing', '/me/tickets', '/events/abc?x=1&y=2', '/admin/usuarios', '/a%20b', '/marketing/other']) {
+    assert(isSafePostLoginCallbackUrl(good), `safe callback accepted: ${JSON.stringify(good)}`);
+  }
+
+  // M3 — an authorization denial (403) is deterministic and must not be retried; other behaviour is unchanged.
+  assert(!shouldRetryQuery(0, new ApiClientError('forbidden', 403)), '403 is never retried');
+  assert(!shouldRetryQuery(0, new ApiClientError('unauthorized', 401)), '401 is still never retried');
+  assert(shouldRetryQuery(0, new ApiClientError('boom', 500)) && shouldRetryQuery(2, new Error('network')), '5xx and network errors are still retried');
+  assert(!shouldRetryQuery(3, new ApiClientError('boom', 500)), 'retries stay capped at 3');
+}
+
 testGateMatrix();
 testNoRedirectLoops();
+testAuditFixes();
 testNavigation();
 testStaffSeparation();
 console.log('\nALL MARKETING PORTAL LOGIC ASSERTIONS PASSED (pure logic; no browser/session/PostgreSQL/HTTP executed)');

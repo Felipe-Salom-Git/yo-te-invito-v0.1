@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Role } from '@yo-te-invito/shared';
 import { PORTAL_BODY_CLASS } from '@/lib/navigation/portalLayoutClasses';
@@ -23,6 +23,16 @@ const headerLinkClass = `inline-flex items-center rounded border border-border b
 export function MarketingPortalShell({ children }: { children: React.ReactNode }) {
   const identity = useMarketingIdentity();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  // Escape closes the mobile panel (keyboard users).
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileOpen(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
   const isAdmin = identity.role === Role.ADMIN;
   // ADMIN keeps the standard sign-out; internal staff returns to its own sign-in.
   const logoutHref = isAdmin ? '/logout' : MARKETING_LOGOUT_HREF;

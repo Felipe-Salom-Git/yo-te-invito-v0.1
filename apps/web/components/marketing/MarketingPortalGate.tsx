@@ -12,8 +12,7 @@ import { MARKETING_LOGIN_HREF } from '@/lib/marketing/marketingNavConfig';
 import {
   decideMarketingGate,
   isMarketingPortalRole,
-  marketingMeStateFromError,
-  type MarketingMeState,
+  marketingMeStateFromQuery,
 } from '@/lib/marketing/portalGate';
 import { MarketingAccessLoader, MarketingAccessScreen } from './MarketingAccessScreen';
 import { MarketingIdentityProvider } from './MarketingIdentityContext';
@@ -37,16 +36,13 @@ export function MarketingPortalGate({ children }: { children: React.ReactNode })
   const enabled = status === 'authenticated' && isMarketingPortalRole(role);
   const me = useMarketingMe(userId, enabled);
 
-  let meState: MarketingMeState = 'idle';
-  if (enabled) {
-    if (me.isError) {
-      meState = marketingMeStateFromError(me.error instanceof ApiClientError ? me.error.status : undefined);
-    } else if (me.isSuccess) {
-      meState = 'success';
-    } else {
-      meState = 'loading';
-    }
-  }
+  const meState = marketingMeStateFromQuery({
+    enabled,
+    isError: me.isError,
+    isSuccess: me.isSuccess,
+    hasData: me.data !== undefined,
+    errorStatus: me.error instanceof ApiClientError ? me.error.status : undefined,
+  });
 
   const decision = decideMarketingGate({ sessionStatus: status, role, me: meState });
 

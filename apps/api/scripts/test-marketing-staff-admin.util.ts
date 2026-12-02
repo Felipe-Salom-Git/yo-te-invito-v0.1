@@ -52,6 +52,9 @@ function createFakePrisma() {
   const staff: AnyRow[] = [];
   const sessions: AnyRow[] = [];
   const state = { seq: 0, failNextUserCreateWithP2002: false };
+  const locks = new Map<string, Promise<void>>();
+  /** Random yields to provoke interleavings between concurrent operations. */
+  const jitter = () => new Promise<void>((r) => setTimeout(r, Math.floor(Math.random() * 3)));
 
   const matches = (row: AnyRow, where: AnyRow): boolean =>
     Object.entries(where).every(([k, v]) => {
@@ -61,7 +64,7 @@ function createFakePrisma() {
       if (v !== null && typeof v === 'object' && !(v instanceof Date)) {
         if ('not' in v) return v.not === null ? actual !== null && actual !== undefined : actual !== v.not;
         if ('contains' in v) return String(actual ?? '').toLowerCase().includes(String(v.contains).toLowerCase());
-        return true;
+        throw new Error('fake prisma: unsupported where operator ' + JSON.stringify(v));
       }
       return (actual ?? null) === (v ?? null);
     });
@@ -87,7 +90,10 @@ function createFakePrisma() {
         users.push(row);
         return row;
       },
-      update: async ({ where, data }: AnyRow) => Object.assign(users.find((u) => u.id === where.id)!, data),
+      update: async ({ where, data }: AnyRow) => {
+        await jitter();
+        return Object.assign(users.find((u) => u.id === where.id)!, data);
+      },
       updateMany: async ({ where, data }: AnyRow) => {
         users.filter((u) => matches(u, where)).forEach((u) => Object.assign(u, data));
         return { count: 1 };
@@ -101,21 +107,45 @@ function createFakePrisma() {
     },
     marketingStaffAccount: {
       findFirst: async ({ where }: AnyRow) => {
+        await jitter();
         const hit = staff.map(withUser).find((a) => matches(a, where));
-        return hit ?? null;
+        return hit ? { ...hit, user: { ...hit.user } } : null;
       },
       create: async ({ data }: AnyRow) => {
         const row = { id: `s${++state.seq}`, accessRevokedAt: null, accessRevokedByUserId: null, accessRevokedReason: null, createdAt: new Date(), updatedAt: new Date(), ...data };
         staff.push(row);
         return withUser(row);
       },
-      update: async ({ where, data }: AnyRow) => Object.assign(staff.find((a) => a.userId === where.userId)!, data, { updatedAt: new Date() }),
+      update: async ({ where, data }: AnyRow) => {
+        await jitter();
+        return Object.assign(staff.find((a) => a.userId === where.userId)!, data, { updatedAt: new Date() });
+      },
       count: async ({ where }: AnyRow) => staff.map(withUser).filter((a) => matches(a, where)).length,
       findMany: async ({ where, skip = 0, take = 100 }: AnyRow) =>
         staff.map(withUser).filter((a) => matches(a, where)).slice(skip, skip + take),
     },
-    $transaction: async (arg: unknown) =>
-      Array.isArray(arg) ? Promise.all(arg) : (arg as (tx: AnyRow) => Promise<unknown>)(prisma),
+    $transaction: async (arg: unknown) => {
+      if (Array.isArray(arg)) return Promise.all(arg);
+      // Interactive transaction: `$queryRaw` (SELECT … FOR UPDATE) takes a per-account lock held until the tx ends.
+      const held: Array<() => void> = [];
+      const tx: AnyRow = Object.create(prisma);
+      tx.$queryRaw = async (_strings: unknown, ...values: unknown[]) => {
+        if (process.env.FAKE_PRISMA_DISABLE_LOCKS === '1') return [];
+        const key = String(values[0]);
+        const previous = locks.get(key) ?? Promise.resolve();
+        let release!: () => void;
+        const mine = new Promise<void>((r) => (release = r));
+        locks.set(key, previous.then(() => mine));
+        await previous;
+        held.push(release);
+        return [];
+      };
+      try {
+        return await (arg as (t: AnyRow) => Promise<unknown>)(tx);
+      } finally {
+        held.forEach((r) => r());
+      }
+    },
   };
   return { prisma, users, staff, sessions, state };
 }
@@ -303,6 +333,38 @@ async function testLifecycle() {
   assert(!JSON.stringify(await svc.list('tenant-a', { page: 1, limit: 50 })).match(/passwordHash|email/i), 'list: never exposes hashes or email');
 }
 
+async function testConcurrentTransitionsKeepInvariants() {
+  const audit = { logAction: async () => undefined };
+  const scenarios: Array<[string, (s: AdminMarketingStaffService, id: string) => Array<Promise<unknown>>, string]> = [
+    ['reactivate || revoke on a SUSPENDED account', (s, id) => [s.reactivate(ADMIN_A, id), s.revoke(ADMIN_A, id, {})], 'REVOKED'],
+    ['reactivate || remove on a SUSPENDED account', (s, id) => [s.reactivate(ADMIN_A, id), s.remove(ADMIN_A, id)], 'DELETED'],
+    ['revoke || revoke', (s, id) => [s.revoke(ADMIN_A, id, {}), s.revoke(ADMIN_A, id, {})], 'REVOKED'],
+    ['remove || remove', (s, id) => [s.remove(ADMIN_A, id), s.remove(ADMIN_A, id)], 'DELETED'],
+    ['reactivate || reactivate', (s, id) => [s.reactivate(ADMIN_A, id), s.reactivate(ADMIN_A, id)], 'ACTIVE'],
+  ];
+  for (const [label, run, finalState] of scenarios) {
+    let violations = 0;
+    let doubleWins = 0;
+    const TRIALS = 25;
+    for (let i = 0; i < TRIALS; i += 1) {
+      const db = createFakePrisma();
+      const svc = new AdminMarketingStaffService(db.prisma as never, audit as never);
+      const acc = await svc.create(ADMIN_A, { username: `u${i}`, firstName: 'A', lastName: 'B', password: GOOD_PASSWORD });
+      await svc.suspend(ADMIN_A, acc.userId);
+      const results = await Promise.allSettled(run(svc, acc.userId));
+      const user = db.users[0];
+      const revoked = db.staff[0].accessRevokedAt !== null;
+      // Invariants: a REVOKED or DELETED account must never be ACTIVE again.
+      if (user.status === 'ACTIVE' && (revoked || user.deletedAt !== null)) violations += 1;
+      const final = (await svc.getOne('tenant-a', acc.userId).catch(() => null))?.state;
+      if (final !== finalState) violations += 1;
+      const wins = results.filter((r) => r.status === 'fulfilled').length;
+      if ((label === 'revoke || revoke' || label === 'remove || remove') && wins !== 1) doubleWins += 1;
+    }
+    assert(violations === 0 && doubleWins === 0, `concurrency: ${label} → always ${finalState}, no resurrection, single winner for duplicates (${TRIALS} interleavings)`);
+  }
+}
+
 async function testGenericAdminPathsCannotBypass() {
   const audit = { logAction: async () => undefined };
   const marketingUser = { id: 'm1', tenantId: 'tenant-a', role: Role.MARKETING, email: null, status: 'ACTIVE', deletedAt: null };
@@ -329,6 +391,7 @@ async function main() {
   await testControllerWiringAndRoles();
   testStrictInputs();
   await testLifecycle();
+  await testConcurrentTransitionsKeepInvariants();
   await testGenericAdminPathsCannotBypass();
   console.log('\nALL MARKETING STAFF ADMIN UNIT TESTS PASSED (in-memory Prisma; no PostgreSQL/HTTP integration executed)');
 }
