@@ -1,6 +1,8 @@
 'use client';
 
 import { useSession } from 'next-auth/react';
+import { useRole } from '@/hooks/useRole';
+import { isInternalStaffRole } from '@/lib/marketing/staffChrome';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components';
 import { useTenant } from '@/hooks/useTenant';
@@ -25,6 +27,10 @@ export function ProducerFollowButton({ producerProfileId, displayName, className
     status === 'authenticated',
   );
   const { follow, unfollow } = useProducerFollowMutations();
+
+  const { role } = useRole();
+  // Internal staff cannot follow (consumer feature): render nothing instead of a button that would fail.
+  if (isInternalStaffRole(role)) return null;
 
   if (status === 'loading' || isLoading) {
     return (

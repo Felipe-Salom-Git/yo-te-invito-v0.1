@@ -9,6 +9,14 @@ export function isInternalStaffRole(role: unknown): boolean {
   return role === Role.MARKETING;
 }
 
+/**
+ * Whether consumer (`me/*`) queries may run for a role. Internal staff never calls them, avoiding avoidable 403s
+ * on public pages (M1.1-S1). Whether others can use the endpoints is decided by the API.
+ */
+export function isConsumerQueryAllowed(role: unknown): boolean {
+  return !isInternalStaffRole(role);
+}
+
 /** What the global navbar renders for a role. / Qué muestra la navbar global según el rol. */
 export function getNavbarChrome(role: unknown): {
   showCart: boolean;

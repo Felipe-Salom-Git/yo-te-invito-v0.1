@@ -8,6 +8,8 @@
  *
  * Run: pnpm --filter api run test:web-marketing-portal
  */
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { Role } from '@yo-te-invito/shared';
 import { getFooterVariant } from '../navigation/footerVisibility';
 import { PORTAL_NAV_BY_KEY } from '../navigation/portalNavConfig';
@@ -28,7 +30,7 @@ import {
   type MarketingMeState,
   type MarketingSessionStatus,
 } from './portalGate';
-import { getNavbarChrome, isInternalStaffRole } from './staffChrome';
+import { getNavbarChrome, isConsumerQueryAllowed, isInternalStaffRole } from './staffChrome';
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(`FAIL: ${msg}`);
@@ -179,9 +181,39 @@ function testAuditFixes() {
   assert(!shouldRetryQuery(3, new ApiClientError('boom', 500)), 'retries stay capped at 3');
 }
 
+function testConsumerHooksDisabledForStaff() {
+  // M1.1-S1 — consumer (me/*) queries never run for internal staff; every other role is unchanged.
+  assert(!isConsumerQueryAllowed(Role.MARKETING), 'consumer queries are disabled for MARKETING');
+  for (const role of [...Object.values(Role).filter((r) => r !== Role.MARKETING), undefined, 'UNKNOWN_ROLE']) {
+    assert(isConsumerQueryAllowed(role), `consumer queries unchanged for ${String(role)}`);
+  }
+
+  // Completeness (static): the me/* query hooks must all go through the wrapper, so no new hook can bypass it.
+  const webRoot = path.resolve(process.cwd(), '..', 'web');
+  const read = (rel: string) => fs.readFileSync(path.join(webRoot, rel), 'utf8');
+  for (const rel of ['lib/query/me-portal.ts', 'lib/query/me-legal.ts', 'hooks/usePreferences.ts']) {
+    const src = read(rel);
+    assert(!/(^|[^A-Za-z])useQuery\(/.test(src), `STATIC: ${rel} has no raw useQuery( — every consumer query uses useConsumerQuery`);
+    assert(/useConsumerQuery\(/.test(src), `STATIC: ${rel} uses useConsumerQuery`);
+  }
+  const wrapper = read('lib/query/useConsumerQuery.ts');
+  assert(/isConsumerQueryAllowed\(role\)/.test(wrapper) && /\.\.\.options/.test(wrapper), 'STATIC: the wrapper only narrows `enabled` and keeps every other option');
+  for (const rel of [
+    'components/events/EventEngagementRow.tsx',
+    'components/me/GastroFollowButton.tsx',
+    'components/me/ProducerFollowButton.tsx',
+    'hooks/useAddToCart.ts',
+    'components/gastro/GastroDiscountClaimForm.tsx',
+    'components/activities/ActivityCouponClaimForm.tsx',
+  ]) {
+    assert(/isInternalStaffRole\(role\)/.test(read(rel)), `STATIC: ${rel} handles internal staff explicitly`);
+  }
+}
+
 testGateMatrix();
 testNoRedirectLoops();
 testAuditFixes();
+testConsumerHooksDisabledForStaff();
 testNavigation();
 testStaffSeparation();
 console.log('\nALL MARKETING PORTAL LOGIC ASSERTIONS PASSED (pure logic; no browser/session/PostgreSQL/HTTP executed)');

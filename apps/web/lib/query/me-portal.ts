@@ -1,6 +1,7 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useConsumerQuery } from '@/lib/query/useConsumerQuery';
 import type {
   AddUserCartItemBody,
   CreateUserExpectedEventBody,
@@ -31,7 +32,7 @@ export { mePortalKeys } from './keys';
 
 export function useMeDashboard(enabled = true) {
   const repos = useRepositories();
-  return useQuery({
+  return useConsumerQuery({
     queryKey: mePortalKeys.dashboard(),
     queryFn: () => repos.mePortal.getDashboard(),
     enabled,
@@ -40,7 +41,7 @@ export function useMeDashboard(enabled = true) {
 
 export function usePortalPreferences(enabled = true) {
   const repos = useRepositories();
-  return useQuery({
+  return useConsumerQuery({
     queryKey: mePortalKeys.preferences(),
     queryFn: () => repos.mePortal.getPreferences(),
     enabled,
@@ -64,7 +65,7 @@ export function usePatchPortalPreferences() {
 
 export function useMeFavorites(enabled = true) {
   const repos = useRepositories();
-  return useQuery({
+  return useConsumerQuery({
     queryKey: mePortalKeys.favorites(),
     queryFn: () => repos.mePortal.listFavorites(),
     enabled,
@@ -97,7 +98,7 @@ export function useMeFavoriteMutations() {
 
 export function useMeExpectedEvents(enabled = true) {
   const repos = useRepositories();
-  return useQuery({
+  return useConsumerQuery({
     queryKey: mePortalKeys.expectedEvents(),
     queryFn: () => repos.mePortal.listExpectedEvents(),
     enabled,
@@ -129,7 +130,7 @@ export function useMeExpectedMutations() {
 
 export function useMeCart(enabled = true) {
   const repos = useRepositories();
-  return useQuery({
+  return useConsumerQuery({
     queryKey: mePortalKeys.cart(),
     queryFn: () => repos.mePortal.getCart(),
     enabled,
@@ -138,7 +139,7 @@ export function useMeCart(enabled = true) {
 
 export function useMePendingOrders(enabled = true) {
   const repos = useRepositories();
-  return useQuery({
+  return useConsumerQuery({
     queryKey: mePortalKeys.pendingOrders(),
     queryFn: () => repos.mePortal.getPendingOrders(),
     enabled,
@@ -178,7 +179,7 @@ export function useMeCartMutations() {
 
 export function useMeActivity(enabled = true) {
   const repos = useRepositories();
-  return useQuery({
+  return useConsumerQuery({
     queryKey: mePortalKeys.activity(),
     queryFn: () => repos.mePortal.getActivity(),
     enabled,
@@ -187,7 +188,7 @@ export function useMeActivity(enabled = true) {
 
 export function useMeAccount(enabled = true) {
   const repos = useRepositories();
-  return useQuery({
+  return useConsumerQuery({
     queryKey: mePortalKeys.account(),
     queryFn: () => repos.mePortal.getAccount(),
     enabled,
@@ -218,7 +219,7 @@ export function useChangePassword() {
 
 export function useMeMarketingPreferences(enabled = true) {
   const repos = useRepositories();
-  return useQuery({
+  return useConsumerQuery({
     queryKey: mePortalKeys.marketingPreferences(),
     queryFn: () => repos.mePortal.getMarketingPreferences(),
     enabled,
@@ -239,7 +240,7 @@ export function usePatchMeMarketingPreferences() {
 
 export function useMeTicketDetail(ticketId: string, enabled = true) {
   const repos = useRepositories();
-  return useQuery({
+  return useConsumerQuery({
     queryKey: mePortalKeys.ticketDetail(ticketId),
     queryFn: () => repos.mePortal.getTicketDetail(ticketId),
     enabled: !!ticketId && enabled,
@@ -261,7 +262,7 @@ export function usePatchTicketReminder(ticketId: string) {
 
 export function useTicketTransferLookup(token: string, enabled = true) {
   const repos = useRepositories();
-  return useQuery({
+  return useConsumerQuery({
     queryKey: mePortalKeys.transferLookup(token),
     queryFn: () => repos.mePortal.lookupTransferOffer(token),
     enabled: enabled && token.length > 0,
@@ -274,7 +275,7 @@ export function useMeTransferOffers(
   enabled = true,
 ) {
   const repos = useRepositories();
-  return useQuery({
+  return useConsumerQuery({
     queryKey: mePortalKeys.transferOffers(query.role, query.status),
     queryFn: () => repos.mePortal.listTransferOffers(query),
     enabled,
@@ -325,7 +326,7 @@ export function useTicketTransferMutations() {
 
 export function useTicketDateChangeOptions(ticketId: string, enabled = true) {
   const repos = useRepositories();
-  return useQuery({
+  return useConsumerQuery({
     queryKey: mePortalKeys.ticketDateChangeOptions(ticketId),
     queryFn: () => repos.mePortal.getTicketDateChangeOptions(ticketId),
     enabled: enabled && !!ticketId,
@@ -355,7 +356,7 @@ export function useTicketDateChangeMutations() {
 
 export function useMeNotifications(enabled = true) {
   const repos = useRepositories();
-  return useQuery({
+  return useConsumerQuery({
     queryKey: mePortalKeys.notifications(),
     queryFn: () => repos.mePortal.listNotifications(),
     enabled,
@@ -365,7 +366,7 @@ export function useMeNotifications(enabled = true) {
 
 export function useMeNotificationsUnread(enabled = true) {
   const repos = useRepositories();
-  return useQuery({
+  return useConsumerQuery({
     queryKey: mePortalKeys.notificationsUnread(),
     queryFn: () => repos.mePortal.getNotificationsUnreadCount(),
     enabled,
@@ -393,7 +394,7 @@ export function useNotificationMutations() {
 
 export function useMeProducerFollows(enabled = true) {
   const repos = useRepositories();
-  return useQuery({
+  return useConsumerQuery({
     queryKey: mePortalKeys.producerFollows(),
     queryFn: () => repos.mePortal.listProducerFollows(),
     enabled,
@@ -402,7 +403,7 @@ export function useMeProducerFollows(enabled = true) {
 
 export function useProducerFollowStatus(producerProfileId: string, enabled = true) {
   const repos = useRepositories();
-  return useQuery({
+  return useConsumerQuery({
     queryKey: mePortalKeys.producerFollowStatus(producerProfileId),
     queryFn: () => repos.mePortal.getProducerFollowStatus(producerProfileId),
     enabled: enabled && !!producerProfileId,
@@ -436,7 +437,7 @@ export function useProducerFollowMutations() {
 
 export function useMeGastroFollows(enabled = true) {
   const repos = useRepositories();
-  return useQuery({
+  return useConsumerQuery({
     queryKey: mePortalKeys.gastroFollows(),
     queryFn: () => repos.mePortal.listGastroFollows(),
     enabled,
@@ -445,7 +446,7 @@ export function useMeGastroFollows(enabled = true) {
 
 export function useGastroFollowStatus(gastroProfileId: string, enabled = true) {
   const repos = useRepositories();
-  return useQuery({
+  return useConsumerQuery({
     queryKey: mePortalKeys.gastroFollowStatus(gastroProfileId),
     queryFn: () => repos.mePortal.getGastroFollowStatus(gastroProfileId),
     enabled: enabled && !!gastroProfileId,
@@ -493,7 +494,7 @@ export function useGastroFollowMutations() {
 
 export function usePushSubscriptionsConfig(enabled = true) {
   const repos = useRepositories();
-  return useQuery({
+  return useConsumerQuery({
     queryKey: mePortalKeys.pushConfig(),
     queryFn: () => repos.mePortal.getPushSubscriptionsConfig(),
     enabled,
@@ -503,7 +504,7 @@ export function usePushSubscriptionsConfig(enabled = true) {
 
 export function usePushSubscriptions(enabled = true) {
   const repos = useRepositories();
-  return useQuery({
+  return useConsumerQuery({
     queryKey: mePortalKeys.pushSubscriptions(),
     queryFn: () => repos.mePortal.listPushSubscriptions(),
     enabled,
@@ -543,7 +544,7 @@ export function useSendTestPushNotification() {
 
 export function useMeRecommendations(limit = 12, enabled = true) {
   const repos = useRepositories();
-  return useQuery({
+  return useConsumerQuery({
     queryKey: mePortalKeys.recommendations(limit),
     queryFn: () => repos.mePortal.getRecommendations(limit),
     enabled,

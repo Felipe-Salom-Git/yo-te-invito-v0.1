@@ -3,6 +3,8 @@
 import { useSession } from 'next-auth/react';
 import { useCart } from '@/context/CartContext';
 import { useMeCartMutations } from '@/lib/query/me-portal';
+import { useRole } from '@/hooks/useRole';
+import { isInternalStaffRole } from '@/lib/marketing/staffChrome';
 import { useTenant } from '@/hooks/useTenant';
 import { useToast } from '@/components';
 import { getErrorMessage } from '@/lib/errors';
@@ -31,6 +33,8 @@ export function useAddToCart() {
   const { addItem: addApi } = useMeCartMutations();
   const { addToast } = useToast();
 
+  const { role } = useRole();
+  const isStaff = isInternalStaffRole(role);
   const isAuthenticated = status === 'authenticated' && !!session?.user;
   const t = tenantId || DEFAULT_TENANT;
   const cartHref = isAuthenticated ? '/me/cart' : '/checkout';
@@ -40,6 +44,12 @@ export function useAddToCart() {
     options?: { onSuccess?: () => void; silent?: boolean },
   ) => {
     if (input.quantity < 1) return;
+
+    // Internal staff accounts cannot purchase tickets (D-MKT-8): inform instead of calling an endpoint that answers 403.
+    if (isStaff) {
+      addToast('Las cuentas internas de staff no pueden comprar entradas.', 'info');
+      return;
+    }
 
     if (isAuthenticated) {
       addApi.mutate(

@@ -2,6 +2,8 @@
 
 import { useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
+import { useRole } from '@/hooks/useRole';
+import { isInternalStaffRole } from '@/lib/marketing/staffChrome';
 import { useRouter } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
 import { useRepositories } from '@/repositories/context';
@@ -21,6 +23,7 @@ export function GastroDiscountClaimForm({
   claimable: boolean;
 }) {
   const { data: session, status } = useSession();
+  const { role } = useRole();
   const router = useRouter();
   const repos = useRepositories();
   const { tenantId } = useTenant();
@@ -57,6 +60,15 @@ export function GastroDiscountClaimForm({
   });
 
   const preparing = isQrPreparingVisible(claimMutation, { keepOnSuccess: true });
+
+  // Internal staff accounts cannot claim benefits as consumers (D-MKT-8).
+  if (isInternalStaffRole(role)) {
+    return (
+      <p className="rounded border border-border bg-bg-muted p-3 text-sm text-text-muted">
+        Las cuentas internas de staff no pueden reclamar beneficios.
+      </p>
+    );
+  }
 
   if (!claimable) {
     return (

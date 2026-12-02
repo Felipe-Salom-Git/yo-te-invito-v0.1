@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
+import { useRole } from '@/hooks/useRole';
+import { isInternalStaffRole } from '@/lib/marketing/staffChrome';
 import { Button, useToast } from '@/components';
 import { useTenant } from '@/hooks/useTenant';
 import {
@@ -31,13 +33,14 @@ export function EventEngagementRow({ eventId }: Props) {
   const { addToast } = useToast();
   const t = tenantId ?? 'tenant-demo';
 
+  const { role } = useRole();
   const isAuthed = status === 'authenticated' && !!session?.user;
   const { data: favData } = useMeFavorites(isAuthed);
   const { data: expData } = useMeExpectedEvents(isAuthed);
   const { create: createFav, remove: removeFav } = useMeFavoriteMutations();
   const { create: createExp, remove: removeExp } = useMeExpectedMutations();
 
-  if (status === 'loading') {
+  if (status === 'loading' || isInternalStaffRole(role)) {
     return null;
   }
   if (!isAuthed) {

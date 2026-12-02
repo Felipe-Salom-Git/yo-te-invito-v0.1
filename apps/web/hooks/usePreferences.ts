@@ -1,7 +1,7 @@
 'use client';
 
 import { useRepositories } from '@/repositories/context';
-import { useQuery } from '@tanstack/react-query';
+import { useConsumerQuery } from '@/lib/query/useConsumerQuery';
 import { useMe } from './useMe';
 import { mePortalKeys } from '@/lib/query/keys';
 import type { UserPortalPreferences } from '@yo-te-invito/shared';
@@ -13,7 +13,7 @@ export function usePreferences() {
   const { userId, isAuthenticated } = useMe();
   const repos = useRepositories();
 
-  const { data: preferences, isLoading } = useQuery({
+  const { data: preferences, isLoading } = useConsumerQuery({
     queryKey: mePortalKeys.preferences(),
     queryFn: () => (userId ? repos.mePortal.getPreferences() : Promise.resolve(null)),
     enabled: isAuthenticated && !!userId,

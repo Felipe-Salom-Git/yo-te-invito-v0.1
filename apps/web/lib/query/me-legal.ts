@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useConsumerQuery } from '@/lib/query/useConsumerQuery';
 import { useRepositories } from '@/repositories/context';
 import { meLegalKeys } from '@/lib/query/keys';
 import type {
@@ -11,7 +12,7 @@ export function useMyLegalRequirements(
   enabled = true,
 ) {
   const repos = useRepositories();
-  return useQuery({
+  return useConsumerQuery({
     queryKey: meLegalKeys.requirements(query.context, query.profileType),
     queryFn: () => repos.legalDocuments.getMyLegalRequirements(query),
     enabled,
@@ -35,7 +36,7 @@ export function useAcceptLegalDocuments() {
 
 export function useMyLegalAcceptances(enabled = true) {
   const repos = useRepositories();
-  return useQuery({
+  return useConsumerQuery({
     queryKey: meLegalKeys.acceptances(),
     queryFn: () => repos.legalDocuments.getMyLegalAcceptances(),
     enabled,
