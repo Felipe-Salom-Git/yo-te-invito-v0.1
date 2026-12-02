@@ -3628,6 +3628,19 @@ export interface AdminMarketingStaffRepo {
 }
 
 /** M1-S4 — Identity of the authenticated Marketing-area account (server-verified). */
+export type MarketingContactsQuery = Record<string, string | number | boolean | undefined>;
+
+/** M4 — READ-ONLY CRM of contacts (D-MKT-32). The tenant is never sent: the server derives it. */
+export interface MarketingContactsRepo {
+  list(query: MarketingContactsQuery): Promise<import('@yo-te-invito/shared').ContactListResponse>;
+  detail(contactId: string): Promise<import('@yo-te-invito/shared').ContactDetail>;
+  history(
+    contactId: string,
+    query?: { page?: number; limit?: number },
+  ): Promise<import('@yo-te-invito/shared').ContactHistoryResponse>;
+}
+
 export interface MarketingRepo {
   me(): Promise<import('@yo-te-invito/shared').MarketingMeResponse>;
+  contacts: MarketingContactsRepo;
 }

@@ -385,6 +385,8 @@ export const adminCampaignsKeys = {
 export const marketingKeys = {
   all: ['marketing'] as const,
   me: (userId: string) => [...marketingKeys.all, 'me', userId] as const,
+  contacts: (userId: string, queryKey: string) => [...marketingKeys.all, 'contacts', userId, queryKey] as const,
+  contact: (userId: string, contactId: string) => [...marketingKeys.all, 'contact', userId, contactId] as const,
 };
 
 export const adminMarketingStaffKeys = {

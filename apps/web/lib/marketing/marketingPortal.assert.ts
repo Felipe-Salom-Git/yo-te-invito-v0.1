@@ -103,7 +103,13 @@ function testNavigation() {
   const items = MARKETING_NAV_GROUPS.flatMap((g) => g.items);
   assert(new Set(items.map((i) => i.id)).size === items.length, 'navigation ids are unique');
   const available = items.filter((i) => !i.soon);
-  assert(available.length === 1 && available[0].id === 'dashboard' && available[0].href === '/marketing', 'only the dashboard is available');
+  assert(
+    available.length === 2 &&
+      available[0].id === 'dashboard' && available[0].href === '/marketing' &&
+      available[1].id === 'contacts-base' && available[1].href === '/marketing/contactos',
+    'only the dashboard and the contacts base (M4) are available',
+  );
+  assert(isMarketingNavItemActive('/marketing/contactos/abc', available[1]) && !isMarketingNavItemActive('/marketing/contactos', available[0]), 'the contact detail keeps its section active; the dashboard only matches exactly');
   assert(items.filter((i) => i.soon).every((i) => i.href === undefined), '«Próximamente» sections have no href (cannot be opened)');
   assert(MARKETING_SOON_LABEL === 'Próximamente', 'disabled sections are labelled «Próximamente»');
   assert(items.filter((i) => i.soon).every((i) => !isMarketingNavItemActive('/marketing', i)), 'disabled sections are never active');

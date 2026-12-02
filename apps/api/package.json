@@ -59,6 +59,7 @@
     "test:contact-normalization": "tsx scripts/test-contact-normalization.util.ts",
     "test:contacts-capture": "tsx scripts/test-contacts-capture.util.ts",
     "test:contacts-link": "tsx scripts/test-contacts-link.util.ts",
+    "test:web-marketing-contacts": "tsx --tsconfig ../web/tsconfig.json ../web/lib/marketing/contactsView.assert.ts",
     "test:web-marketing-portal": "tsx --tsconfig ../web/tsconfig.json ../web/lib/marketing/marketingPortal.assert.ts",
     "test:admin-campaign-domain": "tsx scripts/test-admin-campaign-domain.util.ts",
     "test:admin-campaign-delivery": "tsx scripts/test-admin-campaign-delivery.util.ts",

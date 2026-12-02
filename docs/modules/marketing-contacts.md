@@ -23,3 +23,10 @@ Estado: **S2 implementado en local** (listado, ficha e historial); segmentos, de
 
 ## 3. Pruebas
 `test:marketing-shared` (contratos puros), `test:marketing-eligibility-batch` (equivalencia con el evaluador individual: matriz + 3 historiales aleatorios reproducibles + presupuesto de consultas), `test:marketing-contacts` (servicio con Prisma en memoria), `test:marketing-contacts-static` (guards, solo lectura, sin exportación, forma de la migración). Ninguna prueba mide rendimiento real de PostgreSQL.
+
+## 4. Interfaz (M4-S3)
+- Rutas del portal `(marketing)`: `/marketing/contactos` (listado) y `/marketing/contactos/[id]` (ficha); «Base de contactos» activa en la navegación.
+- El estado (filtros, orden, página) vive en la URL; los parámetros desconocidos (incl. `tenantId`) o inválidos se descartan antes de pedir datos. Los filtros se aplican con «Aplicar» (sin una petición por tecla).
+- `ContactsPageClient`: tarjetas responsivas, estados de carga, vacío, error (nunca «vacío» ante un error) y «cálculo no completado» (más de 5.000 candidatos: sin lista ni total).
+- `ContactDetailClient`: datos personales, identidades, consentimiento y motivos por canal, intención pendiente y preferencia heredada informativas, últimas 20 interacciones y «Ver historial completo» (auditado, bajo demanda). La ficha no se refresca al enfocar la pestaña (cada apertura se audita).
+- La UI solo traduce códigos del backend (`lib/marketing/contactsView.ts`); no contiene reglas de elegibilidad, consentimiento ni edad. Prueba: `test:web-marketing-contacts` (lógica pura + escaneo de fuentes; **sin renderizado ni navegador**: NO EJECUTADO).
