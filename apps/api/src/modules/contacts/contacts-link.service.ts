@@ -27,6 +27,12 @@ import {
 
 const MAX_ATTEMPTS = 3;
 
+/** Hash of the personal data of an account that feeds the contact (never logged, never stored). */
+export function accountFingerprint(user: { firstName: string; lastName: string; phone: string | null; preferences: unknown }): string {
+  const prefs = readAccountPreferences(user.preferences);
+  return computePayloadHash([user.firstName, user.lastName, user.phone, prefs.city, prefs.dateOfBirth]);
+}
+
 type Tx = Prisma.TransactionClient;
 type ContactRow = NonNullable<Awaited<ReturnType<Tx['contact']['findFirst']>>>;
 type IdentityRow = NonNullable<Awaited<ReturnType<Tx['contactIdentity']['findFirst']>>>;
@@ -126,6 +132,8 @@ export class ContactsLinkService {
 
     const ignored: ContactPersonField[] = [];
     const account = this.readAccountData(user, input.defaultPhoneCountry, ignored);
+    // M3 (D-MKT-30): fingerprint of the account data read BEFORE the contact lock; re-checked AFTER it (see assertAccountUnchanged).
+    const fingerprint = accountFingerprint(user);
 
     // Resolve: first the contact already linked to this user, then the one owning the verified email.
     const linkedRef = await tx.contact.findFirst({ where: { tenantId, linkedUserId: userId }, select: { id: true } });
@@ -134,6 +142,7 @@ export class ContactsLinkService {
     if (linkedRef) {
       const locked = await this.lockAndLoad(tx, tenantId, linkedRef.id);
       if (!locked || locked.contact.linkedUserId !== userId) return { status: 'CONFLICT', reason: 'CONTACT_LINKED_TO_OTHER_USER' };
+      await this.assertAccountUnchanged(tx, userId, fingerprint);
       if (locked.contact.deletedAt || locked.contact.anonymizedAt) return { status: 'BLOCKED_CONTACT_UNAVAILABLE' };
       if (emailIdentity && emailIdentity.contactId !== locked.contact.id) {
         return { status: 'CONFLICT', reason: 'EMAIL_OWNED_BY_OTHER_CONTACT' };
@@ -150,6 +159,7 @@ export class ContactsLinkService {
     if (emailIdentity) {
       const locked = await this.lockAndLoad(tx, tenantId, emailIdentity.contactId);
       if (!locked || locked.contact.deletedAt || locked.contact.anonymizedAt) return { status: 'BLOCKED_CONTACT_UNAVAILABLE' };
+      await this.assertAccountUnchanged(tx, userId, fingerprint);
       const own = locked.identities.find((i) => i.id === emailIdentity.id);
       if (!own || own.retiredAt !== null || own.emailUniqueKey !== eligibility.email) throw new ContactRetrySignal();
       if (locked.contact.linkedUserId === userId) {
@@ -199,6 +209,16 @@ export class ContactsLinkService {
     const applied: ContactPersonField[] = ['email'];
     await this.applyAccountData(tx, contact, [], account, applied);
     return this.finish(tx, input, contact.id, 'ACCOUNT_LINK', 'ACCOUNT_LINKED', payloadHash, applied, ignored);
+  }
+
+  /**
+   * M3 (D-MKT-30): the account is read before the contact is locked. If it changed meanwhile (a newer edit committed), this
+   * attempt holds STALE data and must not overwrite the contact: it is redone and reads the newer version.
+   * Una sincronización con datos viejos nunca pisa una más nueva.
+   */
+  private async assertAccountUnchanged(tx: Tx, userId: string, fingerprint: string) {
+    const fresh = await tx.user.findFirst({ where: { id: userId }, select: { firstName: true, lastName: true, phone: true, preferences: true } });
+    if (!fresh || accountFingerprint(fresh) !== fingerprint) throw new ContactRetrySignal();
   }
 
   private readAccountData(

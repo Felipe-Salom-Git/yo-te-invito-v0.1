@@ -344,8 +344,8 @@ async function main() {
   assert(!/contactInteraction\s*\.\s*(update|updateMany|delete|deleteMany|upsert)\s*\(/.test(joined), 'append-only: the services never update or delete interactions');
   assert(!/\b(contact|contactIdentity)\s*\.\s*(delete|deleteMany)\s*\(/.test(joined), 'no physical deletion of contacts or identities');
   assert(!/userMarketingPreference|adminCampaign|campaign|EmailQueue|sendEmail|BullMQ|@InjectQueue/i.test(joined), 'no coupling with consent, campaigns or sending');
-  const outside = files(srcDir).filter((f) => !f.includes(join('modules', 'contacts')) && /ContactsCaptureService|ContactsLinkService/.test(readFileSync(f, 'utf8')));
-  assert(outside.length === 0, 'not connected: no existing flow calls the contact services');
+  const outside = files(srcDir).filter((f) => !f.includes(join('modules', 'contacts')) && !f.includes(join('modules', 'consumer-profile')) && /ContactsCaptureService|ContactsLinkService/.test(readFileSync(f, 'utf8')));
+  assert(outside.length === 0, 'connected only by the M3 consumer-profile module (lazy, authenticated sync): no other flow calls the contact services');
   const app = readFileSync(join(srcDir, 'app.module.ts'), 'utf8');
   assert(/ContactsModule/.test(app), 'the module is registered (providers only)');
   assert(files(join(srcDir, 'modules', 'contacts')).every((f) => !/controller/i.test(f)), 'no controller: no HTTP surface');

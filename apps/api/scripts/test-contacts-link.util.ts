@@ -345,8 +345,8 @@ async function main() {
   assert(!/\.user\s*\.\s*(update|updateMany|create|delete|upsert)\s*\(/.test(linkSrc) && !/tx\.user\.(update|create|delete)/.test(linkSrc), 'the link service never writes to User');
   assert(!/userMarketingPreference|campaign|auth\//i.test(linkSrc), 'the link service does not touch consent, campaigns or auth');
   assert(!/findMany\s*\(\s*\{\s*where:\s*\{\s*tenantId\s*\}/.test(linkSrc), 'no tenant-wide scans (no backfill shape)');
-  const outside = files(srcDir).filter((f) => !f.includes(join('modules', 'contacts')) && /ContactsLinkService/.test(readFileSync(f, 'utf8')));
-  assert(outside.length === 0, 'not connected: no existing flow calls the link service');
+  const outside = files(srcDir).filter((f) => !f.includes(join('modules', 'contacts')) && !f.includes(join('modules', 'consumer-profile')) && /ContactsLinkService/.test(readFileSync(f, 'utf8')));
+  assert(outside.length === 0, 'connected only by the M3 consumer-profile module (lazy, authenticated sync): no other flow calls the link service');
   const authDir = files(join(srcDir, 'auth')).map((f) => readFileSync(f, 'utf8')).join('\n');
   assert(!/contacts\//.test(authDir), 'auth/ does not reference the contacts module');
 

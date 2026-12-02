@@ -21,6 +21,10 @@ import {
   readUserAvatarUrl,
 } from '@yo-te-invito/shared';
 import { revokeAllUserSessionsInDb } from '../../auth/auth-session-revoke.util';
+import { toProfileErrorPayload } from '../../auth/auth-consumer-register.util';
+import { validateConsumerProfile, type ConsumerProfileInput } from '@yo-te-invito/shared/consumer-profile';
+import { ConsumerContextService } from '../consumer-profile/consumer-context.service';
+import { ConsumerContactSyncService } from '../consumer-profile/consumer-contact-sync.service';
 
 function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16);
@@ -38,7 +42,11 @@ function verifyPassword(password: string, storedHash: string): boolean {
 
 @Injectable()
 export class MeAccountService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly consumerContext: ConsumerContextService,
+    private readonly contactSync: ConsumerContactSyncService,
+  ) {}
 
   private readAccountFields(preferences: unknown): {
     city: string | null;
@@ -88,33 +96,61 @@ export class MeAccountService {
   ): Promise<MeAccount> {
     const user = await this.prisma.user.findFirst({
       where: { id: userId, tenantId, deletedAt: null },
-      select: { preferences: true },
+      select: { preferences: true, phone: true, firstName: true, lastName: true },
     });
     if (!user) {
       throw new NotFoundException({ code: ErrorCode.NOT_FOUND, message: 'User not found' });
     }
 
+    // M3 (D-MKT-25): only the values that CHANGE are validated with the shared contract (a legacy value that is sent back
+    // unchanged never blocks an edit). The age is NOT enforced here: existing accounts are never blocked by age.
+    const stored = this.readAccountFields(user.preferences);
+    const toValidate: ConsumerProfileInput = {};
+    if (body.firstName !== undefined && body.firstName !== user.firstName) toValidate.firstName = body.firstName;
+    if (body.lastName !== undefined && body.lastName !== user.lastName) toValidate.lastName = body.lastName;
+    if (body.phone != null && body.phone !== user.phone) toValidate.phone = body.phone;
+    if (body.city != null && body.city !== stored.city) toValidate.city = body.city;
+    if (body.dateOfBirth != null && body.dateOfBirth !== stored.dateOfBirth) toValidate.dateOfBirth = body.dateOfBirth;
+    const checked = validateConsumerProfile(toValidate, { requireAll: false, enforceMinAge: false });
+    if (!checked.ok) throw new BadRequestException(toProfileErrorPayload(checked.errors));
+    const valid = checked.value;
+
     const prev = (user.preferences as Record<string, unknown> | null) ?? {};
     const nextPrefs = { ...prev };
     if (body.city !== undefined) {
-      nextPrefs.city = body.city;
-      nextPrefs.preferredCity = body.city;
-      nextPrefs.preferredCities = body.city ? [body.city] : [];
+      const city = valid.city ?? body.city;
+      nextPrefs.city = city;
+      nextPrefs.preferredCity = city;
+      nextPrefs.preferredCities = city ? [city] : [];
     }
     if (body.avatarUrl !== undefined) nextPrefs.avatarUrl = body.avatarUrl;
-    if (body.dateOfBirth !== undefined) nextPrefs.dateOfBirth = body.dateOfBirth;
+    if (body.dateOfBirth !== undefined) nextPrefs.dateOfBirth = valid.dateOfBirth ?? body.dateOfBirth;
 
     await this.prisma.user.update({
       where: { id: userId },
       data: {
-        ...(body.firstName !== undefined ? { firstName: body.firstName } : {}),
-        ...(body.lastName !== undefined ? { lastName: body.lastName } : {}),
-        ...(body.phone !== undefined ? { phone: body.phone } : {}),
+        ...(body.firstName !== undefined ? { firstName: valid.firstName ?? body.firstName } : {}),
+        ...(body.lastName !== undefined ? { lastName: valid.lastName ?? body.lastName } : {}),
+        ...(body.phone !== undefined ? { phone: valid.phone ?? body.phone } : {}),
         preferences: nextPrefs as Prisma.InputJsonValue,
       },
     });
 
+    const touchedPersonalData = ['firstName', 'lastName', 'phone', 'city', 'dateOfBirth'].some((k) => (body as Record<string, unknown>)[k] !== undefined);
+    if (touchedPersonalData) await this.syncContact(tenantId, userId);
+
     return this.getAccount(tenantId, userId);
+  }
+
+  /** Keeps the linked contact in sync after a personal-data edit (M3-S3). Never fails the edit already committed. */
+  private async syncContact(tenantId: string, userId: string): Promise<void> {
+    try {
+      const account = await this.consumerContext.resolve({ id: userId, tenantId });
+      await this.contactSync.sync(account);
+    } catch (error) {
+      if (error instanceof ForbiddenException) return; // staff/technical accounts have no contact
+      throw error;
+    }
   }
 
   async changePassword(

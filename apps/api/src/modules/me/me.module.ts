@@ -5,6 +5,7 @@ import { InboxModule } from '../inbox/inbox.module';
 import { PublicModule } from '../../public/public.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { LegalModule } from '../legal/legal.module';
+import { ConsumerProfileModule } from '../consumer-profile/consumer-profile.module';
 import { ProfilesAuthorizationService } from '../../common/profiles-authorization.service';
 import { ReferrerRolesGuard } from '../../common/guards/referrer-roles.guard';
 import { MeController } from './me.controller';
@@ -47,6 +48,7 @@ import { MeRecommendationsService } from './me-recommendations.service';
     PublicModule,
     NotificationsModule,
     LegalModule,
+    ConsumerProfileModule,
     TicketsModule,
     ActivityCouponsModule,
   ],

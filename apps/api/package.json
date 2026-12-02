@@ -49,6 +49,7 @@
     "test:consent-schema": "tsx scripts/test-consent-schema.util.ts",
     "test:consent-service": "tsx scripts/test-consent-service.util.ts",
     "test:m3-register": "tsx scripts/test-m3-register.util.ts",
+    "test:m3-contact-sync": "tsx scripts/test-m3-contact-sync.util.ts",
     "test:consent-eligibility": "tsx scripts/test-consent-eligibility.util.ts",
     "test:contact-normalization": "tsx scripts/test-contact-normalization.util.ts",
     "test:contacts-capture": "tsx scripts/test-contacts-capture.util.ts",
