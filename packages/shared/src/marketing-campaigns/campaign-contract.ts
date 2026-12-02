@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MARKETING_CAMPAIGN_OBJECTIVES, type MarketingCampaignObjective } from '../contacts/external-contacts';
 import { segmentFiltersSchema } from '../marketing/segment-contract';
 import { MARKETING_PUBLICATION_TYPES, campaignDraftBlocksSchema, campaignSendableBlocksSchema, type FrozenContent, type PublicationSnapshot } from './blocks';
 import { DEFAULT_CAMPAIGN_TIMEZONE, MARKETING_CAMPAIGN_STATUSES, MARKETING_RECIPIENT_STATUSES, type MarketingCampaignStatus, type MarketingRecipientStatus } from './lifecycle';
@@ -40,6 +41,8 @@ export const createCampaignBodySchema = z
     templateId: id.optional(),
     audience: campaignAudienceSchema.optional(),
     timezone: timezoneSchema.optional(),
+    /** M5.2 (D-MKT-63): commercial objective; omitted = unclassified. Does not invalidate a confirmation. */
+    objective: z.enum(MARKETING_CAMPAIGN_OBJECTIVES).optional(),
   })
   .strict();
 export type CreateCampaignBody = z.infer<typeof createCampaignBodySchema>;
@@ -53,6 +56,7 @@ export const updateCampaignBodySchema = z
     blocks: campaignDraftBlocksSchema.optional(),
     audience: campaignAudienceSchema.nullable().optional(),
     timezone: timezoneSchema.optional(),
+    objective: z.enum(MARKETING_CAMPAIGN_OBJECTIVES).nullable().optional(),
   })
   .strict()
   .refine((v) => Object.values(v).some((x) => x !== undefined), 'Nada que actualizar');
@@ -103,6 +107,8 @@ export type ResendBody = z.infer<typeof resendBodySchema>;
 export const campaignListQuerySchema = z
   .object({
     status: z.enum(MARKETING_CAMPAIGN_STATUSES).optional(),
+    /** `NONE` = unclassified campaigns. */
+    objective: z.enum([...MARKETING_CAMPAIGN_OBJECTIVES, 'NONE']).optional(),
     /** Name / subject contains (case-insensitive). */
     q: z.string().trim().min(1).max(80).optional(),
     /** `mine` = only the caller's campaigns (default: the whole team, D-MKT-39). */
@@ -246,6 +252,7 @@ export interface CampaignSummaryView {
   completedAt: string | null;
   archivedAt: string | null;
   blockedReason: string | null;
+  objective: MarketingCampaignObjective | null;
   createdAt: string;
   updatedAt: string;
 }

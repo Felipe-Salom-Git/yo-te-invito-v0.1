@@ -21,6 +21,7 @@ export function toSummary(row: MarketingCampaign, ctx: Pick<MarketingContext, 'u
     completedAt: iso(row.completedAt),
     archivedAt: iso(row.archivedAt),
     blockedReason: row.blockedReason,
+    objective: row.objective,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

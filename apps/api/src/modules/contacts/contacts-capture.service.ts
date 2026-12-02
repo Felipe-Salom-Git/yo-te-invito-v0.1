@@ -62,6 +62,9 @@ export class ContactsCaptureService {
       person.fullName,
       person.city,
       person.birthDate,
+      input.provenance?.declaredSource,
+      input.provenance?.captureBasis,
+      input.provenance?.evidenceKind,
     ]);
 
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
@@ -153,6 +156,9 @@ export class ContactsCaptureService {
         requestKey: input.requestKey,
         payloadHash,
         actorUserId: input.actorUserId ?? null,
+        declaredSource: input.provenance?.declaredSource ?? null,
+        captureBasis: input.provenance?.captureBasis ?? null,
+        evidenceKind: input.provenance?.evidenceKind ?? null,
       },
     });
 

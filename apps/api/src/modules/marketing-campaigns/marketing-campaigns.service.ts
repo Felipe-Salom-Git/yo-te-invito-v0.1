@@ -65,6 +65,7 @@ export class MarketingCampaignsService {
       tenantId: ctx.tenantId,
       archivedAt: null,
       ...(query.status ? { status: query.status } : {}),
+      ...(query.objective ? { objective: query.objective === 'NONE' ? null : query.objective } : {}),
       ...(query.owner === 'mine' ? { createdByUserId: ctx.userId } : {}),
       ...(query.q ? { OR: [{ name: { contains: query.q, mode: 'insensitive' as const } }, { subject: { contains: query.q, mode: 'insensitive' as const } }] } : {}),
       ...(scheduled ? { scheduledAt: scheduled } : {}),
@@ -135,6 +136,7 @@ export class MarketingCampaignsService {
           segmentId: audience?.segmentId ?? null,
           filters: audience?.filters ?? {},
           timezone: body.timezone ?? DEFAULT_CAMPAIGN_TIMEZONE,
+          objective: body.objective ?? null,
         },
       });
       await this.audit.record(ctx, { action: 'MARKETING_CAMPAIGN_CREATED', entityType: 'MarketingCampaign', entityId: created.id, metadata: { role: ctx.role, fromTemplate: Boolean(body.templateId) } }, tx);
@@ -159,6 +161,8 @@ export class MarketingCampaignsService {
     if (body.senderId !== undefined) data.senderId = body.senderId;
     if (body.blocks !== undefined) data.blocks = body.blocks as unknown as Prisma.InputJsonValue;
     if (body.timezone !== undefined) data.timezone = body.timezone;
+    // D-MKT-63: the objective is metadata (like the name): changing it never invalidates a confirmation.
+    if (body.objective !== undefined) data.objective = body.objective;
     if (audience) {
       data.segmentId = audience.segmentId;
       data.filters = audience.filters;
@@ -219,6 +223,7 @@ export class MarketingCampaignsService {
           filters: src.filters as Prisma.InputJsonValue,
           filtersVersion: src.filtersVersion,
           timezone: src.timezone,
+          objective: src.objective,
           duplicatedFromId: src.id,
         },
       });

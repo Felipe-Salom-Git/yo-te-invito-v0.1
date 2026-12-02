@@ -43,12 +43,14 @@ import { BenefitSettlementsModule } from './modules/benefit-settlements/benefit-
 import { CourtesyCreditLedgerModule } from './modules/courtesy-credit-ledger/courtesy-credit-ledger.module';
 
 import { MarketingCampaignsModule } from './modules/marketing-campaigns/marketing-campaigns.module';
+import { MarketingExternalContactsModule } from './modules/marketing-external-contacts/marketing-external-contacts.module';
 import { RateLimitModule } from './common/rate-limit/rate-limit.module';
 
 @Module({
   imports: [
     RateLimitModule,
     MarketingCampaignsModule,
+    MarketingExternalContactsModule,
     AuthModule,
     EmailModule,
     NotificationsModule,

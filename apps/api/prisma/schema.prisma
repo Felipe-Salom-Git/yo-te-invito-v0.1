@@ -273,6 +273,8 @@ model Tenant {
   marketingSenders              MarketingSender[]
   marketingCampaigns            MarketingCampaign[]
   consentTextVersions           ConsentTextVersion[]
+  contactImports                ContactImport[]
+  contactConfirmationRequests   ContactConfirmationRequest[]
   pendingConsentIntents         PendingConsentIntent[]
   googleOnboardingTickets       GoogleOnboardingTicket[]
   eventOccurrences              EventOccurrence[]
@@ -2623,6 +2625,14 @@ enum AuditAction {
   MARKETING_TEMPLATE_ARCHIVED
   MARKETING_SENDER_CREATED
   MARKETING_SENDER_UPDATED
+  MARKETING_CONTACT_CREATED
+  MARKETING_CONTACT_UPDATED
+  MARKETING_CONTACT_IDENTITY_CHANGED
+  MARKETING_IMPORT_VALIDATED
+  MARKETING_IMPORT_COMPLETED
+  MARKETING_IMPORT_EVIDENCE_REVIEWED
+  MARKETING_CONFIRMATION_REQUESTED
+  CONSENT_DOUBLE_OPT_IN_CONFIRMED
 }
 
 /// Scanner user bound to one parent commercial account (tenant-scoped).
@@ -3144,6 +3154,8 @@ model UserLegalAcceptance {
 /// Procedencia de un dato personal del contacto (precedencia ACCOUNT > CAPTURED).
 enum ContactDataTrust {
   CAPTURED
+  /// M5.2 (D-MKT-60): declarado por el propio titular al confirmar la suscripción (no es verificación documental).
+  SUBJECT_DECLARED
   ACCOUNT
 }
 
@@ -3183,6 +3195,7 @@ model Contact {
   interactions ContactInteraction[]
   commercialConsentEvents CommercialConsentEvent[]
   marketingCampaignRecipients MarketingCampaignRecipient[]
+  confirmationRequests ContactConfirmationRequest[]
 
   @@unique([id, tenantId])
   @@index([tenantId, createdAt])
@@ -3211,6 +3224,7 @@ model ContactIdentity {
   contact Contact @relation(fields: [contactId, tenantId], references: [id, tenantId], onDelete: Restrict)
   commercialConsentEvents CommercialConsentEvent[]
   marketingCampaignRecipients MarketingCampaignRecipient[]
+  confirmationRequests ContactConfirmationRequest[]
 
   @@unique([id, contactId, tenantId, type])
   @@unique([tenantId, emailUniqueKey])
@@ -3237,6 +3251,10 @@ model ContactInteraction {
   payloadHash      String?
   actorUserId      String?
   occurredAt       DateTime @default(now())
+  /// M5.2 (D-MKT-58): procedencia declarada por evento (la declaración de un empleado NO es consentimiento ni prueba de él).
+  declaredSource   ContactAcquisitionSource?
+  captureBasis     ContactCaptureBasis?
+  evidenceKind     ContactEvidenceKind?
 
   contact   Contact @relation(fields: [contactId, tenantId], references: [id, tenantId], onDelete: Restrict)
   actorUser User?   @relation("ContactInteractionActor", fields: [actorUserId], references: [id], onDelete: SetNull)
@@ -3288,6 +3306,7 @@ model ConsentTextVersion {
   tenant Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   events CommercialConsentEvent[]
   pendingIntents PendingConsentIntent[]
+  confirmationRequests ContactConfirmationRequest[]
 
   @@unique([tenantId, channel, purpose, version])
   @@unique([id, tenantId, channel, purpose])
@@ -3577,6 +3596,8 @@ model MarketingCampaign {
   excludedReasons         Json?
   duplicatedFromId        String?
   archivedAt              DateTime?
+  /// M5.2 (D-MKT-63): objetivo comercial; NULL = sin clasificar (no se clasifican campañas anteriores). No es contenido congelado.
+  objective               MarketingCampaignObjective?
   createdAt               DateTime                @default(now())
   updatedAt               DateTime                @updatedAt
 
@@ -3590,6 +3611,7 @@ model MarketingCampaign {
   @@index([tenantId, createdAt])
   @@index([status, scheduledAt])
   @@index([tenantId, scheduledAt])
+  @@index([tenantId, objective])
 }
 
 /// Destinatario materializado al iniciar la campaña. Ligado a la identidad concreta; sin copia del email.
@@ -3637,4 +3659,165 @@ model MarketingCampaignRecipient {
   @@index([status, nextAttemptAt])
   @@index([contactId])
   @@index([identityId])
+}
+
+// ---------------------------------------------------------------------------
+// M5.2 — Captación y contactos externos (D-MKT-55..63; plan: docs/audits/M5_2_S1_PLAN.md). Migración 20261203100000_marketing_external_contacts.
+// Importaciones sin archivos ni valores personales (solo contadores y códigos), evidencia como referencia estructurada y solicitudes de
+// confirmación (doble opt-in) con token solo en hash. Los CHECK y los triggers de la migración viven solo en SQL.
+// ---------------------------------------------------------------------------
+
+enum ContactAcquisitionSource {
+  WEB_FORM
+  EVENT_REGISTRATION
+  IN_PERSON
+  PARTNER_REFERRAL
+  PREVIOUS_CUSTOMER
+  SOCIAL_MEDIA
+  PUBLIC_SIGNUP
+  OTHER
+}
+
+enum ContactCaptureBasis {
+  SUBJECT_REQUEST
+  PRIOR_REQUEST_EVIDENCED
+  NO_COMMUNICATION_BASIS
+}
+
+enum ContactEvidenceKind {
+  SIGNUP_FORM_RECORD
+  EVENT_REGISTRATION_RECORD
+  WRITTEN_REQUEST_RECORD
+  IN_PERSON_REQUEST_RECORD
+}
+
+enum ContactImportFormat {
+  CSV
+  XLSX
+}
+
+enum ContactImportStatus {
+  PROCESSING
+  COMPLETED
+  PARTIAL
+  FAILED
+}
+
+enum ContactEvidenceReviewStatus {
+  NOT_REQUIRED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ConfirmationRequestStatus {
+  PENDING
+  CONFIRMED
+  EXPIRED
+  INVALIDATED
+}
+
+enum ConfirmationRequestOrigin {
+  PUBLIC_SIGNUP
+  APPROVED_IMPORT
+}
+
+enum MarketingCampaignObjective {
+  CAPTACION
+  FIDELIZACION
+  REACTIVACION
+  PROMOCION
+  INSTITUCIONAL
+  PERSONALIZADA
+}
+
+/// Importación de contactos. NO guarda el archivo ni valores personales: solo contadores y códigos de incidencia. `confirmKey` (único por
+/// tenant) liga tenant, actor, archivo, mapeo, procedencia, evidencia, opciones y versión de formato. Sin FK hacia User (instantánea del
+/// responsable, como M4/M5).
+model ContactImport {
+  id                   String                      @id @default(cuid())
+  tenantId             String
+  createdByUserId      String?
+  createdByRole        String                      @db.VarChar(20)
+  createdByName        String?                     @db.VarChar(120)
+  format               ContactImportFormat
+  formatVersion        Int                         @default(1)
+  fileSha256           String                      @db.VarChar(64)
+  confirmKey           String                      @db.VarChar(64)
+  columnMapping        Json
+  declaredSource       ContactAcquisitionSource
+  captureBasis         ContactCaptureBasis
+  evidenceKind         ContactEvidenceKind?
+  /// Referencia estructurada (código) a la evidencia; sin documentos ni datos personales.
+  evidenceRef          String?                     @db.VarChar(64)
+  evidenceDate         DateTime?                   @db.Date
+  evidenceReviewStatus ContactEvidenceReviewStatus @default(NOT_REQUIRED)
+  reviewedByUserId     String?
+  reviewedByRole       String?                     @db.VarChar(20)
+  reviewedAt           DateTime?
+  reviewReasonCode     String?                     @db.VarChar(40)
+  status               ContactImportStatus         @default(PROCESSING)
+  totalRows            Int
+  createdCount         Int                         @default(0)
+  matchedCount         Int                         @default(0)
+  duplicateInFileCount Int                         @default(0)
+  invalidCount         Int                         @default(0)
+  conflictCount        Int                         @default(0)
+  suppressedCount      Int                         @default(0)
+  skippedCount         Int                         @default(0)
+  processedRows        Int                         @default(0)
+  /// [{ row, field, code }] (máx. 500). Nunca valores.
+  issues               Json
+  startedAt            DateTime                    @default(now())
+  lastProgressAt       DateTime                    @default(now())
+  finishedAt           DateTime?
+  createdAt            DateTime                    @default(now())
+
+  tenant               Tenant                       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  confirmationRequests ContactConfirmationRequest[]
+
+  @@unique([id, tenantId])
+  @@unique([tenantId, confirmKey])
+  @@index([tenantId, createdAt])
+  @@index([tenantId, createdByUserId])
+  @@index([tenantId, evidenceReviewStatus])
+}
+
+/// Solicitud de confirmación (doble opt-in, D-MKT-60). Independiente de PendingConsentIntent (que exige cuenta). Solo el hash del token
+/// (32 bytes CSPRNG); `activeKey` único mientras está PENDING; vigencia máxima 48 h; estados terminales inmutables (trigger).
+model ContactConfirmationRequest {
+  id                String                    @id @default(cuid())
+  tenantId          String
+  contactId         String
+  identityId        String
+  identityType      ContactIdentityType       @default(EMAIL)
+  channel           ConsentChannel            @default(EMAIL)
+  purpose           String                    @db.VarChar(64)
+  textVersionId     String
+  origin            ConfirmationRequestOrigin
+  importId          String?
+  requestedByUserId String?
+  requestedByRole   String?                   @db.VarChar(20)
+  status            ConfirmationRequestStatus @default(PENDING)
+  tokenHash         String                    @db.VarChar(64)
+  activeKey         String?
+  expiresAt         DateTime
+  emailQueuedAt     DateTime?
+  consentEventId    String?
+  resolutionCode    String?                   @db.VarChar(40)
+  createdAt         DateTime                  @default(now())
+  resolvedAt        DateTime?
+
+  tenant      Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  contact     Contact            @relation(fields: [contactId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  identity    ContactIdentity    @relation(fields: [identityId, contactId, tenantId, identityType], references: [id, contactId, tenantId, type], onDelete: Restrict)
+  textVersion ConsentTextVersion @relation(fields: [textVersionId, tenantId, channel, purpose], references: [id, tenantId, channel, purpose], onDelete: Restrict)
+  import      ContactImport?     @relation(fields: [importId, tenantId], references: [id, tenantId], onDelete: Restrict)
+
+  @@unique([tokenHash])
+  @@unique([activeKey])
+  @@index([tenantId, contactId])
+  @@index([status, expiresAt])
+  @@index([identityId, createdAt])
+  @@index([tenantId, importId])
 }

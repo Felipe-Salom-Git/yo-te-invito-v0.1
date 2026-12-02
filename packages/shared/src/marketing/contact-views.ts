@@ -2,6 +2,9 @@ import type { ConsentChannel } from '../consent/consent-contract';
 import type { EligibilityReason } from '../consent/eligibility-contract';
 import type { ConsentDisplayStatus } from './contact-filters';
 
+/** Provenance of a personal data point of a contact (precedence ACCOUNT > SUBJECT_DECLARED > CAPTURED; D-MKT-60/62). */
+export type ContactDataTrustValue = 'CAPTURED' | 'SUBJECT_DECLARED' | 'ACCOUNT';
+
 /**
  * M4-S2 — Response shapes of the Marketing contacts API. The frontend only RENDERS these: eligibility, reasons and consent
  * statuses are decided in the backend (D-MKT-32); nothing here is a rule to be re-implemented in the UI.
@@ -100,7 +103,7 @@ export interface ContactDetail {
   origin: string | null;
   lastInteractionAt: string | null;
   hasAccount: boolean;
-  dataTrust: { fullName: 'CAPTURED' | 'ACCOUNT' | null; city: 'CAPTURED' | 'ACCOUNT' | null; birthDate: 'CAPTURED' | 'ACCOUNT' | null };
+  dataTrust: { fullName: ContactDataTrustValue | null; city: ContactDataTrustValue | null; birthDate: ContactDataTrustValue | null };
   identities: ContactIdentityView[];
   channels: { email: ContactChannelDetail; whatsapp: ContactChannelDetail };
   interactions: ContactInteractionView[];

@@ -7,12 +7,13 @@
  * Nothing here carries consent: contacts are NOT campaign-eligible (D-MKT-15; consent is M2.1).
  */
 import { z } from 'zod';
+import { CONTACT_ACQUISITION_SOURCES, CONTACT_CAPTURE_BASES, CONTACT_EVIDENCE_KINDS, EXTERNAL_CAPTURE_CHANNELS, EXTERNAL_CAPTURE_KINDS } from './external-contacts';
 
 /** Kinds a caller may record when capturing a contact (the `ACCOUNT_*` kinds are reserved for the link service). */
-export const CONTACT_CAPTURE_KINDS = ['PROFILE_CAPTURE', 'ACTIVITY_INQUIRY', 'RENTAL_INQUIRY', 'GENERIC_CAPTURE'] as const;
+export const CONTACT_CAPTURE_KINDS = ['PROFILE_CAPTURE', 'ACTIVITY_INQUIRY', 'RENTAL_INQUIRY', 'GENERIC_CAPTURE', ...EXTERNAL_CAPTURE_KINDS] as const;
 export const CONTACT_ACCOUNT_KINDS = ['ACCOUNT_LINK', 'ACCOUNT_SYNC'] as const;
 /** Channels a caller may use when capturing (`ACCOUNT` is reserved for the link service). */
-export const CONTACT_CAPTURE_CHANNELS = ['REGISTRATION', 'PROFILE', 'ACTIVITY_FORM', 'RENTAL_FORM', 'OTHER'] as const;
+export const CONTACT_CAPTURE_CHANNELS = ['REGISTRATION', 'PROFILE', 'ACTIVITY_FORM', 'RENTAL_FORM', 'OTHER', ...EXTERNAL_CAPTURE_CHANNELS] as const;
 export const CONTACT_ACCOUNT_CHANNEL = 'ACCOUNT' as const;
 
 export type ContactCaptureKind = (typeof CONTACT_CAPTURE_KINDS)[number];
@@ -70,6 +71,15 @@ export const contactCaptureInputSchema = z
       .regex(/^[A-Z]{2}$/)
       .nullish(),
     person: contactPersonInputSchema,
+    /** M5.2 (D-MKT-58): declared provenance of THIS event. A declaration by an employee is not consent nor proof of it. */
+    provenance: z
+      .object({
+        declaredSource: z.enum(CONTACT_ACQUISITION_SOURCES),
+        captureBasis: z.enum(CONTACT_CAPTURE_BASES),
+        evidenceKind: z.enum(CONTACT_EVIDENCE_KINDS).nullish(),
+      })
+      .strict()
+      .nullish(),
   })
   .strict()
   .superRefine((value, ctx) => {

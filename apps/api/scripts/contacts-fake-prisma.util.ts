@@ -17,9 +17,9 @@ import { createHash } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 
 type Row = Record<string, any>;
-export type Table = 'tenant' | 'user' | 'marketingStaffAccount' | 'scannerAccount' | 'contact' | 'contactIdentity' | 'contactInteraction' | 'consentTextVersion' | 'commercialConsentEvent' | 'userMarketingPreference' | 'pendingConsentIntent' | 'googleOnboardingTicket' | 'auditLog' | 'marketingSegment' | 'marketingEmailTemplate' | 'marketingEmailTemplateVersion' | 'marketingSender' | 'marketingCampaign' | 'marketingCampaignRecipient';
+export type Table = 'tenant' | 'user' | 'marketingStaffAccount' | 'scannerAccount' | 'contact' | 'contactIdentity' | 'contactInteraction' | 'consentTextVersion' | 'commercialConsentEvent' | 'userMarketingPreference' | 'pendingConsentIntent' | 'googleOnboardingTicket' | 'auditLog' | 'marketingSegment' | 'marketingEmailTemplate' | 'marketingEmailTemplateVersion' | 'marketingSender' | 'marketingCampaign' | 'marketingCampaignRecipient' | 'contactImport' | 'contactConfirmationRequest';
 
-const TABLES: Table[] = ['tenant', 'user', 'marketingStaffAccount', 'scannerAccount', 'contact', 'contactIdentity', 'contactInteraction', 'consentTextVersion', 'commercialConsentEvent', 'userMarketingPreference', 'pendingConsentIntent', 'googleOnboardingTicket', 'auditLog', 'marketingSegment', 'marketingEmailTemplate', 'marketingEmailTemplateVersion', 'marketingSender', 'marketingCampaign', 'marketingCampaignRecipient'];
+const TABLES: Table[] = ['tenant', 'user', 'marketingStaffAccount', 'scannerAccount', 'contact', 'contactIdentity', 'contactInteraction', 'consentTextVersion', 'commercialConsentEvent', 'userMarketingPreference', 'pendingConsentIntent', 'googleOnboardingTicket', 'auditLog', 'marketingSegment', 'marketingEmailTemplate', 'marketingEmailTemplateVersion', 'marketingSender', 'marketingCampaign', 'marketingCampaignRecipient', 'contactImport', 'contactConfirmationRequest'];
 
 function matchValue(actual: unknown, cond: unknown): boolean {
   if (cond !== null && typeof cond === 'object' && !(cond instanceof Date)) {
@@ -106,6 +106,11 @@ function uniqueKeys(table: Table, r: Row): Array<[string, string[]]> {
     add('unsubscribeTokenHash', ['unsubscribeTokenHash']);
   }
   if (table === 'consentTextVersion') add('version', ['tenantId', 'channel', 'purpose', 'version']);
+  if (table === 'contactImport') add('confirmKey', ['tenantId', 'confirmKey']);
+  if (table === 'contactConfirmationRequest') {
+    add('tokenHash', ['tokenHash']);
+    add('activeKey', ['activeKey']);
+  }
   if (table === 'commercialConsentEvent') {
     add('request', ['tenantId', 'sourceChannel', 'requestKey']);
     add('stream', ['tenantId', 'contactId', 'channel', 'streamSeq']);
@@ -120,6 +125,32 @@ function checkRow(table: Table, r: Row) {
   const fail = (name: string): never => {
     throw new Error(`CHECK violation: ${name}`);
   };
+  if (table === 'contactImport') {
+    const hex64 = /^[0-9a-f]{64}$/;
+    const counters = ['createdCount', 'matchedCount', 'duplicateInFileCount', 'invalidCount', 'conflictCount', 'suppressedCount', 'skippedCount', 'processedRows'];
+    const sum = r.createdCount + r.matchedCount + r.duplicateInFileCount + r.invalidCount + r.conflictCount + r.suppressedCount + r.skippedCount;
+    if (!hex64.test(r.fileSha256) || !hex64.test(r.confirmKey) || r.formatVersion < 1 || r.totalRows < 0 || r.totalRows > 10000 || counters.some((k) => r[k] < 0) || r.processedRows > r.totalRows || sum > r.totalRows) fail('ContactImport_rules_check');
+    if ((r.status === 'PROCESSING') !== (r.finishedAt === null)) fail('ContactImport_rules_check');
+    if (!Array.isArray(r.issues) || r.issues.length > 500 || r.columnMapping === null || typeof r.columnMapping !== 'object' || Array.isArray(r.columnMapping)) fail('ContactImport_rules_check');
+    if (r.evidenceRef !== null && !/^[A-Za-z0-9._:-]{1,64}$/.test(r.evidenceRef)) fail('ContactImport_rules_check');
+    if (r.captureBasis === 'SUBJECT_REQUEST') fail('ContactImport_evidence_check');
+    if (r.captureBasis === 'PRIOR_REQUEST_EVIDENCED') {
+      if (r.evidenceKind === null || r.evidenceRef === null || r.evidenceDate === null || r.evidenceReviewStatus === 'NOT_REQUIRED') fail('ContactImport_evidence_check');
+    } else if (r.evidenceKind !== null || r.evidenceRef !== null || r.evidenceDate !== null || r.evidenceReviewStatus !== 'NOT_REQUIRED') fail('ContactImport_evidence_check');
+    const resolved = r.evidenceReviewStatus === 'APPROVED' || r.evidenceReviewStatus === 'REJECTED';
+    if (resolved !== (r.reviewedAt !== null && r.reviewedByRole === 'ADMIN' && r.reviewedByUserId !== null)) fail('ContactImport_review_check');
+    if (r.evidenceReviewStatus !== 'REJECTED' && r.reviewReasonCode !== null) fail('ContactImport_review_check');
+  }
+  if (table === 'contactConfirmationRequest') {
+    const pending = r.status === 'PENDING';
+    if (!/^[0-9a-f]{64}$/.test(r.tokenHash) || r.identityType !== 'EMAIL' || r.channel !== 'EMAIL') fail('ContactConfirmationRequest_rules_check');
+    if (!(r.expiresAt > r.createdAt && r.expiresAt.getTime() <= r.createdAt.getTime() + 48 * 3600 * 1000)) fail('ContactConfirmationRequest_rules_check');
+    if (pending !== (r.resolvedAt === null) || pending !== (r.resolutionCode === null) || pending !== (r.activeKey !== null)) fail('ContactConfirmationRequest_rules_check');
+    if (r.activeKey !== null && r.activeKey !== r.contactId + ':' + r.identityId + ':' + r.channel + ':' + r.purpose) fail('ContactConfirmationRequest_rules_check');
+    if ((r.status === 'CONFIRMED') !== (r.consentEventId !== null)) fail('ContactConfirmationRequest_rules_check');
+    if (r.origin === 'APPROVED_IMPORT' && r.importId === null) fail('ContactConfirmationRequest_rules_check');
+    if (r.origin === 'PUBLIC_SIGNUP' && (r.importId !== null || r.requestedByUserId !== null)) fail('ContactConfirmationRequest_rules_check');
+  }
   if (table === 'marketingCampaign') {
     // MarketingCampaign_rules_check
     if (r.name.trim().length < 1 || r.name.length > 120 || r.subject.length > 200) fail('MarketingCampaign_rules_check');
@@ -285,12 +316,22 @@ const DEFAULTS: Record<string, () => Row> = {
   marketingEmailTemplateVersion: () => ({ schemaVersion: 1, createdByUserId: null }),
   marketingSender: () => ({ replyTo: null, status: 'ACTIVE', createdByUserId: null }),
   marketingCampaign: () => ({
-    status: 'DRAFT', createdByUserId: null, createdByName: null, senderId: null, subject: '', preheader: null, schemaVersion: 1, templateId: null,
+    objective: null, status: 'DRAFT', createdByUserId: null, createdByName: null, senderId: null, subject: '', preheader: null, schemaVersion: 1, templateId: null,
     templateVersion: null, segmentId: null, filtersVersion: 1, timezone: 'America/Argentina/Buenos_Aires', scheduledAt: null, confirmedAt: null,
     confirmedByUserId: null, confirmedByName: null, frozenContent: null, contentHash: null, frozenFilters: null, filtersHash: null, segmentRef: null,
     senderSnapshot: null, confirmationSummary: null, startedAt: null, preparedAt: null, completedAt: null, cancelRequestedAt: null,
     cancelRequestedByUserId: null, cancelRequestedByRole: null, blockedReason: null, leaseOwner: null, leaseUntil: null, matchingCount: null,
     eligibleCount: null, excludedCount: null, excludedReasons: null, duplicatedFromId: null, archivedAt: null,
+  }),
+  contactImport: () => ({
+    createdByUserId: null, createdByName: null, formatVersion: 1, evidenceKind: null, evidenceRef: null, evidenceDate: null,
+    evidenceReviewStatus: 'NOT_REQUIRED', reviewedByUserId: null, reviewedByRole: null, reviewedAt: null, reviewReasonCode: null,
+    status: 'PROCESSING', createdCount: 0, matchedCount: 0, duplicateInFileCount: 0, invalidCount: 0, conflictCount: 0,
+    suppressedCount: 0, skippedCount: 0, processedRows: 0, issues: [], startedAt: new Date(), lastProgressAt: new Date(), finishedAt: null,
+  }),
+  contactConfirmationRequest: () => ({
+    identityType: 'EMAIL', channel: 'EMAIL', importId: null, requestedByUserId: null, requestedByRole: null, status: 'PENDING',
+    activeKey: null, emailQueuedAt: null, consentEventId: null, resolutionCode: null, resolvedAt: null,
   }),
   marketingCampaignRecipient: () => ({
     identityType: 'EMAIL', status: 'PENDING', skipReason: null, failureCode: null, attempts: 0, lastAttemptAt: null, nextAttemptAt: null,
@@ -303,7 +344,7 @@ const DEFAULTS: Record<string, () => Row> = {
   }),
   contactInteraction: () => ({
     sourceEntityType: null, sourceEntityId: null, appliedFields: [], ignoredFields: [], payloadHash: null,
-    actorUserId: null, occurredAt: new Date(),
+    actorUserId: null, occurredAt: new Date(), declaredSource: null, captureBasis: null, evidenceKind: null,
   }),
 };
 
@@ -414,6 +455,20 @@ export function createContactsFakePrisma(options: FakeOptions = {}) {
       if (!c || c.tenantId !== r.tenantId) throw new Error(`FK violation: ${table} -> Contact (contactId, tenantId)`);
     }
     if (table === 'contact' && !ctx.find('tenant', r.tenantId)) throw new Error('FK violation: Contact -> Tenant');
+    if (table === 'contactImport' && !ctx.find('tenant', r.tenantId)) throw new Error('FK violation: ContactImport -> Tenant');
+    if (table === 'contactConfirmationRequest') {
+      if (!ctx.find('tenant', r.tenantId)) throw new Error('FK violation: ContactConfirmationRequest -> Tenant');
+      const c = ctx.find('contact', r.contactId);
+      if (!c || c.tenantId !== r.tenantId) throw new Error('FK violation: request -> Contact (contactId, tenantId)');
+      const i = ctx.find('contactIdentity', r.identityId);
+      if (!i || i.contactId !== r.contactId || i.tenantId !== r.tenantId || i.type !== r.identityType) throw new Error('FK violation: request -> ContactIdentity');
+      const v = ctx.find('consentTextVersion', r.textVersionId);
+      if (!v || v.tenantId !== r.tenantId || v.channel !== r.channel || v.purpose !== r.purpose) throw new Error('FK violation: request -> ConsentTextVersion');
+      if (r.importId !== null) {
+        const imp = ctx.find('contactImport', r.importId);
+        if (!imp || imp.tenantId !== r.tenantId) throw new Error('FK violation: request -> ContactImport (importId, tenantId)');
+      }
+    }
     if (table === 'consentTextVersion' && !ctx.find('tenant', r.tenantId)) throw new Error('FK violation: ConsentTextVersion -> Tenant');
     if (table === 'pendingConsentIntent' || table === 'googleOnboardingTicket') {
       if (!ctx.find('tenant', r.tenantId)) throw new Error(`FK violation: ${table} -> Tenant`);
@@ -448,6 +503,23 @@ export function createContactsFakePrisma(options: FakeOptions = {}) {
       if (r.status !== 'PENDING') throw new Error('TRIGGER violation: PendingConsentIntent must be created PENDING');
       const u = ctx.view('user').find((x) => x.id === r.userId);
       if (!u || u.tenantId !== r.tenantId) throw new Error('TRIGGER violation: PendingConsentIntent user does not belong to the tenant');
+      return;
+    }
+    if (table === 'contactImport') {
+      const sameTenantUser = (id: string | null, role?: string) => id === null || ctx.view('user').some((u) => u.id === id && u.tenantId === r.tenantId && (role === undefined || u.role === role));
+      if (!sameTenantUser(r.createdByUserId ?? null)) throw new Error('TRIGGER violation: ContactImport.createdByUserId must belong to the tenant');
+      if (!sameTenantUser(r.reviewedByUserId ?? null, 'ADMIN')) throw new Error('TRIGGER violation: ContactImport.reviewedByUserId must be an ADMIN of the tenant');
+      return;
+    }
+    if (table === 'contactConfirmationRequest') {
+      if (r.status !== 'PENDING') throw new Error('TRIGGER violation: ContactConfirmationRequest must be created PENDING');
+      if (r.requestedByUserId !== null && !ctx.view('user').some((u) => u.id === r.requestedByUserId && u.tenantId === r.tenantId)) {
+        throw new Error('TRIGGER violation: ContactConfirmationRequest.requestedByUserId must belong to the tenant');
+      }
+      if (r.origin === 'APPROVED_IMPORT') {
+        const imp = ctx.view('contactImport').find((x) => x.id === r.importId && x.tenantId === r.tenantId && x.evidenceReviewStatus === 'APPROVED');
+        if (!imp) throw new Error('TRIGGER violation: A confirmation request from an import needs an APPROVED evidence review');
+      }
       return;
     }
     if (table !== 'commercialConsentEvent') return;
@@ -497,6 +569,23 @@ export function createContactsFakePrisma(options: FakeOptions = {}) {
         if (before[k] !== after[k]) throw new Error('TRIGGER violation: MarketingCampaignRecipient identity and keys are immutable');
       }
       if (before.status === 'SENT' && after.status !== 'SENT') throw new Error('TRIGGER violation: A recipient accepted by the provider cannot change status');
+    }
+    if (table === 'contactImport') {
+      const same = (k: string) => JSON.stringify(before[k] ?? null) === JSON.stringify(after[k] ?? null);
+      const immutable = ['tenantId', 'createdByUserId', 'createdByRole', 'format', 'formatVersion', 'fileSha256', 'confirmKey', 'columnMapping', 'declaredSource', 'captureBasis', 'evidenceKind', 'evidenceRef', 'evidenceDate', 'totalRows', 'startedAt', 'createdAt'];
+      if (!immutable.every(same)) throw new Error('TRIGGER violation: ContactImport provenance, evidence and file digest are immutable');
+      if (['APPROVED', 'REJECTED'].includes(before.evidenceReviewStatus) && !['evidenceReviewStatus', 'reviewedAt', 'reviewedByUserId', 'reviewReasonCode'].every(same)) throw new Error('TRIGGER violation: ContactImport evidence review is final');
+      if (before.evidenceReviewStatus === 'NOT_REQUIRED' && after.evidenceReviewStatus !== 'NOT_REQUIRED') throw new Error('TRIGGER violation: ContactImport without evidence cannot enter a review');
+      const counters = ['status', 'processedRows', 'createdCount', 'matchedCount', 'duplicateInFileCount', 'invalidCount', 'conflictCount', 'suppressedCount', 'skippedCount', 'issues'];
+      if (['COMPLETED', 'PARTIAL'].includes(before.status) && !counters.every(same)) throw new Error('TRIGGER violation: A finished ContactImport is immutable');
+      if (before.status === 'PROCESSING' && after.status === 'PROCESSING' && after.processedRows < before.processedRows) throw new Error('TRIGGER violation: ContactImport progress cannot go backwards');
+    }
+    if (table === 'contactConfirmationRequest') {
+      if (before.status !== 'PENDING') throw new Error('TRIGGER violation: ContactConfirmationRequest is already resolved (immutable)');
+      for (const k of ['tenantId', 'contactId', 'identityId', 'identityType', 'channel', 'purpose', 'textVersionId', 'origin', 'importId', 'requestedByUserId', 'tokenHash', 'createdAt']) {
+        if (String(before[k] ?? null) !== String(after[k] ?? null)) throw new Error('TRIGGER violation: ContactConfirmationRequest keys, token hash and expiry are immutable');
+      }
+      if (before.expiresAt.getTime() !== after.expiresAt.getTime()) throw new Error('TRIGGER violation: ContactConfirmationRequest keys, token hash and expiry are immutable');
     }
     if (table === 'consentTextVersion') throw new Error('TRIGGER violation: ConsentTextVersion is immutable (UPDATE not allowed)');
     if (table === 'pendingConsentIntent') {
@@ -632,7 +721,7 @@ export function createContactsFakePrisma(options: FakeOptions = {}) {
       },
       count: async ({ where }: Row = {}) => ctx.view(table).filter((r) => matches(r, where)).length,
       delete: async () => {
-        if (table === 'consentTextVersion' || table === 'commercialConsentEvent') {
+        if (table === 'consentTextVersion' || table === 'commercialConsentEvent' || table === 'contactImport' || table === 'contactConfirmationRequest') {
           throw new Error(`TRIGGER violation: ${table} is append-only (DELETE not allowed)`);
         }
         throw new Error('fake prisma: delete not supported');

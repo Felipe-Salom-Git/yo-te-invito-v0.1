@@ -31,6 +31,11 @@ export const RATE_RULES = Object.freeze({
   TEMPLATE_WRITE: rule('mkt-tpl-write', 60, MIN),
   SENDER_WRITE: rule('mkt-snd-write', 20, MIN),
   PUBLICATION_SEARCH: rule('mkt-pub-search', 60, MIN),
+  // --- M5.2 external contacts and imports (D-MKT-57); the per-user / per-tenant import limits are configurable by the operator: see the factories below ---
+  EXTERNAL_CONTACT_WRITE: rule('mkt-ext-write', 60, MIN),
+  IMPORT_READ: rule('mkt-imp-read', 120, MIN),
+  IMPORT_VALIDATE: rule('mkt-imp-validate', 20, HOUR),
+  IMPORT_REVIEW: rule('mkt-imp-review', 30, MIN),
   // --- public unsubscribe (technical, hashed key; best effort, see RateLimiterService.consumeBestEffort) ---
   /** Counts only INVALID tokens per hashed IP (anti-guessing): a VALID unsubscribe is never rate limited (it must not be lost). */
   PUBLIC_UNSUBSCRIBE_INVALID: rule('pub-unsub-invalid', 30, 10 * MIN),
@@ -40,3 +45,8 @@ export const RATE_RULES = Object.freeze({
 export const SEND_BUDGET_SCOPE = 'mkt-send-budget';
 export const SEND_BUDGET_WINDOW_MS = 24 * HOUR;
 export const sendBudgetRule = (dailyBudget: number): RateRule => Object.freeze({ scope: SEND_BUDGET_SCOPE, limit: dailyBudget, windowMs: SEND_BUDGET_WINDOW_MS });
+
+/** Imports confirmed per user per hour (operator-configurable, default 5; D-MKT-57). */
+export const importConfirmRule = (perHour: number): RateRule => Object.freeze({ scope: 'mkt-imp-confirm', limit: perHour, windowMs: HOUR });
+/** Rows imported per tenant per 24 h (cumulative tenant ceiling, operator-configurable). */
+export const importTenantRowsRule = (rowsPerDay: number): RateRule => Object.freeze({ scope: 'mkt-imp-tenant-rows', limit: rowsPerDay, windowMs: 24 * HOUR });
