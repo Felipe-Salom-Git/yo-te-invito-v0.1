@@ -8,15 +8,27 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./phone": {
+      "types": "./dist/contacts/phone.d.ts",
+      "default": "./dist/contacts/phone.js"
     }
   },
   "scripts": {
     "build": "tsc"
   },
   "dependencies": {
+    "libphonenumber-js": "1.13.17",
     "zod": "^3.23.0"
   },
   "devDependencies": {
     "typescript": "^5.6.0"
+  },
+  "typesVersions": {
+    "*": {
+      "phone": [
+        "dist/contacts/phone.d.ts"
+      ]
+    }
   }
 }

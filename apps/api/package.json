@@ -46,6 +46,8 @@
     "test:marketing-consumer-separation": "tsx scripts/test-marketing-consumer-separation.util.ts",
     "test:marketing-auth-defense": "tsx scripts/test-marketing-auth-defense.util.ts",
     "test:contact-schema": "tsx scripts/test-contact-schema.util.ts",
+    "test:contact-normalization": "tsx scripts/test-contact-normalization.util.ts",
+    "test:contacts-capture": "tsx scripts/test-contacts-capture.util.ts",
     "test:web-marketing-portal": "tsx --tsconfig ../web/tsconfig.json ../web/lib/marketing/marketingPortal.assert.ts",
     "test:admin-campaign-domain": "tsx scripts/test-admin-campaign-domain.util.ts",
     "test:admin-campaign-delivery": "tsx scripts/test-admin-campaign-delivery.util.ts",
