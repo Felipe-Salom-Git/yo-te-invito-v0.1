@@ -36,6 +36,7 @@ import { MarketingModule } from './modules/marketing/marketing.module';
 import { AdminMarketingStaffModule } from './modules/admin-marketing-staff/admin-marketing-staff.module';
 import { ContactsModule } from './modules/contacts/contacts.module';
 import { ConsentModule } from './modules/consent/consent.module';
+import { MarketingContactsModule } from './modules/marketing-contacts/marketing-contacts.module';
 import { ConsumerProfileModule } from './modules/consumer-profile/consumer-profile.module';
 import { BenefitAgreementsModule } from './modules/benefit-agreements/benefit-agreements.module';
 import { BenefitSettlementsModule } from './modules/benefit-settlements/benefit-settlements.module';
@@ -80,6 +81,7 @@ import { CourtesyCreditLedgerModule } from './modules/courtesy-credit-ledger/cou
     AdminMarketingStaffModule,
     ContactsModule,
     ConsentModule,
+    MarketingContactsModule,
     ConsumerProfileModule,
     BenefitAgreementsModule,
     BenefitSettlementsModule,

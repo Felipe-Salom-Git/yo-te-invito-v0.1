@@ -268,6 +268,7 @@ model Tenant {
   scannerAccounts               ScannerAccount[]
   marketingStaffAccounts        MarketingStaffAccount[]
   contacts                      Contact[]
+  marketingSegments             MarketingSegment[]
   consentTextVersions           ConsentTextVersion[]
   pendingConsentIntents         PendingConsentIntent[]
   googleOnboardingTickets       GoogleOnboardingTicket[]
@@ -868,6 +869,9 @@ model User {
   marketingStaffRevoked         MarketingStaffAccount[] @relation("MarketingStaffRevokedBy")
   linkedContact                 Contact?              @relation("ContactLinkedUser")
   contactInteractionsActed      ContactInteraction[]  @relation("ContactInteractionActor")
+  marketingSegmentsCreated      MarketingSegment[]    @relation("MarketingSegmentCreator")
+  marketingSegmentsUpdated      MarketingSegment[]    @relation("MarketingSegmentUpdater")
+  marketingSegmentsDeleted      MarketingSegment[]    @relation("MarketingSegmentDeleter")
   consentEventsAsSubject        CommercialConsentEvent[] @relation("ConsentEventUser")
   consentEventsActed            CommercialConsentEvent[] @relation("ConsentEventActor")
   pendingConsentIntents         PendingConsentIntent[]
@@ -2595,6 +2599,12 @@ enum AuditAction {
   CONSENT_SUPPRESSED
   CONSENT_SUPPRESSION_LIFTED
   CONSENT_REVOCATION_RECORDED
+  MARKETING_CONTACT_VIEWED
+  MARKETING_CONTACT_HISTORY_VIEWED
+  MARKETING_RECIPIENTS_VIEWED
+  MARKETING_SEGMENT_CREATED
+  MARKETING_SEGMENT_UPDATED
+  MARKETING_SEGMENT_DELETED
 }
 
 /// Scanner user bound to one parent commercial account (tenant-scoped).
@@ -3354,4 +3364,44 @@ model GoogleOnboardingTicket {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
 
   @@index([expiresAt])
+}
+
+/// M4 (D-MKT-33): segmento guardado COMPARTIDO y DINÁMICO de Marketing. Solo guarda filtros JSON versionados (validados con Zod
+/// en la API); las cantidades de contactos NUNCA se persisten. Eliminación lógica. Sin FK compuesta hacia User (como M2/M2.1):
+/// el borrado de la cuenta del creador pone la referencia en NULL y el segmento sigue disponible; el tenant de los usuarios
+/// lo impone un trigger en SQL.
+model MarketingSegment {
+  id              String                     @id @default(cuid())
+  tenantId        String
+  name            String                     @db.VarChar(120)
+  /// Nombre normalizado (minúsculas, sin espacios sobrantes) mientras el segmento está activo; NULL al eliminarlo. Único por tenant.
+  activeNameKey   String?                    @db.VarChar(120)
+  description     String?                    @db.VarChar(500)
+  filtersVersion  Int                        @default(1)
+  filters         Json
+  visibility      MarketingSegmentVisibility @default(TENANT)
+  createdByUserId String?
+  /// Instantánea de trazabilidad del creador (sobrevive a la baja de su cuenta).
+  createdByRole   String                     @db.VarChar(20)
+  createdByName   String?                    @db.VarChar(120)
+  updatedByUserId String?
+  deletedByUserId String?
+  createdAt       DateTime                   @default(now())
+  updatedAt       DateTime                   @updatedAt
+  deletedAt       DateTime?
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  createdBy User?  @relation("MarketingSegmentCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  updatedBy User?  @relation("MarketingSegmentUpdater", fields: [updatedByUserId], references: [id], onDelete: SetNull)
+  deletedBy User?  @relation("MarketingSegmentDeleter", fields: [deletedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, activeNameKey])
+  @@index([tenantId, deletedAt, updatedAt])
+  @@index([createdByUserId])
+  @@index([updatedByUserId])
+  @@index([deletedByUserId])
+}
+
+enum MarketingSegmentVisibility {
+  TENANT
 }
