@@ -19,6 +19,7 @@ Para abrir una conversación nueva sin el contexto de M5.3. **M6 NO se inició**
 1. **H-12** — **cerrado en implementación y pruebas unitarias** (D-MKT-80): la baja de un contacto externo sin cuenta se registra en el libro (`SUBJECT` sin usuario) y la guarda `UNSUBSCRIBED_LINK` se conserva sin bloquear un consentimiento posterior. Falta su verificación real (checklist sección G de `../audits/M5_3_QA_STAGING_CHECKLIST.md`).
 2. **R-17**: revisión jurídica antes de datos reales y de solicitudes de confirmación a importados.
 3. QA de integración y de navegador acumulado (M1…M5.3) y configuración del operador (`MARKETING_EMAIL_SENDING_ENABLED`, presupuestos, remitentes, `MARKETING_UNSUBSCRIBE_SECRET`, `API_PUBLIC_URL`, `WEB_APP_URL`, `DOUBLE_OPT_IN_*`, `CONTACT_IMPORT_*`).
+4. **Cierre definitivo de M5.3 aprobado (commit 33a3de8).** Requisito añadido al QA (sección G): los contactos externos deben poder pedir de nuevo la baja tras un consentimiento posterior sin depender de recibir otra campaña; hoy no está implementado.
 
 ## 4. Candidatos de M6 (a confirmar por el usuario; nada está aprobado)
 - **WhatsApp:** proveedor sin elegir (`canSendWhatsAppCampaign()` es `false`); necesita decisión de proveedor, verificación de teléfono, consentimiento por canal (el libro ya modela `WHATSAPP`) y la revisión jurídica correspondiente. Reutilizar el libro, la elegibilidad por lotes y el motor de campañas; nunca un sistema paralelo.
