@@ -18,7 +18,7 @@ import {
   type EditorDraft,
   type KeyedBlock,
 } from '@/lib/marketing/blockEditor';
-import { campaignActions } from '@/lib/marketing/campaignsView';
+import { OBJECTIVE_OPTIONS, campaignActions, isObjective } from '@/lib/marketing/campaignsView';
 import { useUnsavedChangesGuard } from '@/lib/marketing/useUnsavedChangesGuard';
 import { useCampaign, useCampaignMutations, useMarketingSenders, useMarketingTemplates, useTemplateMutations } from '@/lib/query/marketing-campaigns';
 import { CampaignStatusBadge, SendingNotice, SkeletonRows } from '../campaigns/CampaignBits';
@@ -43,6 +43,7 @@ const draftOf = (c: CampaignDetailView): EditorDraft => ({
   blocks: c.blocks as CampaignBlock[],
   audience: c.audience as CampaignAudience | null,
   timezone: c.timezone,
+  objective: c.objective,
 });
 
 function EditorForm({ campaign }: { campaign: CampaignDetailView }) {
@@ -167,10 +168,18 @@ function EditorForm({ campaign }: { campaign: CampaignDetailView }) {
             ) : null}
           </>
         ) : null}
-        {tab === 'audiencia' ? <AudiencePanel audience={draft.audience} onChange={(a) => set({ audience: a })} readOnly={readOnly} /> : null}
+        {tab === 'audiencia' ? <AudiencePanel audience={draft.audience} onChange={(a) => set({ audience: a })} readOnly={readOnly} objective={draft.objective} /> : null}
         {tab === 'vista' ? <EmailPreviewPane buildBody={previewBody} disabledReason={hasIssues(blockIssues) ? 'Corregí los errores de los bloques para generar la vista previa.' : undefined} /> : null}
         {tab === 'datos' ? (
           <div className="max-w-xl space-y-4">
+            <Select
+              label="Objetivo comercial"
+              value={draft.objective ?? ''}
+              disabled={readOnly}
+              onChange={(e) => set({ objective: isObjective(e.target.value) ? e.target.value : null })}
+              options={OBJECTIVE_OPTIONS}
+            />
+            <p className="-mt-2 text-xs text-text-muted">Solo clasifica la campaña; no cambia la audiencia ni la elegibilidad, y modificarlo no invalida la confirmación.</p>
             <Input label="Nombre interno" value={draft.name} maxLength={120} disabled={readOnly} onChange={(e) => set({ name: e.target.value })} />
             <Input label="Asunto" value={draft.subject} maxLength={200} disabled={readOnly} onChange={(e) => set({ subject: e.target.value })} />
             <Input label="Texto de vista previa del correo (opcional)" value={draft.preheader} maxLength={200} disabled={readOnly} onChange={(e) => set({ preheader: e.target.value })} />

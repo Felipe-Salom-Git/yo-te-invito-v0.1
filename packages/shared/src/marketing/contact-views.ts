@@ -1,6 +1,6 @@
 import type { ConsentChannel } from '../consent/consent-contract';
 import type { EligibilityReason } from '../consent/eligibility-contract';
-import type { ConsentDisplayStatus } from './contact-filters';
+import type { ConsentDisplayStatus, ContactConfirmationState, ContactPopulation } from './contact-filters';
 
 /** Provenance of a personal data point of a contact (precedence ACCOUNT > SUBJECT_DECLARED > CAPTURED; D-MKT-60/62). */
 export type ContactDataTrustValue = 'CAPTURED' | 'SUBJECT_DECLARED' | 'ACCOUNT';
@@ -43,6 +43,10 @@ export interface ContactListItem {
   /** `sourceChannel` of the first interaction; `null` = no data (never invented). */
   origin: string | null;
   hasAccount: boolean;
+  /** M5.3: REGISTERED / EXTERNAL / CONVERTED, or `null` = no account and no external capture (e.g. captured by another flow). */
+  population: ContactPopulation | null;
+  /** M5.3: state of the double opt-in request (from the request table, not the ledger). */
+  confirmation: ContactConfirmationState;
   emailMasked: string | null;
   phoneMasked: string | null;
   emailVerified: boolean;
@@ -103,6 +107,9 @@ export interface ContactDetail {
   origin: string | null;
   lastInteractionAt: string | null;
   hasAccount: boolean;
+  /** M5.3: same derivations as the list (the label always equals the filter that selects the contact). */
+  population: ContactPopulation | null;
+  confirmation: ContactConfirmationState;
   dataTrust: { fullName: ContactDataTrustValue | null; city: ContactDataTrustValue | null; birthDate: ContactDataTrustValue | null };
   identities: ContactIdentityView[];
   channels: { email: ContactChannelDetail; whatsapp: ContactChannelDetail };

@@ -10,8 +10,11 @@ import {
   contactPagingSchema,
   splitContactQuery,
   type ConsentDisplayStatus,
+  type ContactAcquisitionSource,
+  type ContactConfirmationState,
   type ContactFilters,
   type ContactPaging,
+  type ContactPopulation,
   type EligibilityReason,
 } from '@yo-te-invito/shared';
 
@@ -70,6 +73,44 @@ export function sourceLabel(source: string | null | undefined): string {
   if (!source) return 'Sin dato';
   return SOURCE_LABELS[source] ?? source.toLowerCase().replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 }
+
+/** M5.3 (D-MKT-73): population of a contact. `null` = neither an account nor an external capture. */
+export const POPULATION_LABELS: Record<ContactPopulation, string> = {
+  REGISTERED: 'Usuario registrado',
+  EXTERNAL: 'Contacto externo',
+  CONVERTED: 'Contacto externo convertido en usuario',
+};
+export const POPULATION_FILTER_OPTIONS: { value: ContactPopulation; label: string }[] = [
+  { value: 'REGISTERED', label: 'Usuarios registrados' },
+  { value: 'EXTERNAL', label: 'Contactos externos (sin cuenta)' },
+  { value: 'CONVERTED', label: 'Externos convertidos en usuarios' },
+];
+
+/** M5.3 (D-MKT-74): state of the double opt-in request, read from the request (never from the ledger's «pending»). */
+export const CONFIRMATION_LABELS: Record<ContactConfirmationState, string> = {
+  NOT_REQUESTED: 'Sin solicitud de confirmación',
+  PENDING: 'Confirmación pendiente',
+  EXPIRED: 'Solicitud vencida',
+  CONFIRMED: 'Confirmado por el titular',
+};
+export const CONFIRMATION_TONE: Record<ContactConfirmationState, string> = {
+  NOT_REQUESTED: 'border-border bg-bg-muted/40 text-text-muted',
+  PENDING: 'border-amber-500/40 bg-amber-500/10 text-amber-300',
+  EXPIRED: 'border-orange-500/40 bg-orange-500/10 text-orange-300',
+  CONFIRMED: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300',
+};
+
+/** Source declared by the person who captured the contact (an employee's declaration, never a proof of consent). */
+export const DECLARED_SOURCE_LABELS: Record<ContactAcquisitionSource, string> = {
+  WEB_FORM: 'Formulario web',
+  EVENT_REGISTRATION: 'Inscripción a un evento',
+  IN_PERSON: 'En persona',
+  PARTNER_REFERRAL: 'Recomendación de un aliado',
+  PREVIOUS_CUSTOMER: 'Cliente anterior',
+  SOCIAL_MEDIA: 'Redes sociales',
+  PUBLIC_SIGNUP: 'Suscripción pública',
+  OTHER: 'Otra',
+};
 
 export function accountLabel(hasAccount: boolean): string {
   return hasAccount ? 'Usuario registrado' : 'Contacto sin cuenta';

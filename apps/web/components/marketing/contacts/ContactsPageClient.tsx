@@ -17,7 +17,7 @@ import {
 import { recipientsHrefForFilters } from '@/lib/marketing/segmentsView';
 import { useMarketingContacts } from '@/lib/query/marketing';
 import { useMarketingIdentity } from '../MarketingIdentityContext';
-import { AccountBadge, ChannelBadges, VerificationBadge } from './ContactStatusBadges';
+import { ChannelBadges, ConfirmationBadge, PopulationBadge, VerificationBadge } from './ContactStatusBadges';
 import { SaveSegmentForm } from '../segments/SaveSegmentForm';
 import { ContactsFilterBar } from './ContactsFilterBar';
 
@@ -39,7 +39,8 @@ function ContactCard({ item }: { item: ContactListItem }) {
           <p className="font-mono text-sm text-text-muted">{item.phoneMasked ?? 'Sin teléfono'}</p>
         </div>
         <div className="flex flex-col items-end gap-1">
-          <AccountBadge hasAccount={item.hasAccount} />
+          <PopulationBadge population={item.population} hasAccount={item.hasAccount} />
+          <ConfirmationBadge confirmation={item.confirmation} population={item.population} />
           <VerificationBadge verified={item.emailVerified} />
         </div>
       </div>

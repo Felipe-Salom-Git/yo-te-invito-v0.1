@@ -78,4 +78,20 @@ assert(campaignDateLabel({ ...base, status: 'DRAFT' }) === 'Sin fecha de envío'
 assert(campaignDateLabel({ ...base, status: 'SCHEDULED', scheduledAt: '2026-12-10T15:00:00Z' }).startsWith('Programada para') && campaignDateLabel({ ...base, status: 'SCHEDULE_MISSED', scheduledAt: '2026-12-10T15:00:00Z' }).startsWith('Estaba programada'), 'scheduled / missed wording');
 assert(campaignDateLabel({ ...base, status: 'COMPLETED', scheduledAt: '2026-12-10T15:00:00Z', startedAt: '2026-12-10T15:01:00Z', completedAt: '2026-12-10T15:20:00Z' }).startsWith('Finalizó'), 'finished campaigns show the completion date');
 
+// ---------------------------------------------------------------- M5.3: commercial objective (D-MKT-71)
+import { MARKETING_CAMPAIGN_OBJECTIVES } from '@yo-te-invito/shared';
+import { OBJECTIVE_FILTER_OPTIONS, OBJECTIVE_LABELS, OBJECTIVE_OPTIONS, UNCLASSIFIED_LABEL, objectiveLabel, parseObjectiveFilter } from './campaignsView';
+assert(MARKETING_CAMPAIGN_OBJECTIVES.every((o) => OBJECTIVE_LABELS[o].length > 0) && Object.keys(OBJECTIVE_LABELS).length === MARKETING_CAMPAIGN_OBJECTIVES.length, 'every approved objective has a Spanish label (and none is invented)');
+assert(OBJECTIVE_LABELS.CAPTACION === 'Captación' && OBJECTIVE_LABELS.REACTIVACION === 'Reactivación' && OBJECTIVE_LABELS.PROMOCION === 'Promoción', 'labels of the approved values');
+assert(objectiveLabel(null) === 'Sin clasificar' && objectiveLabel(undefined) === UNCLASSIFIED_LABEL, 'a campaign without objective is shown as «Sin clasificar» (never inferred)');
+assert(OBJECTIVE_OPTIONS[0].value === '' && OBJECTIVE_OPTIONS.length === 7, 'the selector starts at «Sin clasificar» and offers the six objectives');
+assert(OBJECTIVE_FILTER_OPTIONS[0].label === 'Todos' && OBJECTIVE_FILTER_OPTIONS[OBJECTIVE_FILTER_OPTIONS.length - 1].value === 'NONE', 'the filter offers «Todos» and «Sin clasificar» (NONE)');
+assert(parseObjectiveFilter('CAPTACION') === 'CAPTACION' && parseObjectiveFilter('NONE') === 'NONE' && parseObjectiveFilter('HACKED') === null && parseObjectiveFilter('') === null, 'an unknown objective in the URL is dropped');
+{
+  const st = parseListParams(new URLSearchParams('objective=CAPTACION&status=DRAFT'));
+  assert(st.objective === 'CAPTACION' && listStateToParams(st).get('objective') === 'CAPTACION', 'the objective filter round-trips through the URL');
+  assert(listQueryOf(st, ZONE).objective === 'CAPTACION' && listQueryOf({ ...st, objective: 'NONE' }, ZONE).objective === 'NONE' && listQueryOf({ ...st, objective: null }, ZONE).objective === undefined, 'the objective reaches the API query only when chosen');
+  assert(hasActiveListFilters(st) && !hasActiveListFilters(DEFAULT_LIST_STATE) && !listStateToParams(DEFAULT_LIST_STATE).has('objective'), 'the objective counts as an active filter and the default writes nothing');
+}
+
 console.log('\nALL MARKETING CAMPAIGNS VIEW ASSERTIONS PASSED (pure logic; no browser/session/PostgreSQL/HTTP executed)');

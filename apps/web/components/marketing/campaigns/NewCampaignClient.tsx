@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button, Input, QueryError, SectionTitle, Select } from '@/components';
 import { getErrorMessage } from '@/lib/errors';
+import { OBJECTIVE_OPTIONS, isObjective } from '@/lib/marketing/campaignsView';
 import { useCampaignMutations, useMarketingTemplates } from '@/lib/query/marketing-campaigns';
 import { useMarketingIdentity } from '../MarketingIdentityContext';
 import { SendingNotice } from './CampaignBits';
@@ -21,6 +22,7 @@ export function NewCampaignClient() {
   const { create } = useCampaignMutations(identity.id);
   const [name, setName] = useState('');
   const [templateId, setTemplateId] = useState(initialTemplateId);
+  const [objective, setObjective] = useState('');
 
   if (identity.role !== 'MARKETING') {
     return (
@@ -41,7 +43,7 @@ export function NewCampaignClient() {
       onSubmit={(e) => {
         e.preventDefault();
         create.mutate(
-          { name: name.trim(), ...(templateId ? { templateId } : {}) },
+          { name: name.trim(), ...(templateId ? { templateId } : {}), ...(isObjective(objective) ? { objective } : {}) },
           { onSuccess: (c) => router.push(`/marketing/campanas/${encodeURIComponent(c.id)}`) },
         );
       }}
@@ -50,6 +52,8 @@ export function NewCampaignClient() {
       <SendingNotice />
       <Input label="Nombre interno" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} required />
       <p className="-mt-2 text-xs text-text-muted">Solo lo ve el equipo; no se muestra a los destinatarios.</p>
+      <Select label="Objetivo comercial (opcional)" value={objective} onChange={(e) => setObjective(e.target.value)} options={OBJECTIVE_OPTIONS} />
+      <p className="-mt-2 text-xs text-text-muted">Solo organiza las campañas: no cambia a quién se envía ni quién es elegible. Se puede modificar mientras sea borrador.</p>
       {templates.isError ? (
         <QueryError message={getErrorMessage(templates.error)} onRetry={() => templates.refetch()} />
       ) : (

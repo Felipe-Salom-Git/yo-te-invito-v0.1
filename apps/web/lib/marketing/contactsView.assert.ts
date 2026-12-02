@@ -138,4 +138,24 @@ assert(formatCalendarDate('1990-05-10') === '10/05/1990' && formatCalendarDate(n
   assert(/recipients: \(userId: string/.test(keys) && /segments: \(userId: string/.test(keys) && /stats: \(userId: string/.test(keys), 'cached Marketing data is keyed by user (never shown to another account)');
 }
 
+// ---------------------------------------------------------------- M5.3: population, confirmation and declared source (D-MKT-72…74)
+import { CONTACT_ACQUISITION_SOURCES, CONTACT_CONFIRMATION_FILTERS, CONTACT_POPULATION_FILTERS } from '@yo-te-invito/shared';
+import { CONFIRMATION_LABELS, DECLARED_SOURCE_LABELS, POPULATION_FILTER_OPTIONS, POPULATION_LABELS } from './contactsView';
+assert(CONTACT_POPULATION_FILTERS.every((p) => POPULATION_LABELS[p]) && POPULATION_FILTER_OPTIONS.length === CONTACT_POPULATION_FILTERS.length, 'every population has a label and a filter option');
+assert(CONTACT_CONFIRMATION_FILTERS.every((c) => CONFIRMATION_LABELS[c]), 'every confirmation state has a label');
+assert(CONTACT_ACQUISITION_SOURCES.every((s) => DECLARED_SOURCE_LABELS[s]), 'every declared source has a label');
+assert(CONFIRMATION_LABELS.EXPIRED === 'Solicitud vencida' && CONFIRMATION_LABELS.PENDING === 'Confirmación pendiente' && CONFIRMATION_LABELS.CONFIRMED === 'Confirmado por el titular', 'a live request, an expired one and a confirmation are told apart');
+{
+  const st = parseContactsSearchParams(new URLSearchParams('population=EXTERNAL&confirmation=PENDING&declaredSource=IN_PERSON'));
+  assert(st.filters.population === 'EXTERNAL' && st.filters.confirmation === 'PENDING' && st.filters.declaredSource === 'IN_PERSON', 'the new filters are read from the URL');
+  const bad = parseContactsSearchParams(new URLSearchParams('population=EVERYONE&confirmation=MAYBE&declaredSource=x%40y.com&city=Mendoza'));
+  assert(bad.filters.population === undefined && bad.filters.confirmation === undefined && bad.filters.declaredSource === undefined && bad.filters.city === 'Mendoza', 'unknown values are dropped and the valid filter survives');
+  assert(contactsStateToParams({ filters: st.filters }).get('population') === 'EXTERNAL', 'the new filters are written back to the URL');
+  const d = describeFilters(st.filters);
+  assert(d.includes('Contactos externos (sin cuenta)') && d.includes('Confirmación pendiente') && d.includes('Fuente declarada: En persona'), 'a segment or an audience describes the new criteria in Spanish');
+  const form = draftToFilters({ population: 'CONVERTED', confirmation: 'CONFIRMED' });
+  assert(form.errors.length === 0 && form.filters.population === 'CONVERTED', 'the filter form validates with the shared contract');
+  assert(draftToFilters({ population: 'EXTERNAL', account: 'REGISTERED' }).errors.length > 0, 'a contradictory combination is rejected by the form');
+}
+
 console.log('\nALL MARKETING CONTACTS UI ASSERTIONS PASSED (pure logic + source scan; no browser/session/PostgreSQL/HTTP executed)');

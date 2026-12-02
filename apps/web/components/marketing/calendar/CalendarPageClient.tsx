@@ -3,8 +3,8 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import type { MarketingCampaignStatus } from '@yo-te-invito/shared';
-import { Button, EmptyState, QueryError, SectionTitle } from '@/components';
+import type { MarketingCampaignObjective, MarketingCampaignStatus } from '@yo-te-invito/shared';
+import { Button, EmptyState, QueryError, SectionTitle, Select } from '@/components';
 import { getErrorMessage } from '@/lib/errors';
 import {
   CALENDAR_DEFAULT_ZONE,
@@ -23,7 +23,7 @@ import {
   type CalendarEntry,
   type YearMonth,
 } from '@/lib/marketing/calendarGrid';
-import { CAMPAIGN_STATUS_LABELS, CAMPAIGN_STATUS_TONE, formatInZone } from '@/lib/marketing/campaignsView';
+import { CAMPAIGN_STATUS_LABELS, CAMPAIGN_STATUS_TONE, OBJECTIVE_FILTER_OPTIONS, formatInZone, objectiveLabel, parseObjectiveFilter } from '@/lib/marketing/campaignsView';
 import { MARKETING_CAMPAIGN_STATUSES } from '@yo-te-invito/shared';
 import { useCampaignCalendar, useCampaignCapabilities } from '@/lib/query/marketing-campaigns';
 import { SendingNotice, SkeletonRows, SupervisionNotice } from '../campaigns/CampaignBits';
@@ -40,7 +40,7 @@ function parseMonth(raw: string | null, fallback: YearMonth): YearMonth {
 
 function Chip({ e, zone, compact }: { e: Entry; zone: string; compact?: boolean }) {
   return (
-    <Link href={e.href} className={`block truncate rounded border px-1.5 py-0.5 text-xs ${CAMPAIGN_STATUS_TONE[e.status]}`} title={`${e.title} · ${CAMPAIGN_STATUS_LABELS[e.status]} · ${formatInZone(e.at, zone)}`}>
+    <Link href={e.href} className={`block truncate rounded border px-1.5 py-0.5 text-xs ${CAMPAIGN_STATUS_TONE[e.status]}`} title={`${e.title} · ${CAMPAIGN_STATUS_LABELS[e.status]} · Objetivo: ${objectiveLabel(e.objective as MarketingCampaignObjective | null)} · ${formatInZone(e.at, zone)}`}>
       {compact ? '' : `${formatInZone(e.at, zone).slice(-5)} `}{e.title}
     </Link>
   );
@@ -71,6 +71,7 @@ export function CalendarPageClient() {
   const today = todayKey(zone);
   const ym = parseMonth(search?.get('mes') ?? null, monthOfDay(today));
   const view = search?.get('vista') === 'lista' ? 'lista' : 'mes';
+  const objectiveFilter = parseObjectiveFilter(search?.get('objetivo') ?? null);
   const [selected, setSelected] = useState<string | null>(null);
   const cal = useCampaignCalendar(identity.id, gridRange(ym, zone));
 
@@ -78,13 +79,15 @@ export function CalendarPageClient() {
     setSelected(null);
     const p = new URLSearchParams();
     p.set('mes', monthKey(next));
+    if (objectiveFilter) p.set('objetivo', objectiveFilter);
     if (v === 'lista') p.set('vista', 'lista');
     router.replace(`${pathname}?${p.toString()}`);
   };
 
   const entries: Entry[] = (cal.data?.items ?? []).flatMap((c) => {
     const at = placementOf(c);
-    return at ? [{ id: c.id, title: c.name, status: c.status, at, channel: 'EMAIL' as const, href: `/marketing/campanas/${encodeURIComponent(c.id)}`, mine: c.mine }] : [];
+    if (objectiveFilter && (objectiveFilter === 'NONE' ? c.objective !== null : c.objective !== objectiveFilter)) return [];
+    return at ? [{ id: c.id, title: c.name, status: c.status, at, channel: 'EMAIL' as const, href: `/marketing/campanas/${encodeURIComponent(c.id)}`, mine: c.mine, objective: c.objective }] : [];
   });
   const byDay = groupByDay(entries, zone);
   const list = chronological(entries, ym, zone);
@@ -105,6 +108,21 @@ export function CalendarPageClient() {
         <h2 className="min-w-[10rem] text-center text-lg font-medium text-text" aria-live="polite">{MONTH_LABELS[ym.month - 1]} {ym.year}</h2>
         <Button size="sm" variant="outline" onClick={() => go(shiftMonth(ym, 1))} aria-label="Mes siguiente">→</Button>
         <Button size="sm" variant="outline" onClick={() => go(monthOfDay(today))}>Hoy</Button>
+        <div className="w-48">
+          <Select
+            label="Objetivo"
+            value={objectiveFilter ?? ''}
+            onChange={(e) => {
+              const p = new URLSearchParams();
+              p.set('mes', monthKey(ym));
+              if (view === 'lista') p.set('vista', 'lista');
+              const o = parseObjectiveFilter(e.target.value);
+              if (o) p.set('objetivo', o);
+              router.replace(`${pathname}?${p.toString()}`);
+            }}
+            options={OBJECTIVE_FILTER_OPTIONS}
+          />
+        </div>
         <div className="ml-auto inline-flex overflow-hidden rounded border border-border" role="group" aria-label="Vista">
           {(['mes', 'lista'] as const).map((v) => (
             <button key={v} type="button" aria-pressed={view === v} onClick={() => go(ym, v)} className={`px-3 py-1.5 text-sm ${view === v ? 'bg-bg-muted text-text' : 'text-text-muted hover:bg-bg-muted/60'}`}>{v === 'mes' ? 'Mes' : 'Lista'}</button>
@@ -157,6 +175,7 @@ export function CalendarPageClient() {
                 <li key={e.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-bg-muted/30 px-3 py-2 text-sm">
                   <span className="w-44 shrink-0 text-text-muted">{formatInZone(e.at, zone)}</span>
                   <Link href={e.href} className="min-w-0 flex-1 truncate font-medium text-text hover:underline">{e.title}</Link>
+                  <span className="rounded-full border border-border px-2 py-0.5 text-xs text-text-muted">{objectiveLabel(e.objective as MarketingCampaignObjective | null)}</span>
                   <span className={`rounded-full border px-2 py-0.5 text-xs ${CAMPAIGN_STATUS_TONE[e.status]}`}>{CAMPAIGN_STATUS_LABELS[e.status]}</span>
                 </li>
               ))}

@@ -6,12 +6,14 @@
  * Permissions here only decide which buttons to OFFER; the server authorizes every action again (A5).
  */
 import {
+  MARKETING_CAMPAIGN_OBJECTIVES,
   MARKETING_CAMPAIGN_STATUSES,
   isCancellableCampaignStatus,
   isEditableCampaignStatus,
   isRunningCampaignStatus,
   isTerminalCampaignStatus,
   type CampaignSummaryView,
+  type MarketingCampaignObjective,
   type MarketingCampaignStatus,
 } from '@yo-te-invito/shared';
 
@@ -51,6 +53,43 @@ export const CAMPAIGN_STATUS_TONE: Record<MarketingCampaignStatus, string> = {
   CANCELLED: 'border-zinc-500/40 bg-zinc-500/10 text-zinc-300',
   SCHEDULE_MISSED: 'border-orange-500/40 bg-orange-500/10 text-orange-300',
 };
+
+/**
+ * M5.3 (D-MKT-71) — Commercial objective: a CLASSIFICATION to organize campaigns. It never changes eligibility and never preselects an
+ * audience. `null` = unclassified (campaigns created before M5.2 stay that way; nothing is inferred).
+ */
+export const OBJECTIVE_LABELS: Record<MarketingCampaignObjective, string> = {
+  CAPTACION: 'Captación',
+  FIDELIZACION: 'Fidelización',
+  REACTIVACION: 'Reactivación',
+  PROMOCION: 'Promoción',
+  INSTITUCIONAL: 'Institucional',
+  PERSONALIZADA: 'Personalizada',
+};
+export const OBJECTIVE_HELP: Record<MarketingCampaignObjective, string> = {
+  CAPTACION: 'Captar nuevos usuarios.',
+  FIDELIZACION: 'Mantener usuarios activos.',
+  REACTIVACION: 'Recuperar usuarios inactivos.',
+  PROMOCION: 'Publicitar eventos, comercios y beneficios.',
+  INSTITUCIONAL: 'Comunicar novedades de Yo Te Invito.',
+  PERSONALIZADA: 'Otros objetivos comerciales.',
+};
+export const UNCLASSIFIED_LABEL = 'Sin clasificar';
+export const objectiveLabel = (o: MarketingCampaignObjective | null | undefined): string => (o ? OBJECTIVE_LABELS[o] ?? UNCLASSIFIED_LABEL : UNCLASSIFIED_LABEL);
+export const isObjective = (v: string | null | undefined): v is MarketingCampaignObjective => (MARKETING_CAMPAIGN_OBJECTIVES as readonly string[]).includes(v ?? '');
+/** Options of an objective selector: «Sin clasificar» first (the default). */
+export const OBJECTIVE_OPTIONS: { value: string; label: string }[] = [
+  { value: '', label: UNCLASSIFIED_LABEL },
+  ...MARKETING_CAMPAIGN_OBJECTIVES.map((o) => ({ value: o, label: `${OBJECTIVE_LABELS[o]} — ${OBJECTIVE_HELP[o]}` })),
+];
+/** Options of an objective FILTER: «Todos», then the six values and «Sin clasificar» (`NONE`). */
+export const OBJECTIVE_FILTER_OPTIONS: { value: string; label: string }[] = [
+  { value: '', label: 'Todos' },
+  ...MARKETING_CAMPAIGN_OBJECTIVES.map((o) => ({ value: o, label: OBJECTIVE_LABELS[o] })),
+  { value: 'NONE', label: UNCLASSIFIED_LABEL },
+];
+export type ObjectiveFilter = MarketingCampaignObjective | 'NONE';
+export const parseObjectiveFilter = (v: string | null | undefined): ObjectiveFilter | null => (v === 'NONE' ? 'NONE' : isObjective(v) ? v : null);
 
 export const BLOCKED_REASON_LABELS: Record<string, string> = {
   GATES_CLOSED: 'El envío no estaba disponible por configuración al llegar la fecha.',
@@ -117,6 +156,7 @@ export interface CampaignListState {
   status: MarketingCampaignStatus | null;
   q: string;
   owner: 'all' | 'mine';
+  objective: ObjectiveFilter | null;
   /** Calendar dates (YYYY-MM-DD) in the campaign time zone; converted to instants by `listQueryOf`. */
   scheduledFrom: string;
   scheduledTo: string;
@@ -129,6 +169,7 @@ export const DEFAULT_LIST_STATE: CampaignListState = {
   status: null,
   q: '',
   owner: 'all',
+  objective: null,
   scheduledFrom: '',
   scheduledTo: '',
   sort: 'createdAt',
@@ -148,6 +189,7 @@ export function parseListParams(params: URLSearchParams): CampaignListState {
     status: isCampaignStatus(status) ? status : null,
     q: (params.get('q') ?? '').slice(0, 80),
     owner: params.get('owner') === 'mine' ? 'mine' : 'all',
+    objective: parseObjectiveFilter(params.get('objective')),
     scheduledFrom: DATE_RE.test(from) ? from : '',
     scheduledTo: DATE_RE.test(to) ? to : '',
     sort: (LIST_SORTS as readonly string[]).includes(sort ?? '') ? (sort as ListSort) : DEFAULT_LIST_STATE.sort,
@@ -162,6 +204,7 @@ export function listStateToParams(state: CampaignListState): URLSearchParams {
   if (state.status) p.set('status', state.status);
   if (state.q.trim()) p.set('q', state.q.trim());
   if (state.owner === 'mine') p.set('owner', 'mine');
+  if (state.objective) p.set('objective', state.objective);
   if (state.scheduledFrom) p.set('from', state.scheduledFrom);
   if (state.scheduledTo) p.set('to', state.scheduledTo);
   if (state.sort !== DEFAULT_LIST_STATE.sort) p.set('sort', state.sort);
@@ -200,6 +243,7 @@ export function listQueryOf(state: CampaignListState, zone: string): Record<stri
     status: state.status ?? undefined,
     q: state.q.trim() || undefined,
     owner: state.owner === 'mine' ? 'mine' : undefined,
+    objective: state.objective ?? undefined,
     scheduledFrom: state.scheduledFrom ? startOfZonedDay(state.scheduledFrom, zone) : undefined,
     scheduledTo: state.scheduledTo ? startOfZonedDay(addDays(state.scheduledTo, 1), zone) : undefined,
     sort: state.sort,
@@ -210,7 +254,7 @@ export function listQueryOf(state: CampaignListState, zone: string): Record<stri
 }
 
 export function hasActiveListFilters(s: CampaignListState): boolean {
-  return Boolean(s.status || s.q.trim() || s.owner === 'mine' || s.scheduledFrom || s.scheduledTo);
+  return Boolean(s.status || s.q.trim() || s.owner === 'mine' || s.objective || s.scheduledFrom || s.scheduledTo);
 }
 
 /** Formats an instant in a time zone (es-AR), e.g. «02/12/2026 15:30». Never throws on a bad zone. */

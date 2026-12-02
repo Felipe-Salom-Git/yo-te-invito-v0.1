@@ -10,7 +10,7 @@ import { CHANNEL_LABELS, formatCalendarDate, formatDate, formatDateTime, sourceL
 import { useMarketingContact, useMarketingContactHistory } from '@/lib/query/marketing';
 import { useMarketingIdentity } from '../MarketingIdentityContext';
 import { ContactCorrectionPanel } from '../captation/ContactCorrectionPanel';
-import { AccountBadge, ChannelBadges, ReasonList, VerificationBadge } from './ContactStatusBadges';
+import { ChannelBadges, ConfirmationBadge, PopulationBadge, ReasonList, VerificationBadge } from './ContactStatusBadges';
 
 const card = 'rounded-xl border border-border p-4';
 
@@ -128,7 +128,8 @@ export function ContactDetailClient({ contactId }: { contactId: string }) {
           <header className="space-y-2">
             <SectionTitle>{d.fullName ?? 'Contacto sin nombre'}</SectionTitle>
             <div className="flex flex-wrap gap-1.5">
-              <AccountBadge hasAccount={d.hasAccount} />
+              <PopulationBadge population={d.population} hasAccount={d.hasAccount} />
+              <ConfirmationBadge confirmation={d.confirmation} population={d.population} />
               <VerificationBadge verified={d.identities.some((i) => i.type === 'EMAIL' && i.isPrimary && i.verified)} />
               {d.age === null ? <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-300">Edad desconocida</span> : null}
             </div>

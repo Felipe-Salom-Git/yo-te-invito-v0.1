@@ -5,6 +5,7 @@ import {
   type CalendarDate,
   type ConsentChannel,
   type ContactFilters,
+  EXTERNAL_CAPTURE_CHANNELS,
 } from '@yo-te-invito/shared';
 
 /**
@@ -37,7 +38,7 @@ export function consentEventPrecondition(f: ContactFilters): { channel: ConsentC
   return null;
 }
 
-export function buildContactWhere(tenantId: string, f: ContactFilters, today: CalendarDate): Prisma.ContactWhereInput {
+export function buildContactWhere(tenantId: string, f: ContactFilters, today: CalendarDate, now: Date = new Date()): Prisma.ContactWhereInput {
   const and: Prisma.ContactWhereInput[] = [];
   const where: Prisma.ContactWhereInput = { tenantId, deletedAt: null, anonymizedAt: null, AND: and };
 
@@ -45,6 +46,7 @@ export function buildContactWhere(tenantId: string, f: ContactFilters, today: Ca
   if (f.city) where.city = { contains: f.city, mode: 'insensitive' };
   if (f.account === 'REGISTERED') where.linkedUserId = { not: null };
   if (f.account === 'NO_ACCOUNT') where.linkedUserId = null;
+  addPopulationAndConfirmation(f, where, and, now);
 
   if (f.createdFrom || f.createdTo) {
     where.createdAt = {
@@ -91,4 +93,33 @@ export function lastInteractionInRange(last: Date | null, f: ContactFilters): bo
   if (f.lastInteractionFrom && last < startOfLocalDay(f.lastInteractionFrom)) return false;
   if (f.lastInteractionTo && last >= startOfNextLocalDay(f.lastInteractionTo)) return false;
   return true;
+}
+
+const EXTERNAL_CAPTURE: Prisma.ContactInteractionWhereInput = { sourceChannel: { in: [...EXTERNAL_CAPTURE_CHANNELS] } };
+
+/**
+ * M5.3 (D-MKT-72…74) — Population, declared source and confirmation state. Only NECESSARY SQL preconditions (CONVERTED also needs the
+ * date comparison, done in memory by the service); the request-based confirmation is evaluated with the SERVER clock.
+ */
+function addPopulationAndConfirmation(f: ContactFilters, where: Prisma.ContactWhereInput, and: Prisma.ContactWhereInput[], now: Date): void {
+  if (f.population === 'REGISTERED') where.linkedUserId = { not: null };
+  if (f.population === 'EXTERNAL') {
+    where.linkedUserId = null;
+    and.push({ interactions: { some: EXTERNAL_CAPTURE } });
+  }
+  if (f.population === 'CONVERTED') {
+    where.linkedUserId = { not: null };
+    and.push({ interactions: { some: EXTERNAL_CAPTURE } });
+  }
+  if (f.declaredSource) and.push({ interactions: { some: { declaredSource: f.declaredSource } } });
+
+  const live: Prisma.ContactConfirmationRequestWhereInput = { status: 'PENDING', expiresAt: { gt: now } };
+  const confirmed: Prisma.ContactConfirmationRequestWhereInput = { status: 'CONFIRMED' };
+  if (f.confirmation === 'PENDING') and.push({ confirmationRequests: { some: live } });
+  if (f.confirmation === 'CONFIRMED') and.push({ confirmationRequests: { some: confirmed } });
+  if (f.confirmation === 'NOT_REQUESTED') and.push({ confirmationRequests: { none: {} } });
+  if (f.confirmation === 'EXPIRED') {
+    // Requests exist, none is live and none was confirmed (mirrors deriveConfirmation in contact-population.util.ts).
+    and.push({ confirmationRequests: { some: {} } }, { confirmationRequests: { none: live } }, { confirmationRequests: { none: confirmed } });
+  }
 }

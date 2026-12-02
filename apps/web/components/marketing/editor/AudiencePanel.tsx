@@ -1,10 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import type { AudienceEstimateResponse, CampaignAudience, ContactFilters } from '@yo-te-invito/shared';
+import type { AudienceEstimateResponse, CampaignAudience, ContactFilters, MarketingCampaignObjective } from '@yo-te-invito/shared';
 import { Button, QueryError, Select } from '@/components';
 import { getErrorMessage } from '@/lib/errors';
-import { sanitizeAudienceFilters } from '@/lib/marketing/blockEditor';
+import { AUDIENCE_KIND_LABELS, AUDIENCE_PRESETS, audienceKindOf, sanitizeAudienceFilters } from '@/lib/marketing/blockEditor';
 import { ELIGIBILITY_REASON_LABELS } from '@/lib/marketing/contactsView';
 import { describeFilters } from '@/lib/marketing/segmentsView';
 import { useMarketingSegments } from '@/lib/query/marketing';
@@ -42,7 +42,7 @@ function Estimate({ e }: { e: AudienceEstimateResponse }) {
  * addresses (email/phone filters are dropped). The numbers come from the same server services as the confirmation; an incomplete
  * calculation is an error, never a partial figure. External contacts without an account stay out until M5.2.
  */
-export function AudiencePanel({ audience, onChange, readOnly = false }: { audience: CampaignAudience | null; onChange: (a: CampaignAudience | null) => void; readOnly?: boolean }) {
+export function AudiencePanel({ audience, onChange, readOnly = false, objective = null }: { audience: CampaignAudience | null; onChange: (a: CampaignAudience | null) => void; readOnly?: boolean; objective?: MarketingCampaignObjective | null }) {
   const identity = useMarketingIdentity();
   const segments = useMarketingSegments(identity.id);
   const estimate = useAudienceEstimate();
@@ -89,8 +89,34 @@ export function AudiencePanel({ audience, onChange, readOnly = false }: { audien
           />
         )
       ) : null}
+      {!readOnly ? (
+        <div className="space-y-1.5" role="group" aria-label="Atajos de audiencia">
+          <p className="text-xs text-text-muted">
+            {objective === 'CAPTACION' ? 'Para una campaña de captación podés partir de los contactos externos elegibles. ' : 'Atajos para empezar: '}
+            Después podés ajustar los filtros. Solo reciben la campaña quienes tienen consentimiento vigente.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {AUDIENCE_PRESETS.map((p) => (
+              <Button
+                key={p.id}
+                size="sm"
+                variant={objective === 'CAPTACION' && p.id === 'EXTERNAL' ? 'primary' : 'outline'}
+                title={p.help}
+                onClick={() => {
+                  setResult(null);
+                  setRemoved([]);
+                  onChange({ kind: 'FILTERS', filters: p.filters as never });
+                }}
+              >
+                {p.label}
+              </Button>
+            ))}
+          </div>
+        </div>
+      ) : null}
       {audience?.kind === 'FILTERS' ? (
         <div className="space-y-2">
+          {Object.keys(filters).length > 0 ? <p className="text-sm text-text" role="status">Audiencia: <strong>{AUDIENCE_KIND_LABELS[audienceKindOf(filters)]}</strong></p> : null}
           {describeFilters(filters).length > 0 ? (
             <ul className="flex flex-wrap gap-1.5" aria-label="Filtros aplicados">
               {describeFilters(filters).map((f) => <li key={f} className="rounded-full border border-border bg-bg-muted/40 px-2 py-0.5 text-xs text-text-muted">{f}</li>)}

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CONSENT_CHANNELS } from '../consent/consent-contract';
 import { parseCalendarDate } from '../contacts/calendar-date';
+import { CONTACT_ACQUISITION_SOURCES } from '../contacts/external-contacts';
 
 /**
  * M4-S2 (D-MKT-32, D-MKT-36, D-MKT-37) — Contract of the contact filters shared by the list, the recipients view, the saved
@@ -17,6 +18,18 @@ export const CONSENT_DISPLAY_STATUSES = ['GRANTED', 'PENDING', 'REVOKED', 'SUPPR
 export type ConsentDisplayStatus = (typeof CONSENT_DISPLAY_STATUSES)[number];
 
 export const CONTACT_ACCOUNT_FILTERS = ['REGISTERED', 'NO_ACCOUNT'] as const;
+/**
+ * M5.3 (D-MKT-72/73) — Population of the base: REGISTERED (linked account), EXTERNAL (no account and at least one external capture) and
+ * CONVERTED (account created AFTER an external capture). Absent = everybody. It is a segmentation criterion, never a rule of eligibility.
+ */
+export const CONTACT_POPULATION_FILTERS = ['REGISTERED', 'EXTERNAL', 'CONVERTED'] as const;
+export type ContactPopulation = (typeof CONTACT_POPULATION_FILTERS)[number];
+/**
+ * M5.3 (D-MKT-74) — State of the double opt-in confirmation, read from the REQUEST table (status + expiry), never from the ledger's
+ * «pending» (which survives an expired request). PENDING = a live request; EXPIRED = requests that lapsed with no live or confirmed one.
+ */
+export const CONTACT_CONFIRMATION_FILTERS = ['NOT_REQUESTED', 'PENDING', 'EXPIRED', 'CONFIRMED'] as const;
+export type ContactConfirmationState = (typeof CONTACT_CONFIRMATION_FILTERS)[number];
 export const CONTACT_VERIFICATION_FILTERS = ['VERIFIED', 'UNVERIFIED'] as const;
 export const CONTACT_SORT_FIELDS = ['createdAt', 'fullName', 'birthDate'] as const;
 export type ContactSortField = (typeof CONTACT_SORT_FIELDS)[number];
@@ -58,6 +71,9 @@ export const contactFiltersSchema = z
       .regex(/^[A-Z0-9_]{1,64}$/)
       .optional(),
     account: z.enum(CONTACT_ACCOUNT_FILTERS).optional(),
+    population: z.enum(CONTACT_POPULATION_FILTERS).optional(),
+    declaredSource: z.enum(CONTACT_ACQUISITION_SOURCES).optional(),
+    confirmation: z.enum(CONTACT_CONFIRMATION_FILTERS).optional(),
     verification: z.enum(CONTACT_VERIFICATION_FILTERS).optional(),
     consentChannel: z.enum(CONSENT_CHANNELS).optional(),
     consentStatus: z.enum(CONSENT_DISPLAY_STATUSES).optional(),
@@ -74,6 +90,11 @@ export const contactFiltersSchema = z
     }
     if (v.lastInteractionFrom && v.lastInteractionTo && v.lastInteractionFrom > v.lastInteractionTo) {
       ctx.addIssue({ code: 'custom', path: ['lastInteractionFrom'], message: 'Rango inválido' });
+    }
+    // M5.3: contradictory combinations are rejected instead of silently returning nobody.
+    const hasAccount = v.population === 'REGISTERED' || v.population === 'CONVERTED';
+    if ((hasAccount && v.account === 'NO_ACCOUNT') || (v.population === 'EXTERNAL' && v.account === 'REGISTERED')) {
+      ctx.addIssue({ code: 'custom', path: ['population'], message: 'population contradice account' });
     }
     if (v.consentStatus !== undefined && v.consentChannel === undefined) {
       // The consent status filter always names its channel explicitly (no silent default).
@@ -112,6 +133,7 @@ export function requiresCandidateEvaluation(f: ContactFilters): boolean {
     f.lastInteractionFrom !== undefined ||
     f.lastInteractionTo !== undefined ||
     f.source !== undefined ||
+    f.population === 'CONVERTED' ||
     f.consentStatus !== undefined ||
     f.eligibleEmail !== undefined ||
     f.eligibleWhatsapp !== undefined

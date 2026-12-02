@@ -1,7 +1,7 @@
 'use client';
 
-import type { MarketingCampaignStatus } from '@yo-te-invito/shared';
-import { CAMPAIGN_STATUS_HELP, CAMPAIGN_STATUS_LABELS, CAMPAIGN_STATUS_TONE, SENDING_UNAVAILABLE_MESSAGE } from '@/lib/marketing/campaignsView';
+import type { MarketingCampaignObjective, MarketingCampaignStatus } from '@yo-te-invito/shared';
+import { CAMPAIGN_STATUS_HELP, CAMPAIGN_STATUS_LABELS, CAMPAIGN_STATUS_TONE, OBJECTIVE_HELP, SENDING_UNAVAILABLE_MESSAGE, objectiveLabel } from '@/lib/marketing/campaignsView';
 import { useCampaignCapabilities } from '@/lib/query/marketing-campaigns';
 import { useMarketingIdentity } from '../MarketingIdentityContext';
 
@@ -10,6 +10,18 @@ export function CampaignStatusBadge({ status }: { status: MarketingCampaignStatu
   return (
     <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${CAMPAIGN_STATUS_TONE[status]}`} title={CAMPAIGN_STATUS_HELP[status]}>
       {CAMPAIGN_STATUS_LABELS[status]}
+    </span>
+  );
+}
+
+/** Commercial objective of a campaign, or «Sin clasificar» (an unclassified campaign is never given an inferred objective). */
+export function ObjectiveBadge({ objective }: { objective: MarketingCampaignObjective | null | undefined }) {
+  return (
+    <span
+      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs ${objective ? 'border-violet-500/40 bg-violet-500/10 text-violet-300' : 'border-border text-text-muted'}`}
+      title={objective ? OBJECTIVE_HELP[objective] : 'Esta campaña no tiene un objetivo asignado.'}
+    >
+      Objetivo: {objectiveLabel(objective)}
     </span>
   );
 }

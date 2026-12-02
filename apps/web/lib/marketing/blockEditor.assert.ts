@@ -80,7 +80,7 @@ assert(validateBlocks(Array.from({ length: 31 }, () => d)).general.some((m) => m
 assert(blockSummary(h) === 'Título' && blockSummary(d) === 'Línea divisoria' && blockSummary(publicationBlock('GASTRO_LOCATION', 'g1')).startsWith('Locales gastronómicos'), 'block summaries');
 
 // ---- dirty tracking and the strict save body
-const base: EditorDraft = { name: 'Promo', subject: 'Asunto', preheader: '', senderId: null, blocks: [h], audience: null, timezone: 'America/Argentina/Buenos_Aires' };
+const base: EditorDraft = { name: 'Promo', subject: 'Asunto', preheader: '', senderId: null, blocks: [h], audience: null, timezone: 'America/Argentina/Buenos_Aires', objective: null };
 assert(!isDirty(base, { ...base, blocks: [{ ...h }] }) && isDirty(base, { ...base, subject: 'Otro' }), 'dirty only when something really changed (key order ignored)');
 assert(Object.keys(saveBody(base, base)).length === 0, 'no change → nothing to save');
 const b2 = saveBody(base, { ...base, name: 'Nuevo', subject: ' Otro ', preheader: '  ', senderId: 's1' });
@@ -94,5 +94,17 @@ assert(draftSaveProblems({ ...base, blocks: [newBlock('image')] }).some((m) => m
 const s = sanitizeAudienceFilters({ city: 'Mendoza', email: 'x@y.test', phone: '+5491100000000' } as never);
 assert(s.removed.join() === 'email,teléfono' && !('email' in s.filters) && !('phone' in s.filters) && (s.filters as { city?: string }).city === 'Mendoza', 'email and phone filters are dropped (an address can never be an audience)');
 assert(audienceIsEmpty(null) && audienceIsEmpty({ kind: 'FILTERS', filters: {} }) && !audienceIsEmpty({ kind: 'SEGMENT', segmentId: 's' }) && !audienceIsEmpty({ kind: 'FILTERS', filters: { city: 'x' } as never }), 'empty audience detection');
+
+// ---------------------------------------------------------------- M5.3: objective in the draft and audience shortcuts (D-MKT-71, D-MKT-75)
+import { contactFiltersSchema, segmentFiltersSchema } from '@yo-te-invito/shared';
+import { AUDIENCE_PRESETS, audienceKindOf } from './blockEditor';
+assert(!invalidatesConfirmation(base, { ...base, objective: 'CAPTACION' }), 'changing the objective never invalidates a confirmation');
+assert((saveBody(base, { ...base, objective: 'CAPTACION' }) as { objective?: string }).objective === 'CAPTACION' && Object.keys(saveBody(base, { ...base, objective: 'CAPTACION' })).join() === 'objective', 'the save body carries only the objective');
+assert((saveBody({ ...base, objective: 'PROMOCION' }, base) as { objective?: string | null }).objective === null, 'clearing the objective sends null (back to «Sin clasificar»)');
+assert(Object.keys(saveBody(base, { ...base })).length === 0, 'an untouched objective produces no change');
+assert(AUDIENCE_PRESETS.length === 3 && AUDIENCE_PRESETS.every((p) => p.filters.eligibleEmail === true), 'every shortcut asks for e-mail eligibility (none skips the consent check)');
+assert(AUDIENCE_PRESETS.every((p) => contactFiltersSchema.safeParse(p.filters).success && segmentFiltersSchema.safeParse(p.filters).success), 'the shortcuts are valid filters for campaigns and saved segments');
+assert(audienceKindOf({ population: 'EXTERNAL' }) === 'EXTERNAL' && audienceKindOf({ account: 'NO_ACCOUNT' }) === 'EXTERNAL' && audienceKindOf({ population: 'CONVERTED' }) === 'REGISTERED' && audienceKindOf({ eligibleEmail: true }) === 'MIXED', 'the audience kind is labelled from the filters (users / external / mixed)');
+assert(AUDIENCE_PRESETS.find((p) => p.id === 'EXTERNAL')?.filters.population === 'EXTERNAL' && !JSON.stringify(AUDIENCE_PRESETS).includes('objective'), 'the shortcuts do not depend on the objective');
 
 console.log('\nALL MARKETING EDITOR ASSERTIONS PASSED (pure logic; no browser/session/PostgreSQL/HTTP executed)');

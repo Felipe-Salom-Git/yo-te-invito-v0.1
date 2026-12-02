@@ -14,6 +14,7 @@ import {
   type CampaignAudience,
   type CampaignBlock,
   type ContactFilters,
+  type MarketingCampaignObjective,
   type MarketingPublicationType,
   type UpdateCampaignBody,
 } from '@yo-te-invito/shared';
@@ -160,6 +161,8 @@ export interface EditorDraft {
   blocks: CampaignBlock[];
   audience: CampaignAudience | null;
   timezone: string;
+  /** M5.3: classification only (a change never invalidates a confirmation, D-MKT-63). `null` = unclassified. */
+  objective: MarketingCampaignObjective | null;
 }
 
 const stable = (v: unknown): string => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b))) : x));
@@ -179,6 +182,7 @@ export function saveBody(saved: EditorDraft, current: EditorDraft): UpdateCampai
   if (stable(saved.blocks) !== stable(current.blocks)) body.blocks = current.blocks;
   if (stable(saved.audience) !== stable(current.audience)) body.audience = current.audience;
   if (saved.timezone !== current.timezone) body.timezone = current.timezone;
+  if (saved.objective !== current.objective) body.objective = current.objective;
   return body as UpdateCampaignBody;
 }
 
@@ -204,6 +208,24 @@ export function sanitizeAudienceFilters(f: ContactFilters): { filters: ContactFi
   if (phone !== undefined) removed.push('teléfono');
   return { filters: rest, removed };
 }
+
+/**
+ * M5.3 (D-MKT-75) — Shortcuts of the audience editor. They only FILL the filters (which stay editable); the commercial objective
+ * never selects them and no shortcut skips the consent check: every one asks for e-mail eligibility, which the server re-verifies.
+ */
+export const AUDIENCE_PRESETS: { id: 'EXTERNAL' | 'REGISTERED' | 'MIXED'; label: string; help: string; filters: ContactFilters }[] = [
+  { id: 'EXTERNAL', label: 'Contactos externos elegibles', help: 'Personas sin cuenta que confirmaron o consintieron recibir correos.', filters: { population: 'EXTERNAL', eligibleEmail: true } },
+  { id: 'REGISTERED', label: 'Usuarios registrados elegibles', help: 'Usuarios con cuenta y consentimiento vigente.', filters: { population: 'REGISTERED', eligibleEmail: true } },
+  { id: 'MIXED', label: 'Audiencia mixta elegible', help: 'Usuarios registrados y contactos externos con consentimiento vigente.', filters: { eligibleEmail: true } },
+];
+
+/** What kind of people the filters describe (a label only; the server decides who is eligible). */
+export function audienceKindOf(f: ContactFilters): 'EXTERNAL' | 'REGISTERED' | 'MIXED' {
+  if (f.population === 'EXTERNAL' || f.account === 'NO_ACCOUNT') return 'EXTERNAL';
+  if (f.population === 'REGISTERED' || f.population === 'CONVERTED' || f.account === 'REGISTERED') return 'REGISTERED';
+  return 'MIXED';
+}
+export const AUDIENCE_KIND_LABELS = { EXTERNAL: 'Solo contactos externos', REGISTERED: 'Solo usuarios registrados', MIXED: 'Audiencia mixta (usuarios y contactos externos)' } as const;
 
 export const audienceIsEmpty = (a: CampaignAudience | null): boolean => !a || (a.kind === 'FILTERS' && Object.values(a.filters).every((v) => v === undefined));
 

@@ -3,7 +3,7 @@
  * Like `contactsView.ts`, it only TRANSLATES what the backend decided; it contains no eligibility, consent or age rule.
  */
 import type { ContactFilters, Indicator, SegmentView } from '@yo-te-invito/shared';
-import { CONSENT_STATUS_LABELS, contactsStateToParams, formatDate } from './contactsView';
+import { CONFIRMATION_LABELS, CONSENT_STATUS_LABELS, DECLARED_SOURCE_LABELS, POPULATION_FILTER_OPTIONS, contactsStateToParams, formatDate } from './contactsView';
 
 /** Human description of the filters of a segment (labels only; the server is the authority on what they mean). */
 export function describeFilters(f: ContactFilters): string[] {
@@ -18,6 +18,9 @@ export function describeFilters(f: ContactFilters): string[] {
   if (f.createdFrom || f.createdTo) out.push(`Incorporado ${f.createdFrom ?? '…'} → ${f.createdTo ?? '…'}`);
   if (f.lastInteractionFrom || f.lastInteractionTo) out.push(`Última interacción ${f.lastInteractionFrom ?? '…'} → ${f.lastInteractionTo ?? '…'}`);
   if (f.source) out.push(`Fuente ${f.source}`);
+  if (f.population) out.push(POPULATION_FILTER_OPTIONS.find((o) => o.value === f.population)?.label ?? f.population);
+  if (f.declaredSource) out.push(`Fuente declarada: ${DECLARED_SOURCE_LABELS[f.declaredSource]}`);
+  if (f.confirmation) out.push(CONFIRMATION_LABELS[f.confirmation]);
   if (f.account) out.push(f.account === 'REGISTERED' ? 'Usuarios registrados' : 'Contactos sin cuenta');
   if (f.verification) out.push(f.verification === 'VERIFIED' ? 'Email verificado' : 'Email no verificado');
   if (f.consentStatus) out.push(CONSENT_STATUS_LABELS[f.consentStatus]);

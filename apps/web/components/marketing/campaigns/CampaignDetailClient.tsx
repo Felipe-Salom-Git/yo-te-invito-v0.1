@@ -9,7 +9,7 @@ import { BLOCKED_REASON_LABELS, CAMPAIGN_STATUS_HELP, campaignActions, campaignD
 import { useCampaign, useCampaignMutations, useMarketingSenders } from '@/lib/query/marketing-campaigns';
 import { EmailPreviewPane } from '../editor/EmailPreviewPane';
 import { useMarketingIdentity } from '../MarketingIdentityContext';
-import { CampaignStatusBadge, SendingNotice, SkeletonRows, SupervisionNotice } from './CampaignBits';
+import { CampaignStatusBadge, ObjectiveBadge, SendingNotice, SkeletonRows, SupervisionNotice } from './CampaignBits';
 import { CancelPanel } from './CancelPanel';
 import { ConfirmationPanel } from './ConfirmationPanel';
 import { ResultsPanel } from './ResultsPanel';
@@ -66,7 +66,10 @@ export function CampaignDetailClient({ id }: { id: string }) {
           <SectionTitle>{c.name}</SectionTitle>
           <p className="mt-1 text-sm text-text-muted">{CAMPAIGN_STATUS_HELP[c.status]}</p>
         </div>
-        <CampaignStatusBadge status={c.status} />
+        <div className="flex flex-wrap items-center gap-1.5">
+          <ObjectiveBadge objective={c.objective} />
+          <CampaignStatusBadge status={c.status} />
+        </div>
       </header>
       <SupervisionNotice />
       <SendingNotice />

@@ -11,6 +11,7 @@ import {
   DEFAULT_LIST_STATE,
   LIST_SORTS,
   LIST_SORT_LABELS,
+  OBJECTIVE_FILTER_OPTIONS,
   campaignActions,
   campaignDateLabel,
   hasActiveListFilters,
@@ -18,11 +19,12 @@ import {
   listStateToParams,
   parseListParams,
   type CampaignListState,
+  parseObjectiveFilter,
   type ListSort,
 } from '@/lib/marketing/campaignsView';
 import { useCampaignCapabilities, useCampaignList, useCampaignMutations } from '@/lib/query/marketing-campaigns';
 import { useMarketingIdentity } from '../MarketingIdentityContext';
-import { CampaignStatusBadge, SendingNotice, SkeletonRows, SupervisionNotice } from './CampaignBits';
+import { CampaignStatusBadge, ObjectiveBadge, SendingNotice, SkeletonRows, SupervisionNotice } from './CampaignBits';
 
 /** Statuses a «Resultados» listing offers: campaigns that ran (or are running). */
 const RESULT_STATUSES: MarketingCampaignStatus[] = ['COMPLETED', 'PARTIAL', 'FAILED', 'SENDING', 'PREPARING', 'CANCELLED'];
@@ -38,7 +40,10 @@ function CampaignRow({ c, mode, canWrite, onDuplicate, busy }: { c: CampaignSumm
           <Link href={href} className="font-medium text-text underline-offset-2 hover:underline">{c.name}</Link>
           <p className="truncate text-sm text-text-muted">{c.subject || 'Sin asunto todavía'}</p>
         </div>
-        <CampaignStatusBadge status={c.status} />
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
+          <ObjectiveBadge objective={c.objective} />
+          <CampaignStatusBadge status={c.status} />
+        </div>
       </div>
       <p className="text-xs text-text-muted">
         {campaignDateLabel(c)} · {c.mine ? 'Tuya' : `De ${c.createdByName ?? 'otra cuenta'}`}
@@ -127,6 +132,7 @@ export function CampaignsPageClient({ mode = 'campaigns' }: { mode?: 'campaigns'
           onChange={(e) => go({ owner: e.target.value === 'mine' ? 'mine' : 'all' })}
           options={[{ value: 'all', label: 'Todo el equipo' }, ...(canWrite ? [{ value: 'mine', label: 'Solo mis campañas' }] : [])]}
         />
+        <Select label="Objetivo" value={state.objective ?? ''} onChange={(e) => go({ objective: parseObjectiveFilter(e.target.value) })} options={OBJECTIVE_FILTER_OPTIONS} />
         <Select
           label="Ordenar por"
           value={`${state.sort}:${state.direction}`}

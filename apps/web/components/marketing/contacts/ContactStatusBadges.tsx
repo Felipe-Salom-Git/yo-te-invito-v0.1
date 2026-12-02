@@ -1,8 +1,11 @@
-import type { ChannelEligibilityView } from '@yo-te-invito/shared';
+import type { ChannelEligibilityView, ContactConfirmationState, ContactPopulation } from '@yo-te-invito/shared';
 import {
   CHANNEL_LABELS,
   CONSENT_STATUS_LABELS,
+  CONFIRMATION_LABELS,
+  CONFIRMATION_TONE,
   CONSENT_STATUS_TONE,
+  POPULATION_LABELS,
   ELIGIBILITY_REASON_LABELS,
   accountLabel,
 } from '@/lib/marketing/contactsView';
@@ -15,6 +18,19 @@ export function AccountBadge({ hasAccount }: { hasAccount: boolean }) {
       {accountLabel(hasAccount)}
     </span>
   );
+}
+
+/** Registered user / external contact / external contact converted into a user (M5.3). Falls back to the account label. */
+export function PopulationBadge({ population, hasAccount }: { population: ContactPopulation | null; hasAccount: boolean }) {
+  if (!population) return <AccountBadge hasAccount={hasAccount} />;
+  const tone = population === 'EXTERNAL' ? 'border-violet-500/40 bg-violet-500/10 text-violet-300' : 'border-sky-500/40 bg-sky-500/10 text-sky-300';
+  return <span className={`${chip} ${tone}`}>{POPULATION_LABELS[population]}</span>;
+}
+
+/** Double opt-in request state. Shown for external contacts and whenever a request exists; never implies consent by itself. */
+export function ConfirmationBadge({ confirmation, population }: { confirmation: ContactConfirmationState; population: ContactPopulation | null }) {
+  if (confirmation === 'NOT_REQUESTED' && population !== 'EXTERNAL') return null;
+  return <span className={`${chip} ${CONFIRMATION_TONE[confirmation]}`}>{CONFIRMATION_LABELS[confirmation]}</span>;
 }
 
 export function VerificationBadge({ verified }: { verified: boolean }) {

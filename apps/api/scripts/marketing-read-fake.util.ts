@@ -14,6 +14,7 @@ const RELATIONS: Record<string, Record<string, Rel>> = {
     identities: { table: 'contactIdentity', fk: 'contactId' },
     commercialConsentEvents: { table: 'commercialConsentEvent', fk: 'contactId' },
     interactions: { table: 'contactInteraction', fk: 'contactId' },
+    confirmationRequests: { table: 'contactConfirmationRequest', fk: 'contactId' },
   },
 };
 
@@ -122,7 +123,7 @@ export function readFacade(db: Db) {
     };
   }
 
-  const tables = ['tenant', 'user', 'marketingStaffAccount', 'scannerAccount', 'contact', 'contactIdentity', 'contactInteraction', 'consentTextVersion', 'commercialConsentEvent', 'userMarketingPreference', 'pendingConsentIntent', 'auditLog', 'marketingSegment', 'marketingEmailTemplate', 'marketingEmailTemplateVersion', 'marketingSender', 'marketingCampaign', 'marketingCampaignRecipient'];
+  const tables = ['tenant', 'user', 'marketingStaffAccount', 'scannerAccount', 'contact', 'contactIdentity', 'contactInteraction', 'consentTextVersion', 'commercialConsentEvent', 'userMarketingPreference', 'pendingConsentIntent', 'auditLog', 'marketingSegment', 'marketingEmailTemplate', 'marketingEmailTemplateVersion', 'marketingSender', 'marketingCampaign', 'marketingCampaignRecipient', 'contactConfirmationRequest'];
   const prisma: Row = { $transaction: (db.prisma as Row).$transaction };
   for (const t of tables) if ((db.prisma as Row)[t]) prisma[t] = model(t);
   return { prisma, stats };

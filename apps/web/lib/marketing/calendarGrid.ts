@@ -21,6 +21,8 @@ export interface CalendarEntry<S extends string = string> {
   channel: 'EMAIL' | 'WHATSAPP';
   href: string;
   mine: boolean;
+  /** M5.3: commercial objective label of the entry; `null` = unclassified. Optional (other channels have none). */
+  objective?: string | null;
 }
 
 export interface YearMonth {

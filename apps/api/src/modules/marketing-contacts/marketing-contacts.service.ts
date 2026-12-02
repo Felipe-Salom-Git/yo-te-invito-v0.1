@@ -21,10 +21,12 @@ import {
   type ContactListItem,
   type ContactListResponse,
   type ContactPaging,
+  EXTERNAL_CAPTURE_CHANNELS,
 } from '@yo-te-invito/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { MarketingContext } from '../marketing/marketing-access.util';
 import { ContactEligibilityBatchService, ELIGIBILITY_LOT_SIZE, type ContactChannelEvaluation, type EligibilityMap } from './contact-eligibility-batch.service';
+import { derivePopulation, deriveConfirmation } from './contact-population.util';
 import { MarketingAudit } from './marketing-audit';
 import { MarketingContactsError } from './marketing-contacts.errors';
 import { buildContactWhere, buildOrderBy, lastInteractionInRange } from './marketing-contacts.query';
@@ -85,7 +87,7 @@ export class MarketingContactsService {
   /** Contacts matching `filters` (a window of them) + the exact total, or the «not completed» marker. */
   async resolve(tenantId: string, filters: ContactFilters, order: SortArgs, skip: number, take: number, referenceDate?: Date): Promise<ResolvedContacts> {
     const today = todayCalendarDate(referenceDate);
-    const where = buildContactWhere(tenantId, filters, today);
+    const where = buildContactWhere(tenantId, filters, today, referenceDate ?? new Date());
     const orderBy = buildOrderBy(order.sort, order.direction);
 
     if (!requiresCandidateEvaluation(filters)) {
@@ -112,6 +114,11 @@ export class MarketingContactsService {
         }
         return true;
       });
+    }
+    if (filters.population === 'CONVERTED') {
+      // D-MKT-73: an external capture strictly BEFORE the link is the evidence of the conversion.
+      const firstExternal = await this.firstExternalCaptures(tenantId, kept.map((c) => c.id));
+      kept = kept.filter((c) => derivePopulation({ linkedUserId: c.linkedUserId, linkedAt: c.linkedAt, firstExternalAt: firstExternal.get(c.id) ?? null }) === 'CONVERTED');
     }
     if (filters.source !== undefined || filters.lastInteractionFrom !== undefined || filters.lastInteractionTo !== undefined) {
       const summary = await this.interactionSummary(tenantId, kept.map((c) => c.id));
@@ -147,6 +154,30 @@ export class MarketingContactsService {
     return out;
   }
 
+  /** Earliest external capture of each contact (M5.3), loaded by lots. Contacts without one are absent from the map. */
+  async firstExternalCaptures(tenantId: string, contactIds: readonly string[]): Promise<Map<string, Date>> {
+    const out = new Map<string, Date>();
+    for (const lot of chunks([...new Set(contactIds)], ELIGIBILITY_LOT_SIZE)) {
+      const rows = await this.prisma.contactInteraction.findMany({
+        where: { tenantId, contactId: { in: lot }, sourceChannel: { in: [...EXTERNAL_CAPTURE_CHANNELS] } },
+        select: { contactId: true, occurredAt: true },
+        orderBy: [{ occurredAt: 'asc' }, { id: 'asc' }],
+      });
+      for (const r of rows) if (!out.has(r.contactId)) out.set(r.contactId, r.occurredAt);
+    }
+    return out;
+  }
+
+  /** Double opt-in requests of each contact (M5.3), by lots; status and expiry only. */
+  async confirmationRequests(tenantId: string, contactIds: readonly string[]): Promise<Map<string, { status: 'PENDING' | 'CONFIRMED' | 'EXPIRED' | 'INVALIDATED'; expiresAt: Date }[]>> {
+    const out = new Map<string, { status: 'PENDING' | 'CONFIRMED' | 'EXPIRED' | 'INVALIDATED'; expiresAt: Date }[]>();
+    for (const lot of chunks([...new Set(contactIds)], ELIGIBILITY_LOT_SIZE)) {
+      const rows = await this.prisma.contactConfirmationRequest.findMany({ where: { tenantId, contactId: { in: lot } }, select: { contactId: true, status: true, expiresAt: true } });
+      for (const r of rows) out.set(r.contactId, [...(out.get(r.contactId) ?? []), { status: r.status, expiresAt: r.expiresAt }]);
+    }
+    return out;
+  }
+
   // ───────────────────────────── list ─────────────────────────────
 
   async list(ctx: MarketingContext, filters: ContactFilters, paging: ContactPaging, referenceDate?: Date): Promise<ContactListResponse> {
@@ -168,11 +199,14 @@ export class MarketingContactsService {
   async buildItems(tenantId: string, rows: readonly Contact[], referenceDate?: Date): Promise<ContactListItem[]> {
     if (rows.length === 0) return [];
     const ids = rows.map((r) => r.id);
-    const [identities, summary, evals] = await Promise.all([
+    const [identities, summary, evals, firstExternal, requests] = await Promise.all([
       this.prisma.contactIdentity.findMany({ where: { tenantId, contactId: { in: ids }, retiredAt: null, anonymizedAt: null } }),
       this.interactionSummary(tenantId, ids),
       this.eligibility.evaluate(tenantId, ids, ['EMAIL', 'WHATSAPP'], referenceDate),
+      this.firstExternalCaptures(tenantId, ids),
+      this.confirmationRequests(tenantId, ids),
     ]);
+    const now = referenceDate ?? new Date();
     const byContact = new Map<string, ContactIdentity[]>();
     for (const i of identities) byContact.set(i.contactId, [...(byContact.get(i.contactId) ?? []), i]);
     const today = todayCalendarDate(referenceDate);
@@ -191,6 +225,8 @@ export class MarketingContactsService {
         createdAt: c.createdAt.toISOString(),
         origin: summary.get(c.id)?.origin ?? null,
         hasAccount: Boolean(c.linkedUserId),
+        population: derivePopulation({ linkedUserId: c.linkedUserId, linkedAt: c.linkedAt, firstExternalAt: firstExternal.get(c.id) ?? null }),
+        confirmation: deriveConfirmation(requests.get(c.id) ?? [], now),
         emailMasked: maskEmail(email?.valueNormalized),
         phoneMasked: maskPhone(phone?.valueNormalized),
         emailVerified: Boolean(email?.verifiedAt),
@@ -213,11 +249,13 @@ export class MarketingContactsService {
     const contact = await this.prisma.contact.findFirst({ where: { id: contactId, tenantId: ctx.tenantId, deletedAt: null, anonymizedAt: null } });
     if (!contact) throw new MarketingContactsError('NOT_FOUND');
 
-    const [identities, recent, summary, evals] = await Promise.all([
+    const [identities, recent, summary, evals, firstExternal, requests] = await Promise.all([
       this.prisma.contactIdentity.findMany({ where: { tenantId: ctx.tenantId, contactId, anonymizedAt: null }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
       this.prisma.contactInteraction.findMany({ where: { tenantId: ctx.tenantId, contactId }, orderBy: [{ occurredAt: 'desc' }, { id: 'asc' }], take: HISTORY_PREVIEW }),
       this.interactionSummary(ctx.tenantId, [contactId]),
       this.eligibility.evaluate(ctx.tenantId, [contactId], ['EMAIL', 'WHATSAPP'], referenceDate),
+      this.firstExternalCaptures(ctx.tenantId, [contactId]),
+      this.confirmationRequests(ctx.tenantId, [contactId]),
     ]);
     const e = evals.get(contactId) ?? {};
     const today = todayCalendarDate(referenceDate);
@@ -234,6 +272,8 @@ export class MarketingContactsService {
       origin: summary.get(contactId)?.origin ?? null,
       lastInteractionAt: iso(summary.get(contactId)?.last),
       hasAccount: Boolean(contact.linkedUserId),
+      population: derivePopulation({ linkedUserId: contact.linkedUserId, linkedAt: contact.linkedAt, firstExternalAt: firstExternal.get(contactId) ?? null }),
+      confirmation: deriveConfirmation(requests.get(contactId) ?? [], referenceDate ?? new Date()),
       dataTrust: { fullName: contact.fullNameTrust, city: contact.cityTrust, birthDate: contact.birthDateTrust },
       identities: identities.map((i) => ({
         id: i.id,

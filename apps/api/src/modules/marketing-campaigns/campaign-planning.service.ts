@@ -90,6 +90,7 @@ export class CampaignPlanningService {
         timezone: r.timezone,
         mine: r.createdByUserId === ctx.userId,
         createdByName: r.createdByName,
+        objective: r.objective,
       })),
     };
   }

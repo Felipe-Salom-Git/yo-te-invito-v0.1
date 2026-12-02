@@ -179,6 +179,8 @@ export interface CampaignCalendarItem {
   timezone: string;
   mine: boolean;
   createdByName: string | null;
+  /** M5.3: commercial objective; `null` = unclassified (never inferred). */
+  objective: MarketingCampaignObjective | null;
 }
 export interface CampaignCalendarResponse {
   items: CampaignCalendarItem[];

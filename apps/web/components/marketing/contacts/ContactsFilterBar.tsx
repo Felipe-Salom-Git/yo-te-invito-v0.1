@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { contactFiltersSchema, type ContactFilters } from '@yo-te-invito/shared';
 import { Button, Input, Select } from '@/components';
-import { SOURCE_LABELS } from '@/lib/marketing/contactsView';
+import { CONFIRMATION_LABELS, DECLARED_SOURCE_LABELS, POPULATION_FILTER_OPTIONS, SOURCE_LABELS } from '@/lib/marketing/contactsView';
 
 type Draft = Record<string, string>;
 
@@ -91,6 +91,24 @@ export function ContactsFilterBar({ value, onApply, busy }: { value: ContactFilt
           value={draft.source ?? ''}
           onChange={set('source')}
           options={[{ value: '', label: 'Todas' }, ...Object.entries(SOURCE_LABELS).map(([value, label]) => ({ value, label }))]}
+        />
+        <Select
+          label="Tipo de contacto"
+          value={draft.population ?? ''}
+          onChange={set('population')}
+          options={[{ value: '', label: 'Todos (usuarios y externos)' }, ...POPULATION_FILTER_OPTIONS]}
+        />
+        <Select
+          label="Fuente declarada"
+          value={draft.declaredSource ?? ''}
+          onChange={set('declaredSource')}
+          options={[{ value: '', label: 'Todas' }, ...Object.entries(DECLARED_SOURCE_LABELS).map(([value, label]) => ({ value, label }))]}
+        />
+        <Select
+          label="Confirmación del titular"
+          value={draft.confirmation ?? ''}
+          onChange={set('confirmation')}
+          options={[{ value: '', label: 'Todas' }, ...Object.entries(CONFIRMATION_LABELS).map(([value, label]) => ({ value, label }))]}
         />
         <Select
           label="Cuenta"
