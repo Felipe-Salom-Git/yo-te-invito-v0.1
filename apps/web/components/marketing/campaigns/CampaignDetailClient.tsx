@@ -75,6 +75,11 @@ export function CampaignDetailClient({ id }: { id: string }) {
       </dl>
 
       <div className="flex flex-wrap gap-2">
+        {actions.canEdit ? (
+          <Link href={`/marketing/campanas/${encodeURIComponent(c.id)}/editar`} className="rounded bg-primary px-3 py-1.5 text-sm font-medium text-white hover:opacity-90">
+            {c.status === 'DRAFT' ? 'Editar contenido y audiencia' : 'Editar (invalida la confirmación)'}
+          </Link>
+        ) : null}
         {actions.canDuplicate ? (
           <Button size="sm" variant="outline" disabled={m.duplicate.isPending} onClick={() => m.duplicate.mutate(c.id, { onSuccess: (copy) => router.push(`/marketing/campanas/${encodeURIComponent(copy.id)}`) })}>
             Duplicar

@@ -152,3 +152,14 @@ export function usePublicationSearch(userId: string, contentType: MarketingPubli
     ...READ,
   });
 }
+
+/** Card of ONE public item (what the recipient would see), resolved by the server. A failure means «not available now». */
+export function usePublicationSnapshot(userId: string, contentType: MarketingPublicationType, contentId: string) {
+  const repos = useRepositories();
+  return useQuery({
+    queryKey: [...marketingKeys.publications(userId, contentType, `snapshot:${contentId}`)],
+    queryFn: () => repos.marketing.publications.snapshot({ contentType, contentId }),
+    staleTime: 60_000,
+    ...READ,
+  });
+}

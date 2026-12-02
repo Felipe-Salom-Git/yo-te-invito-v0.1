@@ -46,6 +46,7 @@ function TemplateCard({ t, userId, canWrite }: { t: MarketingTemplateView; userI
         <span className="text-xs text-text-muted">{t.mine ? 'Tuya' : `De ${t.createdByName ?? 'otra cuenta'}`} · {formatInZone(t.updatedAt, ZONE)}</span>
       </div>
       <div className="flex flex-wrap gap-2">
+        {canWrite && t.mine ? <Link href={`/marketing/plantillas/${encodeURIComponent(t.id)}/editar`} className="rounded border border-border px-3 py-1.5 text-sm hover:bg-bg-muted">Editar</Link> : null}
         {canWrite ? <Link href={`/marketing/campanas/nueva?plantilla=${encodeURIComponent(t.id)}`} className="rounded border border-border px-3 py-1.5 text-sm hover:bg-bg-muted">Usar en una campaña</Link> : null}
         <Button size="sm" variant="outline" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{open ? 'Ocultar versiones' : 'Ver versiones'}</Button>
         {canWrite ? <Button size="sm" variant="outline" disabled={m.create.isPending} onClick={copy}>Duplicar</Button> : null}
@@ -77,13 +78,14 @@ export function TemplatesPageClient() {
           <SectionTitle>Plantillas</SectionTitle>
           <p className="mt-1 max-w-3xl text-sm text-text-muted">Estructuras reutilizables del equipo. Cada cambio de contenido crea una versión nueva; las campañas no se modifican retroactivamente.</p>
         </div>
+        {canWrite ? <Link href="/marketing/plantillas/nueva" className="rounded bg-primary px-4 py-2 text-sm font-medium text-white hover:opacity-90">Nueva plantilla</Link> : null}
       </header>
       {templates.isError ? (
         <QueryError message={getErrorMessage(templates.error)} onRetry={() => templates.refetch()} />
       ) : templates.isLoading ? (
         <SkeletonRows label="Cargando plantillas" />
       ) : items.length === 0 ? (
-        <EmptyState title="Todavía no hay plantillas" description={canWrite ? 'Guardá una campaña como plantilla desde el editor.' : undefined} />
+        <EmptyState title="Todavía no hay plantillas" description={canWrite ? 'Creá una o guardá el contenido de una campaña como plantilla desde el editor.' : undefined} />
       ) : (
         <ul className="space-y-3" aria-label="Plantillas">{items.map((t) => <TemplateCard key={t.id} t={t} userId={identity.id} canWrite={canWrite} />)}</ul>
       )}
