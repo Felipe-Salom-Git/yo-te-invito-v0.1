@@ -345,10 +345,10 @@ async function main() {
   assert(!/\b(contact|contactIdentity)\s*\.\s*(delete|deleteMany)\s*\(/.test(joined), 'no physical deletion of contacts or identities');
   assert(!/userMarketingPreference|adminCampaign|campaign|EmailQueue|sendEmail|BullMQ|@InjectQueue/i.test(joined), 'no coupling with consent, campaigns or sending');
   // M5.2 (D-MKT-55): the Marketing external-contacts module is the second planned consumer, and only of the CAPTURE service.
-  const outside = files(srcDir).filter((f) => !f.includes(join('modules', 'contacts')) && !f.includes(join('modules', 'consumer-profile')) && !f.includes(join('modules', 'marketing-external-contacts')) && /ContactsCaptureService|ContactsLinkService/.test(readFileSync(f, 'utf8')));
-  assert(outside.length === 0, 'connected only by the M3 consumer-profile module (lazy, authenticated sync) and the M5.2 external-contacts module (capture only): no other flow calls the contact services');
-  const external = files(join(srcDir, 'modules', 'marketing-external-contacts')).filter((f) => /ContactsLinkService/.test(readFileSync(f, 'utf8')));
-  assert(external.length === 0, 'the external-contacts module never links accounts (ContactsLinkService is not used there)');
+  const outside = files(srcDir).filter((f) => !f.includes(join('modules', 'contacts')) && !f.includes(join('modules', 'consumer-profile')) && !f.includes(join('modules', 'marketing-external-contacts')) && !f.includes(join('modules', 'double-opt-in')) && /ContactsCaptureService|ContactsLinkService/.test(readFileSync(f, 'utf8')));
+  assert(outside.length === 0, 'connected only by the M3 consumer-profile module (lazy, authenticated sync) and the M5.2 external-contacts and double-opt-in modules (capture only): no other flow calls the contact services');
+  const external = [...files(join(srcDir, 'modules', 'marketing-external-contacts')), ...files(join(srcDir, 'modules', 'double-opt-in'))].filter((f) => /ContactsLinkService/.test(readFileSync(f, 'utf8')));
+  assert(external.length === 0, 'the external-contacts and double-opt-in modules never link accounts (ContactsLinkService is not used there)');
   const app = readFileSync(join(srcDir, 'app.module.ts'), 'utf8');
   assert(/ContactsModule/.test(app), 'the module is registered (providers only)');
   assert(files(join(srcDir, 'modules', 'contacts')).every((f) => !/controller/i.test(f)), 'no controller: no HTTP surface');

@@ -345,11 +345,11 @@ async function main() {
       const p = join(dir, f);
       return statSync(p).isDirectory() ? walk(p) : p.endsWith('.ts') ? [p] : [];
     });
-    // M3 (D-MKT-24): the approved first consumers use the consent services. M5 (D-MKT-47): the Marketing campaign engine is the planned
+    // M3 (D-MKT-24): the approved first consumers use the consent services. M5.2 (D-MKT-60): the double opt-in module requests and confirms through the ledger service. M5 (D-MKT-47): the Marketing campaign engine is the planned
     // consumer of the eligibility (audience + check before every attempt), and the recipient unsubscribe bridge uses the opt-out service.
-    const allowed = [join('modules', 'consent'), join('modules', 'consumer-profile'), join('modules', 'marketing-preferences'), join('modules', 'marketing-campaigns'), 'app.module.ts'];
+    const allowed = [join('modules', 'consent'), join('modules', 'consumer-profile'), join('modules', 'marketing-preferences'), join('modules', 'marketing-campaigns'), join('modules', 'double-opt-in'), 'app.module.ts'];
     const consumers = walk(join(__dirname, '..', 'src')).filter((p) => !allowed.some((x) => p.includes(x)) && /modules[\\/]consent|ConsentService|ConsentModule/.test(readFileSync(p, 'utf8')));
-    assert(consumers.length === 0, 'only the approved consumers use the consent services: M3 (consumer-profile, opt-out bridge) and M5 (the Marketing campaign engine); the legacy campaigns, the worker and others do not (D-MKT-24, D-MKT-47)');
+    assert(consumers.length === 0, 'only the approved consumers use the consent services: M3 (consumer-profile, opt-out bridge), M5 (the Marketing campaign engine) and M5.2 (the double opt-in); the legacy campaigns, the worker and others do not (D-MKT-24, D-MKT-47)');
     const appModule = readFileSync(join(__dirname, '..', 'src', 'app.module.ts'), 'utf8');
     assert(/ConsentModule/.test(appModule), 'ConsentModule is registered in AppModule (M3, with its first consumers)');
   }

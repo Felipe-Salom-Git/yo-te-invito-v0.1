@@ -44,6 +44,7 @@ import { CourtesyCreditLedgerModule } from './modules/courtesy-credit-ledger/cou
 
 import { MarketingCampaignsModule } from './modules/marketing-campaigns/marketing-campaigns.module';
 import { MarketingExternalContactsModule } from './modules/marketing-external-contacts/marketing-external-contacts.module';
+import { DoubleOptInModule } from './modules/double-opt-in/double-opt-in.module';
 import { RateLimitModule } from './common/rate-limit/rate-limit.module';
 
 @Module({
@@ -51,6 +52,7 @@ import { RateLimitModule } from './common/rate-limit/rate-limit.module';
     RateLimitModule,
     MarketingCampaignsModule,
     MarketingExternalContactsModule,
+    DoubleOptInModule,
     AuthModule,
     EmailModule,
     NotificationsModule,

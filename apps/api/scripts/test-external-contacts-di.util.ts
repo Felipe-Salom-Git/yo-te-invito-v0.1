@@ -28,6 +28,25 @@ const targets: Array<[string, string]> = [
   ['external-contacts.controller', 'ExternalContactsController'],
   ['external-contacts.controller', 'ContactImportsController'],
 ];
+// M5.2-S3: the double opt-in module.
+const doiTargets: Array<[string, string]> = [
+  ['confirmation-request.service', 'ConfirmationRequestService'],
+  ['double-opt-in-confirm.service', 'DoubleOptInConfirmService'],
+  ['double-opt-in.controller', 'PublicSubscriptionsController'],
+  ['double-opt-in.controller', 'ConfirmationRequestsController'],
+];
+for (const [file, name] of doiTargets) {
+  const cls = require(join(base, 'double-opt-in', file))[name];
+  const params = (Reflect.getMetadata('design:paramtypes', cls) ?? []) as unknown[];
+  assert(params.length > 0 && params.every((p) => typeof p === 'function' && p !== Object), `${name}: every constructor parameter is an injectable class (${params.length})`);
+}
+{
+  const doi = require(join(base, 'double-opt-in', 'double-opt-in.module')).DoubleOptInModule;
+  const names = ((Reflect.getMetadata('providers', doi) ?? []) as Array<{ name: string }>).map((p) => p.name);
+  for (const needed of ['ConfirmationRequestService', 'DoubleOptInConfirmService', 'DoubleOptInConfigService', 'MarketingAudit', 'MarketingGuard']) assert(names.includes(needed), `the double opt-in module provides ${needed}`);
+  const imps = ((Reflect.getMetadata('imports', doi) ?? []) as Array<{ name: string }>).map((m) => m.name);
+  assert(['ConsentModule', 'ContactsModule', 'AuthModule', 'MarketingExternalContactsModule'].every((m) => imps.includes(m)), 'the double opt-in module imports consent, contacts, auth and the external-contacts lookup');
+}
 for (const [file, name] of targets) {
   const cls = load(file)[name];
   const params = (Reflect.getMetadata('design:paramtypes', cls) ?? []) as unknown[];

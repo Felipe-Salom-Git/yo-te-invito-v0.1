@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
   deriveEffectiveConsent,
+  confirmDoubleOptInInputSchema,
   grantConsentInputSchema,
   liftSuppressionInputSchema,
   requestConsentInputSchema,
@@ -30,6 +31,17 @@ type Tx = Prisma.TransactionClient;
 export interface ConsentCallOptions {
   afterWrite?: (tx: Tx, outcome: ConsentRecordResult) => Promise<void>;
   tolerateNothingToRevoke?: boolean;
+}
+
+/**
+ * M5.2-S3 (D-MKT-60) — Mandatory hooks of the double opt-in confirmation. `verifyRequest` runs INSIDE the ledger transaction, under the
+ * contact lock, and must throw unless the confirmation request is valid (token, vigencia, identity, state); `afterWrite` runs in the same
+ * transaction after the ledger event (consume the request, store the holder's data). Both are required: there is no way to write a
+ * double-opt-in grant without them.
+ */
+export interface DoubleOptInHooks {
+  verifyRequest: (tx: Tx, ctx: { contact: ContactRow; identity: IdentityRow; state: EffectiveConsentState }) => Promise<void>;
+  afterWrite: (tx: Tx, outcome: ConsentRecordResult) => Promise<void>;
 }
 
 const ADMIN_AUDIT_ACTION = { SUPPRESS: 'CONSENT_SUPPRESSED', LIFT: 'CONSENT_SUPPRESSION_LIFTED', REVOKE: 'CONSENT_REVOCATION_RECORDED' } as const;
@@ -115,6 +127,26 @@ export class ConsentService {
         events: [{ action: 'GRANTED', actorType: 'SUBJECT', actorUserId: account.id, userId: account.id, subjectProof: input.proof, reasonCode: null, textVersionId: input.textVersionId }],
       };
     }, false, options);
+  }
+
+  /**
+   * M5.2-S3 (D-MKT-60) — The ONLY path of a `DOUBLE_OPT_IN` grant: the holder confirmed, with his own action, a request that the ledger
+   * already holds as pending. There is no `proof` parameter and no actor (SUBJECT without a user): ADMIN, MARKETING and SYSTEM can
+   * never reach it, and `grantConsent` keeps rejecting `DOUBLE_OPT_IN`. A suppression blocks it; a revocation after the request
+   * (which clears the pending state) blocks it; only the CURRENT text can be accepted.
+   */
+  confirmDoubleOptIn(raw: unknown, hooks: DoubleOptInHooks): Promise<ConsentRecordResult> {
+    const input = this.parse(confirmDoubleOptInInputSchema, raw);
+    return this.run('GRANT_DOI', input, [input.textVersionId], async (tx, ctx) => {
+      this.assertChannelOperational(input.channel);
+      this.assertNotSuppressed(ctx.state);
+      if (!ctx.state.pendingRequest) throw new ConsentDomainError('NO_PENDING_REQUEST', 'There is no pending request to confirm');
+      await this.assertTextVersion(tx, input, input.textVersionId);
+      await hooks.verifyRequest(tx, ctx);
+      return {
+        events: [{ action: 'GRANTED', actorType: 'SUBJECT', actorUserId: null, userId: null, subjectProof: 'DOUBLE_OPT_IN', reasonCode: null, textVersionId: input.textVersionId }],
+      };
+    }, false, { afterWrite: hooks.afterWrite });
   }
 
   revokeConsent(raw: unknown, options?: ConsentCallOptions): Promise<ConsentRecordResult> {

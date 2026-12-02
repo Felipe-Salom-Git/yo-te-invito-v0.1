@@ -1942,6 +1942,13 @@ export interface AuthRepo {
   ): Promise<import('@yo-te-invito/shared').GoogleOnboardingCompleteResponse>;
 }
 
+/** M5.2-S3 (D-MKT-60): PUBLIC double opt-in. Answers are uniform; the token only travels in request bodies. */
+export interface SubscriptionsRepo {
+  requestSubscription(body: import('@yo-te-invito/shared').PublicSubscriptionBody): Promise<import('@yo-te-invito/shared').PublicSubscriptionResponse>;
+  previewConfirmation(body: import('@yo-te-invito/shared').ConfirmationPreviewBody): Promise<import('@yo-te-invito/shared').ConfirmationPreviewResponse>;
+  confirm(body: import('@yo-te-invito/shared').ConfirmationConfirmBody): Promise<import('@yo-te-invito/shared').ConfirmationConfirmResponse>;
+}
+
 export interface PublicConsentText {
   email: { textVersionId: string; version: number; text: string } | null;
   whatsapp: { available: false };
@@ -3540,6 +3547,7 @@ export interface AdminCourtesyCreditLedgerRepo {
 
 export interface Repositories {
   auth: AuthRepo;
+  subscriptions: SubscriptionsRepo;
   uploads: UploadsRepo;
   geo: GeoRepo;
   events: EventsRepo;

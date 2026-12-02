@@ -36,6 +36,15 @@ export const RATE_RULES = Object.freeze({
   IMPORT_READ: rule('mkt-imp-read', 120, MIN),
   IMPORT_VALIDATE: rule('mkt-imp-validate', 20, HOUR),
   IMPORT_REVIEW: rule('mkt-imp-review', 30, MIN),
+  // --- M5.2-S3 double opt-in (D-MKT-61); public keys are hashed technical identifiers, never raw IPs or addresses ---
+  DOI_PUBLIC_SIGNUP_IP: rule('doi-signup-ip', 10, HOUR),
+  DOI_PUBLIC_PREVIEW_IP: rule('doi-preview-ip', 30, 10 * MIN),
+  DOI_PUBLIC_CONFIRM_IP: rule('doi-confirm-ip', 20, 10 * MIN),
+  /** Attempts on ONE token (anti guessing of the birth date), for its whole 48 h life. */
+  DOI_TOKEN_ATTEMPTS: rule('doi-token', 5, 48 * HOUR),
+  DOI_MARKETING_BATCH: rule('doi-mkt-batch', 10, HOUR),
+  DOI_MARKETING_ROWS: rule('doi-mkt-rows', 400, HOUR),
+  DOI_MARKETING_READ: rule('doi-mkt-read', 60, MIN),
   // --- public unsubscribe (technical, hashed key; best effort, see RateLimiterService.consumeBestEffort) ---
   /** Counts only INVALID tokens per hashed IP (anti-guessing): a VALID unsubscribe is never rate limited (it must not be lost). */
   PUBLIC_UNSUBSCRIBE_INVALID: rule('pub-unsub-invalid', 30, 10 * MIN),
@@ -50,3 +59,8 @@ export const sendBudgetRule = (dailyBudget: number): RateRule => Object.freeze({
 export const importConfirmRule = (perHour: number): RateRule => Object.freeze({ scope: 'mkt-imp-confirm', limit: perHour, windowMs: HOUR });
 /** Rows imported per tenant per 24 h (cumulative tenant ceiling, operator-configurable). */
 export const importTenantRowsRule = (rowsPerDay: number): RateRule => Object.freeze({ scope: 'mkt-imp-tenant-rows', limit: rowsPerDay, windowMs: 24 * HOUR });
+
+/** Confirmation requests per identity per 24 h (operator-configurable, ceiling 3; keyed by a hash of the address). */
+export const doiIdentityRule = (perDay: number): RateRule => Object.freeze({ scope: 'doi-identity', limit: perDay, windowMs: 24 * HOUR });
+/** Global (per tenant) daily budget of confirmation requests: 0 = none is requested nor sent (default). */
+export const doiBudgetRule = (dailyBudget: number): RateRule => Object.freeze({ scope: 'doi-budget', limit: dailyBudget, windowMs: 24 * HOUR });

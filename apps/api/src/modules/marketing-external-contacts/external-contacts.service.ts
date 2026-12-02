@@ -129,7 +129,7 @@ export class ExternalContactsService {
 
   /**
    * Changes an email or phone WITHOUT editing the stored value: the old identity is retired and a new one is created (history kept).
-   * Only for identities that are not verified and have no consent history (a confirmed, revoked or suppressed address is never moved:
+   * Only for identities that are not verified and have no consent DECISION (a confirmed, revoked or suppressed address is never moved:
    * that would let a suppression or a revocation be evaded). Never merges contacts: an address that already belongs to another contact
    * is a conflict. The consent never travels to the new identity; pending confirmation requests of the old one are invalidated.
    */
@@ -158,7 +158,8 @@ export class ExternalContactsService {
           throw new ExternalContactError('INVALID_INPUT');
         }
         if (old.retiredAt !== null || old.verifiedAt !== null || contact.linkedUserId !== null) throw new ExternalContactError('IDENTITY_NOT_EDITABLE');
-        const history = await tx.commercialConsentEvent.count({ where: { tenantId: ctx.tenantId, identityId: old.id } });
+        // Only DECISIONS block the change (granted, revoked, suppressed): a pending request is not one (its link is invalidated below).
+        const history = await tx.commercialConsentEvent.count({ where: { tenantId: ctx.tenantId, identityId: old.id, action: { in: ['GRANTED', 'REVOKED', 'SUPPRESSED', 'SUPPRESSION_LIFTED'] } } });
         if (history > 0) throw new ExternalContactError('IDENTITY_NOT_EDITABLE');
         if (value === old.valueNormalized) throw new ExternalContactError('NOTHING_TO_UPDATE');
         if (type === 'EMAIL') {

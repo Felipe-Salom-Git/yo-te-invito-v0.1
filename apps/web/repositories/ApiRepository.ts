@@ -6,6 +6,7 @@ import { ApiClient, ApiClientError } from '@/lib/api/client';
 import type {
   Repositories,
   AuthRepo,
+  SubscriptionsRepo,
   ApplicationsRepo,
   ProfilesRepo,
   HotelRepo,
@@ -785,6 +786,12 @@ export class ApiRepository implements Repositories {
     getPublicConsentText: async () => this.client.get('/public/consent/text'),
     completeGoogleOnboarding: async (body) =>
       this.client.post('/auth/google/onboarding/complete', body),
+  };
+
+  subscriptions: SubscriptionsRepo = {
+    requestSubscription: async (body) => this.client.post('/public/subscriptions', body),
+    previewConfirmation: async (body) => this.client.post('/public/subscriptions/confirmation/preview', body),
+    confirm: async (body) => this.client.post('/public/subscriptions/confirmation/confirm', body),
   };
 
   applications: ApplicationsRepo = {
