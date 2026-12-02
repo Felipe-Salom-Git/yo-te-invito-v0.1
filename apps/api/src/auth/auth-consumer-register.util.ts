@@ -30,9 +30,8 @@ export function toProfileErrorPayload(errors: ConsumerProfileFieldError[]) {
   return {
     code: AUTH_REGISTER_ERROR_CODES.PROFILE_INVALID,
     message: 'Revisá los datos del formulario.',
-    details: {
-      fields: errors.map((e) => ({ field: e.field, code: e.code, message: CONSUMER_PROFILE_ERROR_MESSAGES[e.code] })),
-    },
+    // `details` MUST be an array: the global exception filter drops any other shape.
+    details: errors.map((e) => ({ field: e.field, path: [e.field], code: e.code, message: CONSUMER_PROFILE_ERROR_MESSAGES[e.code] })),
   };
 }
 

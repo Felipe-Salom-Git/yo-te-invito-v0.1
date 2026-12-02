@@ -289,6 +289,20 @@ async function main() {
     assert(intentOf(s, 'bob')?.status === 'INVALIDATED' && legacyRow(s, 'bob')?.emailOptIn === false, 'prefs: an opt-out without contact invalidates the intents and keeps the legacy evidence');
   }
 
+  {
+    // An opt-out is honoured even when the ledger cannot take the event (deleted contact).
+    const s = setup();
+    const v = await publish(s);
+    seedLegacy(s, 'ana', { emailUnsubscribeToken: '9'.repeat(64) });
+    await s.consumer.grant(await account(s, 'ana'), v.id);
+    await seedIntent(s, 'ana', v.id);
+    const c = s.db.rows('contact').find((x) => x.linkedUserId === 'ana');
+    await s.db.prisma.contact.update({ where: { id: c?.id }, data: { deletedAt: new Date() } });
+    const r = await s.prefs.unsubscribeByToken('9'.repeat(64));
+    assert(r.alreadyUnsubscribed === false && legacyRow(s, 'ana')?.emailOptIn === false, 'robust: the token opt-out still works when the contact is unavailable in the ledger');
+    assert(intentOf(s, 'ana')?.status === 'INVALIDATED', 'robust: pending intents are still invalidated');
+  }
+
   // ============================================================ E. Reconfirmation (explicit, never pre-checked, never imported)
   {
     const s = setup();

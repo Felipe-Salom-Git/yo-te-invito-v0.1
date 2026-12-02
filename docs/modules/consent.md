@@ -1,6 +1,6 @@
 # Módulo `consent` — libro centralizado de consentimientos comerciales (M2.1)
 
-Estado: **implementado como servicios internos, sin HTTP, sin integrar** (D-MKT-21…24). Migración `20261202150000_commercial_consent_ledger` **sin aplicar**. Plan: [`../audits/M2_1_S1_PLAN_CONSENTIMIENTOS.md`](../audits/M2_1_S1_PLAN_CONSENTIMIENTOS.md) · cierre: [`../audits/M2_1_CIERRE.md`](../audits/M2_1_CIERRE.md) · contactos: [`contacts.md`](./contacts.md).
+Estado: **implementado; integrado en M3 con sus primeros consumidores** (D-MKT-21…24 y D-MKT-26…31; ver [`consumer-profile.md`](./consumer-profile.md)). Migraciones `20261202150000_commercial_consent_ledger` y `20261202160000_m3_consumer_onboarding` **sin aplicar**. La elegibilidad, el worker y las audiencias **siguen sin usar el libro** (M5). Plan: [`../audits/M2_1_S1_PLAN_CONSENTIMIENTOS.md`](../audits/M2_1_S1_PLAN_CONSENTIMIENTOS.md) · cierre: [`../audits/M2_1_CIERRE.md`](../audits/M2_1_CIERRE.md) · contactos: [`contacts.md`](./contacts.md).
 
 ## 1. Piezas
 | Pieza | Ubicación | Función |
@@ -11,7 +11,9 @@ Estado: **implementado como servicios internos, sin HTTP, sin integrar** (D-MKT-
 | `ConsentTextService` | ídem | Registra versiones nuevas e inmutables del texto (solo ADMIN) |
 | `CommercialEligibilityService` | ídem | **Solo lectura**: `evaluate` / `evaluateMany` por canal; devuelve todos los motivos de exclusión |
 | `ContactRetentionService` | ídem | **Solo lectura**: recomienda (`executes: false`) según la política D-MKT-19 |
-| `ConsentModule` | ídem | **No** registrado en `AppModule`: lo importará la etapa que lo integre (M3/M5) |
+| `ConsentOptOutService` | ídem | **M3:** baja → libro + `emailOptIn=false` + intenciones en una transacción; la baja se cumple aunque el libro no pueda registrarla |
+| `ConsentTextAdminController` | ídem | **M3:** ADMIN lista / consulta la versión vigente / publica textos (`/admin/consent/text-versions`) |
+| `ConsentModule` | ídem | **M3:** registrado en `AppModule`; lo usan `consumer-profile` y `marketing-preferences` |
 
 ## 2. Reglas del libro
 - **Fuente única efectiva.** El estado se *deriva* de los eventos; no hay tabla de estado mutable. `UserMarketingPreference` sigue existiendo pero **no** es fuente del sistema nuevo.
@@ -26,13 +28,17 @@ Estado: **implementado como servicios internos, sin HTTP, sin integrar** (D-MKT-
 - **Texto vigente:** solo se puede solicitar/aceptar la **última** versión del texto (`TEXT_VERSION_SUPERSEDED` si existe una más nueva).
 - **WhatsApp:** sin proveedor ni verificación de teléfono, no se puede solicitar ni otorgar y la elegibilidad lo excluye (D-MKT-3).
 
+## 2.1 Cambios de M3 en `ConsentService` (D-MKT-28, D-MKT-30)
+`ConsentCallOptions`: `afterWrite(tx, outcome)` se ejecuta **dentro de la misma transacción**, bajo el bloqueo del contacto y se reintenta con ella (un `throw` revierte todo); `tolerateNothingToRevoke` convierte `NOTHING_TO_REVOKE` en no-op. No es un bypass: autorización, pruebas y reglas se evalúan igual. Las acciones **ADMIN** (`suppress`, `liftSuppression`, `revokeConsent` con `actorType=ADMIN`) escriben su `AuditLog` (`CONSENT_SUPPRESSED`, `CONSENT_SUPPRESSION_LIFTED`, `CONSENT_REVOCATION_RECORDED`) en la misma transacción; solo referencias, sin datos personales. `ConsentTextService.register` audita `CONSENT_TEXT_PUBLISHED` (con el hash, no el texto) y `list` permite a ADMIN consultar versiones.
+
 ## 3. Elegibilidad (`CommercialEligibilityService`)
 Motivos: `CONTACT_NOT_FOUND`, `CONTACT_UNAVAILABLE`, `CHANNEL_UNAVAILABLE`, `IDENTITY_MISSING`, `IDENTITY_NOT_VERIFIED`, `SUPPRESSED`, `CONSENT_VOIDED_BY_SUPPRESSION`, `NO_CONSENT`, `CONSENT_PENDING`, `CONSENT_REVOKED`, `LEGACY_UNVERIFIED`, `LEGACY_OPT_OUT_AFTER_GRANT`, `AGE_UNKNOWN`, `UNDER_MIN_AGE`, `ACCOUNT_INACTIVE`, `ROLE_EXCLUDED`, `STAFF_ACCOUNT`. Elegible **solo** si no hay ninguno. Edad: `calculateAge` sobre `Contact.birthDate` (≥ 18; sin fecha válida → no elegible); **nunca se persiste**; cumplir 18 no genera consentimiento. Identidad verificada: `verifiedAt` o un `GRANTED` con `DOUBLE_OPT_IN`. Aislado por tenant. **Ninguna audiencia, worker ni endpoint lo consume.**
 
 ## 4. Contrato del doble opt-in (preparado, no operativo)
 `DOUBLE_OPT_IN_TOKEN_REQUIREMENTS` (shared): token CSPRNG ≥ 256 bits, **solo hash** almacenado, expiración obligatoria, uso único, atado a tenant+contacto+identidad+canal+finalidad+versión del texto, confirmación idempotente, respuestas uniformes (anti-enumeración), rate limit/abuso, invalidación de solicitudes previas (`REQUEST_INVALIDATED`, ya implementada al re-solicitar). La solicitud queda `REQUESTED` (pendiente). `grantConsent` con `DOUBLE_OPT_IN` devuelve `PROOF_NOT_SUPPORTED`. **Falta** (etapa futura, migración propia): tabla de tokens (solo hashes), endpoints públicos con rate limit/captcha, envío del email de confirmación y el componente que entregue una `DoubleOptInConfirmation` al libro.
 
-## 5. Plan de transición (no ejecutado; M3 y M5)
+## 5. Plan de transición (M3 ejecutada en local; M5 pendiente)
+> **M3 (hecho):** registro e intenciones, confirmación/reconfirmación explícitas, bajas en un solo sentido (libro y token/preferencias → libro + flag heredado + intenciones), textos administrados por ADMIN y auditoría transaccional. Siguen pendientes los puntos 3–5 (M5). El detalle original se conserva abajo.
 1. **Hoy (M2.1):** `PATCH /me`, baja por token, `UserMarketingPreference`, audiencia y worker sin cambios. Audiencia nueva = 0.
 2. **M3 — reconfirmación:** «Completá tu perfil» y el registro piden el consentimiento con texto versionado (`ConsentTextService.register` por ADMIN) y lo graban con `grantConsent` (`ACCOUNT_SESSION`). Los opt-ins heredados sin reconfirmar permanecen `LEGACY_UNVERIFIED` (D-MKT-22). Sin backfill ni importación. El registro público exige 18+ (D-MKT-20) y llama a `syncFromAccount` para tener `Contact`.
 3. **Conservación de bajas (antes de que el libro sea la fuente única, M5):** inventario de filas heredadas con baja (`emailOptOutAt`, `source = 'UNSUBSCRIBE'`) y traducción **autorizada** a eventos `REVOKED` (o `SUPPRESSED` si fue operativa) por un procedimiento ADMIN auditado; mientras tanto el evaluador respeta una baja heredada posterior al `GRANTED`. Las bajas por token deben seguir funcionando durante toda la transición (el token vive en `UserMarketingPreference`).

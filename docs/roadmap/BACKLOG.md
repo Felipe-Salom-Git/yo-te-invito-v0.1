@@ -165,8 +165,22 @@ M2.1 (libro de consentimientos, servicios internos sin integrar) está **CERRADA
 | # | Pendiente | Fuente |
 |---|---|---|
 | O-1 | **QA de integración de M2.1 en VPS staging:** aplicar `20261202150000_commercial_consent_ledger` con `migrate deploy` (CHECK, triggers, `sha256` en CHECK y FK compuestas nunca se ejecutaron), concurrencia real y consultas de integridad. Bloqueante: A1 | `audits/M2_1_QA_STAGING_CHECKLIST.md` |
-| O-2 | **M3:** registro público con 18+, «Completá tu perfil» y reconfirmación del consentimiento (texto versionado + `grantConsent`); registrar `ConsentModule` con el primer consumidor | `context/M3_HANDOFF.md` |
+| O-2 | ~~**M3:**~~ (hecho en local; ver P) registro público con 18+, «Completá tu perfil» y reconfirmación del consentimiento (texto versionado + `grantConsent`); registrar `ConsentModule` con el primer consumidor | `context/M3_HANDOFF.md` |
 | O-3 | **M5 — integración con campañas:** escritura doble del libro y de `UserMarketingPreference`, baja por token en el libro, traducción autorizada de bajas heredadas, worker y audiencia sobre `CommercialEligibilityService`. Plan aparte con aprobación expresa; ninguna campaña nueva sin la nueva evaluación | `modules/consent.md` §5 |
 | O-4 | **Doble opt-in operativo:** tabla de tokens (solo hashes), endpoints públicos con rate limit y respuesta uniforme, email de confirmación; baja para contactos sin cuenta, `List-Unsubscribe` y bounces (campañas Email) | `modules/consent.md` §4 |
 | O-5 | **Retención/anonimización (D-MKT-19):** revisión jurídica, procedimiento ADMIN auditado, resolver la «información mínima de la baja» tras anonimizar (H-6) y la comprobación de registros económicos (H-7); sin eliminaciones automáticas hasta aprobar su implementación | `audits/M2_1_CIERRE.md` |
-| O-6 | Decidir si las acciones de ADMIN sobre el libro se duplican en `AuditLog` (H-5) y fijar el texto legal del consentimiento | `audits/M2_1_CIERRE.md` |
+| O-6 | ~~Decidir si las acciones de ADMIN sobre el libro se duplican en `AuditLog` (H-5)~~ (resuelto en M3: `CONSENT_*` en la misma transacción) y fijar el texto legal del consentimiento (pendiente: revisión jurídica) | `audits/M2_1_CIERRE.md` |
+
+## P. Marketing M3 — pendientes tras el cierre local (2026-12-02)
+
+M3 (registro de consumidores, onboarding Google, «Completá tu perfil», consentimiento del titular) está **CERRADA EN DESARROLLO LOCAL — QA DE INTEGRACIÓN PENDIENTE** ([`audits/M3_CIERRE.md`](../audits/M3_CIERRE.md)). Resuelve O-2 y parte de O-6.
+
+| # | Pendiente | Fuente |
+|---|---|---|
+| P-1 | **QA de integración de M3 en VPS staging:** aplicar `20261202160000_m3_consumer_onboarding` (`migrate deploy`); CHECK, triggers y unicidades nunca se ejecutaron; flujo Google real, fragmento de URL y segundo `signIn` en navegador; concurrencia real | `audits/M3_QA_STAGING_CHECKLIST.md` |
+| P-2 | **Revisión jurídica** del texto de consentimiento (preliminar para desarrollo local) y de las políticas de privacidad antes de habilitar el registro con usuarios reales; publicar el texto con `POST /admin/consent/text-versions` | `DECISIONS.md` D-MKT-29 |
+| P-3 | **M4 — CRM y segmentación:** lectura/fichas de contactos con permisos de MARKETING, segmentación y exportación, formularios de Actividades/Rentals (D-ACT-2); panel de gestión de consentimientos | `context/M4_HANDOFF.md` |
+| P-4 | **M5 — campañas sobre el libro:** audiencia y worker sobre `CommercialEligibilityService`; traducción autorizada de bajas heredadas; retirar la sección heredada «Comunicaciones» de `/me/account` (hoy convive con la tarjeta nueva) | `modules/consent.md` §5 |
+| P-5 | Endurecer el registro público: captcha / limitador persistente (hoy en memoria por instancia); `applyRole` sigue tomando `tenantId` del body (preexistente, fuera de M3) | `audits/M3_CIERRE.md` H-3 |
+| P-6 | Barrido de intenciones vencidas (hoy se resuelven al tocarlas) y de tickets de Google vencidos (hoy se limpian al emitir uno nuevo) | `audits/M3_CIERRE.md` |
+| P-7 | Teléfonos anteriores quedan como identidades históricas del contacto (máx. 5); decidir si se retiran al cambiar el teléfono de la cuenta | `modules/contacts.md` |

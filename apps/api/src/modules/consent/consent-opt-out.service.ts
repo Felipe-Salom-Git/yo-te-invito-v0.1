@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { INTENT_RESOLUTION, resolveOpenIntents } from '../consumer-profile/consent-intent.util';
 import { ConsentService } from './consent.service';
+import { ConsentDomainError } from './consent.util';
 
 type Tx = Prisma.TransactionClient;
 
@@ -11,8 +12,11 @@ type Tx = Prisma.TransactionClient;
 export type OptOutSource = 'ACCOUNT_PREFERENCES' | 'UNSUBSCRIBE_TOKEN';
 
 export interface OptOutResult {
-  /** `REVOKED` = a ledger revocation was written; `NOOP` = the ledger had nothing to revoke; `NO_CONTACT` = the account has no contact yet. */
-  ledger: 'REVOKED' | 'NOOP' | 'NO_CONTACT';
+  /**
+   * `REVOKED` = a ledger revocation was written; `NOOP` = the ledger had nothing to revoke; `NO_CONTACT` = the account has no contact yet;
+   * `LEDGER_UNAVAILABLE` = the ledger could not take the event (e.g. a deleted contact): the opt-out was honoured anyway.
+   */
+  ledger: 'REVOKED' | 'NOOP' | 'NO_CONTACT' | 'LEDGER_UNAVAILABLE';
 }
 
 /**
@@ -55,18 +59,26 @@ export class ConsentOptOutService {
       await this.prisma.$transaction((tx) => inTx(tx));
       return { ledger: 'NO_CONTACT' };
     }
-    const result = await this.consent.revokeConsent(
-      {
-        tenantId: input.tenantId,
-        contactId: contact.id,
-        channel: 'EMAIL',
-        sourceChannel: input.source,
-        requestKey: `optout-${randomUUID()}`,
-        actorType: 'SUBJECT',
-        actorUserId: input.userId,
-      },
-      { tolerateNothingToRevoke: true, afterWrite: (tx) => inTx(tx) },
-    );
-    return { ledger: result.status === 'OK' ? 'REVOKED' : 'NOOP' };
+    try {
+      const result = await this.consent.revokeConsent(
+        {
+          tenantId: input.tenantId,
+          contactId: contact.id,
+          channel: 'EMAIL',
+          sourceChannel: input.source,
+          requestKey: `optout-${randomUUID()}`,
+          actorType: 'SUBJECT',
+          actorUserId: input.userId,
+        },
+        { tolerateNothingToRevoke: true, afterWrite: (tx) => inTx(tx) },
+      );
+      return { ledger: result.status === 'OK' ? 'REVOKED' : 'NOOP' };
+    } catch (error) {
+      // An opt-out must NEVER fail because the ledger cannot take the event (deleted contact, missing identity, exhausted retries):
+      // the legacy opt-out and the intent invalidation still happen (the failed ledger attempt was rolled back as a whole).
+      if (!(error instanceof ConsentDomainError)) throw error;
+      await this.prisma.$transaction((tx) => inTx(tx));
+      return { ledger: 'LEDGER_UNAVAILABLE' };
+    }
   }
 }

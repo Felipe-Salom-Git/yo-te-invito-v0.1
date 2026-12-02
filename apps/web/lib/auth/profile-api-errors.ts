@@ -10,7 +10,7 @@ export function profileErrorsFromApi(err: unknown): ProfileFieldErrors | null {
   if (!(err instanceof ApiClientError)) return null;
   const body = err.body && typeof err.body === 'object' ? (err.body as Record<string, unknown>) : null;
   if (body?.code !== 'PROFILE_INVALID') return null;
-  const fields = (body.details as { fields?: Array<{ field?: string; message?: string }> } | undefined)?.fields;
+  const fields = body.details as Array<{ field?: string; message?: string }> | null | undefined;
   if (!Array.isArray(fields)) return null;
   const out: ProfileFieldErrors = {};
   for (const f of fields) {

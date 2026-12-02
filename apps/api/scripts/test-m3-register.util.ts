@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { authRegisterRequestSchema, googleOnboardingCompleteRequestSchema } from '@yo-te-invito/shared';
 import { validateConsumerProfile } from '@yo-te-invito/shared/consumer-profile';
 import { AuthService } from '../src/auth/auth.service';
+import { AllExceptionsFilter } from '../src/common/filters/all-exceptions.filter';
 import { GoogleOnboardingService, hashOnboardingTicket } from '../src/auth/auth-google-onboarding.service';
 import { ConsentTextService } from '../src/modules/consent/consent-text.service';
 import { createContactsFakePrisma } from './contacts-fake-prisma.util';
@@ -34,8 +35,8 @@ async function detailsOf(fn: () => Promise<unknown>): Promise<Array<{ field: str
     await fn();
     return [];
   } catch (e) {
-    const r = (e as { getResponse?: () => unknown }).getResponse?.() as { details?: { fields?: Array<{ field: string; code: string }> } };
-    return r?.details?.fields ?? [];
+    const r = (e as { getResponse?: () => unknown }).getResponse?.() as { details?: Array<{ field: string; code: string }> };
+    return Array.isArray(r?.details) ? r.details : [];
   }
 }
 
@@ -188,11 +189,31 @@ async function main() {
     assert(unknown.commercialConsentIntent === 'NOT_RECORDED', 'intent: an unknown text version never creates an intent');
   }
 
+  // ---- the real global filter keeps the field errors (a non-array `details` would be dropped)
+  {
+    const s = build();
+    let sent: Record<string, unknown> = {};
+    const host = {
+      switchToHttp: () => ({
+        getResponse: () => ({ status: () => ({ json: (b: Record<string, unknown>) => void (sent = b) }) }),
+        getRequest: () => ({ url: '/auth/register' }),
+      }),
+    };
+    try {
+      await s.auth.register(body({ email: 'f@example.com', dateOfBirth: '2012-01-01', phone: '12' }) as never, { ipAddress: '1.2.3.4' });
+    } catch (e) {
+      new AllExceptionsFilter().catch(e, host as never);
+    }
+    const details = sent.details as Array<{ field: string; code: string; message: string }>;
+    assert(sent.statusCode === 400 && sent.code === 'PROFILE_INVALID' && Array.isArray(details), 'filter: the HTTP answer is 400 PROFILE_INVALID with an array of field errors');
+    assert(details.some((d) => d.field === 'dateOfBirth' && d.code === 'UNDER_MIN_AGE' && d.message.includes('18')) && details.some((d) => d.field === 'phone'), 'filter: the field errors reach the client with clear messages');
+  }
+
   // ============================================================ E. Anti-abuse
   {
     const s = build();
     let last = 'NO_ERROR';
-    for (let i = 0; i < 11; i += 1) last = await codeOf(() => s.auth.register(body({ email: `u${i}@example.com`, dateOfBirth: '2012-01-01' }) as never, { ipAddress: '9.9.9.9' }));
+    for (let i = 0; i < 31; i += 1) last = await codeOf(() => s.auth.register(body({ email: `u${i}@example.com`, dateOfBirth: '2012-01-01' }) as never, { ipAddress: '9.9.9.9' }));
     assert(last === 'TOO_MANY_REQUESTS', 'abuse: registration is rate limited per IP (even failed attempts count)');
     const s2 = build();
     let e = 'NO_ERROR';

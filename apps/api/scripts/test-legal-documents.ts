@@ -250,6 +250,10 @@ async function main() {
       lastName: 'LegalRBAC',
       tenantId: TENANT_ID,
       profileType: 'USER',
+      // M3 (D-MKT-25): consumer sign-up requires phone, city and an adult birth date.
+      phone: '+5491123456789',
+      city: 'Bariloche',
+      dateOfBirth: '1990-05-10',
     }),
   });
   if (!registerRes.ok) fail(`register for RBAC → ${registerRes.status}`);

@@ -1,5 +1,7 @@
 # Handoff autosuficiente — M3 (Registro y «Completá tu perfil») y siguientes
 
+> **SUPERADO (2026-12-02):** M3 se ejecutó en desarrollo local; el handoff vigente es [`M4_HANDOFF.md`](./M4_HANDOFF.md). Este archivo se conserva como contexto histórico.
+
 Para abrir una conversación nueva sin el contexto de M2.1. **M3 NO se inició** y requiere aprobación expresa. Estado: M2.1 **cerrada en desarrollo local, QA de integración pendiente** ([`../audits/M2_1_CIERRE.md`](../audits/M2_1_CIERRE.md)). Etiquetas: **[código]** verificado en el repositorio · **[NV]** no verificado/no ejecutado.
 
 ## 1. Dónde estás

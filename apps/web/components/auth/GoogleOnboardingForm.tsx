@@ -119,8 +119,7 @@ export function GoogleOnboardingForm() {
           ? (err.body as Record<string, unknown>)
           : null;
       if (body?.code === 'PROFILE_INVALID') {
-        const fields =
-          (body.details as { fields?: Array<{ field: Fields; message: string }> } | undefined)?.fields ?? [];
+        const fields = Array.isArray(body.details) ? (body.details as Array<{ field: Fields; message: string }>) : [];
         setErrors(Object.fromEntries(fields.map((f) => [f.field, f.message])));
       } else if (body?.code === 'ONBOARDING_TICKET_INVALID') {
         setExpired(true);

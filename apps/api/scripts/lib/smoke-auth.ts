@@ -155,6 +155,10 @@ async function attemptRegisterSmokeUser(prefix: string): Promise<
         lastName: prefix,
         tenantId: TENANT,
         profileType: 'USER',
+        // M3 (D-MKT-25): consumer sign-up requires phone, city and an adult birth date.
+        phone: '+5491123456789',
+        city: 'Bariloche',
+        dateOfBirth: '1990-05-10',
       }),
     });
     const text = await res.text();

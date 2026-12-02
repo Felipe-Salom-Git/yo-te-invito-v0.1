@@ -68,7 +68,7 @@ export type RegisterRequestMeta = {
 };
 
 const DEFAULT_TENANT_ID = AUTH_DEFAULT_TENANT_ID;
-const REGISTER_IP_MAX = 10;
+const REGISTER_IP_MAX = 30;
 const REGISTER_EMAIL_MAX = 5;
 const REGISTER_WINDOW_MS = 60 * 60_000;
 const LOGIN_IP_MAX = 60;
