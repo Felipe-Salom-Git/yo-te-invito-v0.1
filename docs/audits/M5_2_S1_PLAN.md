@@ -1,0 +1,38 @@
+# M5.2-S1 — Plan definitivo: captación y contactos externos
+
+Fecha: 2026-12-02 · Rama `staging` (local; **sin push, deploy, aplicación de migraciones, envíos reales ni producción**). Decisiones: `DECISIONS.md` D-MKT-55…63. Handoff de partida: [`M5_2_HANDOFF`](../context/M5_2_HANDOFF.md). Etiquetas: **PASS** · **NO EJECUTADO** (PostgreSQL/Redis/BullMQ/SMTP/HTTP/navegador) · **NV**.
+
+## 1. Alcance
+- **M5.2:** carga manual, edición controlada, importaciones CSV/XLSX, procedencia y evidencias, historial, doble opt-in, página pública mínima, elegibilidad, vinculación posterior y portal de captación.
+- **M5.3 (no se inicia automáticamente):** objetivos en la interfaz, segmentación avanzada, audiencias mixtas, campañas de captación, indicadores y cierre. El **campo** `objective` y su contrato backend sí entran en la migración de M5.2.
+- Fuera: WhatsApp, formularios de Actividades/Rentals, exportaciones, tracking, atribución (M7), backfill, eliminaciones automáticas.
+
+## 2. Dependencias aprobadas (D1) — verificadas en el registro de npm el 2026-12-02
+| Paquete | Versión fijada | Licencia | Transitivas | Nota |
+|---|---|---|---|---|
+| `csv-parse` | **7.0.3** (latest, 2026-09-25) | MIT | ninguna | Parser por streams/sync; build CJS (`exports.require`) |
+| `read-excel-file` | **9.3.17** (2026-11-13; la última, 9.3.20, tiene 13 días, se evita) | MIT | `fflate 0.8.3`, `saxen 11.2.0`, `unzipper-esm 0.13.3` (→ `graceful-fs`, `node-int64`), `worker-f 0.1.25` | Solo lee **valores** (no evalúa fórmulas); entrada `read-excel-file/node` con build `require`; Node ≥ 18 |
+`npm audit` en un directorio aislado (instalación con `--ignore-scripts`): **0 vulnerabilidades**. Compatibilidad con el stack (Node 22, `module: commonjs`): se confirma con el build de la API en S2. La inspección del zip (entradas, tamaño descomprimido) la hace código propio **antes** de entregar el buffer a la librería.
+
+## 3. Schema definitivo (una sola migración aditiva `20261203100000_marketing_external_contacts`, la octava, sin aplicar)
+**Enums nuevos:** `ContactAcquisitionSource` (`WEB_FORM`, `EVENT_REGISTRATION`, `IN_PERSON`, `PARTNER_REFERRAL`, `PREVIOUS_CUSTOMER`, `SOCIAL_MEDIA`, `PUBLIC_SIGNUP`, `OTHER`) · `ContactCaptureBasis` (`SUBJECT_REQUEST`, `PRIOR_REQUEST_EVIDENCED`, `NO_COMMUNICATION_BASIS`) · `ContactEvidenceKind` (`SIGNUP_FORM_RECORD`, `EVENT_REGISTRATION_RECORD`, `WRITTEN_REQUEST_RECORD`, `IN_PERSON_REQUEST_RECORD`) · `ContactImportFormat` (`CSV`, `XLSX`) · `ContactImportStatus` (`PROCESSING`, `COMPLETED`, `PARTIAL`, `FAILED`) · `ContactEvidenceReviewStatus` (`NOT_REQUIRED`, `PENDING`, `APPROVED`, `REJECTED`) · `ConfirmationRequestStatus` (`PENDING`, `CONFIRMED`, `EXPIRED`, `INVALIDATED`) · `ConfirmationRequestOrigin` (`PUBLIC_SIGNUP`, `APPROVED_IMPORT`) · `MarketingCampaignObjective` (6 valores aprobados).
+**Valores nuevos:** `ContactDataTrust.SUBJECT_DECLARED`; `AuditAction`: `MARKETING_CONTACT_CREATED`, `MARKETING_CONTACT_UPDATED`, `MARKETING_CONTACT_IDENTITY_CHANGED`, `MARKETING_IMPORT_VALIDATED`, `MARKETING_IMPORT_COMPLETED`, `MARKETING_IMPORT_EVIDENCE_REVIEWED`, `MARKETING_CONFIRMATION_REQUESTED`, `CONSENT_DOUBLE_OPT_IN_CONFIRMED`.
+**`ContactInteraction`** (+ columnas nullable): `declaredSource`, `captureBasis`, `evidenceKind`. Procedencia por evento, append-only. Los canales/kinds nuevos son texto (regex existente), sin migración: `MARKETING_MANUAL`, `MARKETING_IMPORT`, `PUBLIC_SIGNUP`.
+**`ContactImport`:** `id`, `tenantId`, `createdByUserId` (sin FK; instantánea `createdByRole`/`createdByName`), `format`, `formatVersion`, `fileSha256`, `confirmKey` (**único por tenant**: sha-256 de tenant + actor + hash del archivo + mapeo + fuente + base + evidencia + opciones + versión de formato), `columnMapping` (JSON: campo → índice), `declaredSource`, `captureBasis`, `evidenceKind?`, `evidenceRef?` (código estructurado `[A-Za-z0-9._:-]{1,64}`), `evidenceDate?`, `evidenceReviewStatus`, `reviewedByUserId?/Role?`, `reviewedAt?`, `reviewReasonCode?`, `status`, `totalRows`, contadores (`createdCount`, `matchedCount`, `duplicateInFileCount`, `invalidCount`, `conflictCount`, `suppressedCount`, `skippedCount`), `processedRows`, `issues` (JSON ≤ 500 `{row, field, code}`; **sin valores**), `startedAt`, `lastProgressAt`, `finishedAt?`, `createdAt`. Índices `(tenantId, createdAt)`, `(tenantId, createdByUserId)`, `(tenantId, evidenceReviewStatus)`.
+**`ContactConfirmationRequest`:** `id`, `tenantId`, `contactId`, `identityId`, `identityType` (EMAIL), `channel`, `purpose`, `textVersionId` (FK compuesta con tenant/canal/finalidad), `origin`, `importId?`, `requestedByUserId?/Role?`, `status`, `tokenHash` (único; sha-256 de 32 bytes CSPRNG), `activeKey` (único, solo `PENDING`), `expiresAt` (≤ 48 h), `emailQueuedAt?`, `consentEventId?`, `resolutionCode?`, `createdAt`, `resolvedAt?`. FK compuestas a `Contact` y `ContactIdentity`. Índices `(tenantId, contactId)`, `(status, expiresAt)`, `(identityId, createdAt)`.
+**`MarketingCampaign.objective`** nullable (`NULL` = sin clasificar; no se inventan históricas) + índice `(tenantId, objective)`; no forma parte del contenido congelado.
+**CHECK/triggers (solo SQL):** formato hex de hashes; contadores ≥ 0 y estado↔`finishedAt`; evidencia obligatoria con `PRIOR_REQUEST_EVIDENCED` (y revisión ≠ `NOT_REQUIRED`); `activeKey` ⇔ `PENDING`; `expiresAt` ≤ creación + 48 h; `origin=APPROVED_IMPORT` ⇒ `importId`. Triggers: (1) `ContactImport`: procedencia y evidencia inmutables y revisión de una sola vía; (2) `ContactConfirmationRequest`: estados terminales y `tokenHash`/`expiresAt` inmutables. Ninguno se ha ejecutado en PostgreSQL.
+
+## 4. Decisiones técnicas tomadas sin aprobación específica (D-MKT-55…63)
+Resumidas en `DECISIONS.md`. Las más relevantes: no se recoge fecha de nacimiento en la carga ni en la importación (la aporta el titular al confirmar); el nombre se guarda en `fullName` (el contrato no tiene `lastName`); la plantilla vacía es CSV (no hay librería de escritura de XLSX); MARKETING ejecuta las solicitudes de confirmación y ADMIN solo aprueba la evidencia y consulta; una **baja voluntaria** previa no impide una nueva suscripción pública explícita (nunca automática), una **supresión** sí; el token de confirmación viaja en el trabajo de la cola transaccional (precedente de los correos de verificación) y nunca en logs.
+
+## 5. Plan por slice
+| Slice | Contenido | Validación |
+|---|---|---|
+| S2 | Dependencias, schema+migración, contratos, objetivo (backend), carga manual, edición y cambio de identidad controlados, importación (validar/confirmar), historial, evidencia (ADMIN), auditoría, limitadores | Pruebas unitarias con Prisma en memoria, estáticas, builds, `prisma validate` |
+| S3 | `ConfirmationRequestService`, `confirmDoubleOptIn`, endpoints públicos, página `/suscribirme` y `/confirmar-suscripcion`, correo transaccional fijo, interruptores y presupuestos en cero, equivalencia de elegibilidad, vinculación posterior | Ídem + matrices de equivalencia |
+| S4 | Portal: «Nuevo contacto», corrección, asistente de importación, historial, evidencia (ADMIN), solicitudes | Lógica pura y escaneo estático (navegador NO EJECUTADO) |
+| S5 | Auditorías (importación, privacidad, consentimiento, permisos, endpoints públicos), regresión M1–M5.1, builds, QA checklist, cierre y handoff M5.3 | Todo lo anterior |
+
+## 6. Riesgos y no verificables
+CHECK/triggers/bloqueos, Lua/Redis, BullMQ, SMTP, HTTP y navegador: **NO EJECUTADO**. Revisión jurídica: bloqueante antes de datos reales. Los límites de memoria del parseo XLSX se acotan por tamaño (2 MB), entradas y tamaño descomprimido del zip, pero no se midieron con archivos reales.

@@ -270,7 +270,12 @@ async function main() {
     const audience = readFileSync(join(root, 'modules', 'admin-campaigns', 'campaign-audience.service.ts'), 'utf8');
     const queue = readFileSync(join(root, 'modules', 'admin-campaigns', 'campaign-email-queue.service.ts'), 'utf8');
     const prefs = readFileSync(join(root, 'modules', 'marketing-preferences', 'marketing-preferences.service.ts'), 'utf8');
-    assert(/userMarketingPreference/.test(audience) && /userMarketingPreference/.test(queue) && /userMarketingPreference/.test(prefs), 'audience, worker and preferences still run on UserMarketingPreference');
+    // D-MKT-54 (M5.1): the legacy worker was retired and no longer reads preferences nor reaches the mail provider; only the
+    // read-only legacy audience history and the preferences service keep using UserMarketingPreference.
+    assert(/userMarketingPreference/.test(audience) && /userMarketingPreference/.test(prefs), 'the legacy audience history and preferences still run on UserMarketingPreference');
+    assert(!/userMarketingPreference/.test(queue), 'the retired legacy worker no longer reads UserMarketingPreference');
+    assert(!/EmailService|sendEmail|nodemailer/.test(queue), 'the retired legacy worker has no path to the mail provider');
+    assert(/LEGACY_ENGINE_RETIRED|legacyEngineRetired|LEGACY_ENGINE_DISABLED_REASON/.test(queue) && /status:\s*'SKIPPED'/.test(queue), 'the retired legacy worker only marks pending deliveries as SKIPPED');
     assert(!/commercialConsent|Eligibility/.test(audience + queue + prefs), 'audience, worker and preferences do not reference the ledger');
     const retentionSrc = readFileSync(join(root, 'modules', 'consent', 'contact-retention.service.ts'), 'utf8');
     const eligSrc = readFileSync(join(root, 'modules', 'consent', 'commercial-eligibility.service.ts'), 'utf8');
