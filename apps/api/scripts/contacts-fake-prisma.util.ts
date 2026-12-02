@@ -6,14 +6,18 @@
  *  - `SELECT … FOR UPDATE` row locks (`$queryRaw`), released at commit/rollback;
  *  - the SQL CHECK constraints and composite tenant FKs of migration 20261202140000_contact_base, re-implemented here;
  *  - seeded scheduling jitter at every operation, to explore interleavings.
- * It does NOT prove the real SQL: that is the M2 integration QA (NO EJECUTADO).
+ * M2.1 adds the consent ledger tables: the CHECK constraints, the composite FKs, the insert trigger (tenant of the users,
+ * ADMIN actor, monotonic streamSeq, no GRANTED under a suppression) and the append-only guard of migration
+ * 20261202150000_commercial_consent_ledger are re-implemented here.
+ * It does NOT prove the real SQL: that is the integration QA (NO EJECUTADO).
  */
+import { createHash } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 
 type Row = Record<string, any>;
-type Table = 'tenant' | 'user' | 'marketingStaffAccount' | 'scannerAccount' | 'contact' | 'contactIdentity' | 'contactInteraction';
+export type Table = 'tenant' | 'user' | 'marketingStaffAccount' | 'scannerAccount' | 'contact' | 'contactIdentity' | 'contactInteraction' | 'consentTextVersion' | 'commercialConsentEvent' | 'userMarketingPreference';
 
-const TABLES: Table[] = ['tenant', 'user', 'marketingStaffAccount', 'scannerAccount', 'contact', 'contactIdentity', 'contactInteraction'];
+const TABLES: Table[] = ['tenant', 'user', 'marketingStaffAccount', 'scannerAccount', 'contact', 'contactIdentity', 'contactInteraction', 'consentTextVersion', 'commercialConsentEvent', 'userMarketingPreference'];
 
 function matchValue(actual: unknown, cond: unknown): boolean {
   if (cond !== null && typeof cond === 'object' && !(cond instanceof Date)) {
@@ -55,6 +59,11 @@ function uniqueKeys(table: Table, r: Row): Array<[string, string[]]> {
     add('value', ['contactId', 'type', 'valueNormalized']);
   }
   if (table === 'contactInteraction') add('request', ['tenantId', 'sourceChannel', 'requestKey']);
+  if (table === 'consentTextVersion') add('version', ['tenantId', 'channel', 'purpose', 'version']);
+  if (table === 'commercialConsentEvent') {
+    add('request', ['tenantId', 'sourceChannel', 'requestKey']);
+    add('stream', ['tenantId', 'contactId', 'channel', 'streamSeq']);
+  }
   return out;
 }
 
@@ -94,11 +103,47 @@ function checkRow(table: Table, r: Row) {
     }
     if (r.anonymizedAt !== null && r.retiredAt === null) fail('ContactIdentity_anonymized_check');
   }
+  checkConsent(table, r);
   if (table === 'contactInteraction') {
     const code = /^[A-Z][A-Z0-9_]{1,63}$/;
     if (r.requestKey.length < 8 || r.requestKey.length > 128) fail('ContactInteraction_structured_check');
     if (!code.test(r.kind) || !code.test(r.sourceChannel) || !code.test(r.outcome)) fail('ContactInteraction_structured_check');
     if (r.appliedFields.length > 16 || r.ignoredFields.length > 16) fail('ContactInteraction_structured_check');
+  }
+}
+
+const CODE = /^[A-Z][A-Z0-9_]{1,63}$/;
+
+function checkConsent(table: Table, r: Row) {
+  const fail = (name: string): never => {
+    throw new Error(`CHECK violation: ${name}`);
+  };
+  if (table === 'consentTextVersion') {
+    const hash = createHash('sha256').update(String(r.text), 'utf8').digest('hex');
+    if (!(r.version >= 1 && r.text.trim() !== '' && r.text.length <= 4000 && CODE.test(r.purpose) && r.contentHash === hash)) {
+      fail('ConsentTextVersion_content_check');
+    }
+  }
+  if (table === 'commercialConsentEvent') {
+    const ok = (c: boolean, name: string) => c || fail(name);
+    const s = 'CommercialConsentEvent_structured_check';
+    ok(CODE.test(r.purpose) && CODE.test(r.sourceChannel) && (r.reasonCode === null || CODE.test(r.reasonCode)), s);
+    ok(r.subjectProof === null || ['ACCOUNT_SESSION', 'DOUBLE_OPT_IN'].includes(r.subjectProof), s);
+    ok(r.requestKey.length >= 8 && r.requestKey.length <= 128 && /^[0-9a-f]{64}$/.test(r.payloadHash) && r.streamSeq >= 1, s);
+    ok(
+      (r.channel === 'EMAIL' && r.identityType === 'EMAIL') || (r.channel === 'WHATSAPP' && r.identityType === 'PHONE'),
+      'CommercialConsentEvent_channel_identity_check',
+    );
+    const n = 'CommercialConsentEvent_actor_rules_check';
+    ok(!['REQUESTED', 'GRANTED'].includes(r.action) || r.actorType === 'SUBJECT', n);
+    ok((r.action === 'GRANTED') === (r.subjectProof !== null), n);
+    ok(r.subjectProof !== 'ACCOUNT_SESSION' || (r.userId ?? null) === (r.actorUserId ?? null), n);
+    ok(r.action !== 'REVOKED' || ['SUBJECT', 'ADMIN'].includes(r.actorType), n);
+    ok(r.action !== 'SUPPRESSION_LIFTED' || r.actorType === 'ADMIN', n);
+    ok(r.actorType !== 'SYSTEM' || (r.actorUserId ?? null) === null, n);
+    ok(['REQUESTED', 'GRANTED'].includes(r.action) === (r.textVersionId !== null), n);
+    ok(!['SUPPRESSED', 'SUPPRESSION_LIFTED'].includes(r.action) || r.reasonCode !== null, n);
+    ok(r.anonymizedAt === null || ((r.userId ?? null) === null && (r.actorUserId ?? null) === null), n);
   }
 }
 
@@ -117,6 +162,15 @@ const DEFAULTS: Record<string, () => Row> = {
   contactIdentity: () => ({
     emailUniqueKey: null, primaryKey: null, isPrimary: false, verifiedAt: null, verifiedVia: null,
     retiredAt: null, anonymizedAt: null, firstSeenAt: new Date(), lastSeenAt: new Date(),
+  }),
+  consentTextVersion: () => ({ activeFrom: new Date() }),
+  userMarketingPreference: () => ({
+    emailOptIn: false, emailOptInAt: null, emailOptOutAt: null, emailUnsubscribeToken: null,
+    whatsappOptIn: false, whatsappOptInAt: null, whatsappOptOutAt: null, source: 'ACCOUNT',
+  }),
+  commercialConsentEvent: () => ({
+    actorUserId: null, userId: null, subjectProof: null, reasonCode: null, sourceEntityType: null, sourceEntityId: null,
+    textVersionId: null, occurredAt: new Date(), anonymizedAt: null,
   }),
   contactInteraction: () => ({
     sourceEntityType: null, sourceEntityId: null, appliedFields: [], ignoredFields: [], payloadHash: null,
@@ -210,6 +264,76 @@ export function createContactsFakePrisma(options: FakeOptions = {}) {
       if (!c || c.tenantId !== r.tenantId) throw new Error(`FK violation: ${table} -> Contact (contactId, tenantId)`);
     }
     if (table === 'contact' && !ctx.find('tenant', r.tenantId)) throw new Error('FK violation: Contact -> Tenant');
+    if (table === 'consentTextVersion' && !ctx.find('tenant', r.tenantId)) throw new Error('FK violation: ConsentTextVersion -> Tenant');
+    if (table === 'commercialConsentEvent') {
+      const c = ctx.find('contact', r.contactId);
+      if (!c || c.tenantId !== r.tenantId) throw new Error('FK violation: event -> Contact (contactId, tenantId)');
+      const i = ctx.find('contactIdentity', r.identityId);
+      if (!i || i.contactId !== r.contactId || i.tenantId !== r.tenantId || i.type !== r.identityType) {
+        throw new Error('FK violation: event -> ContactIdentity (id, contactId, tenantId, type)');
+      }
+      if (r.textVersionId !== null) {
+        const v = ctx.find('consentTextVersion', r.textVersionId);
+        if (!v || v.tenantId !== r.tenantId || v.channel !== r.channel || v.purpose !== r.purpose) {
+          throw new Error('FK violation: event -> ConsentTextVersion');
+        }
+      }
+    }
+  }
+
+  /** BEFORE INSERT trigger of the ledger (commercial_consent_event_before_insert). */
+  function insertTrigger(ctx: Ctx, table: Table, r: Row) {
+    if (table !== 'commercialConsentEvent') return;
+    const fail = (m: string): never => {
+      throw new Error(`TRIGGER violation: ${m}`);
+    };
+    const sameTenantUser = (id: string | null) =>
+      id === null ? true : ctx.view('user').some((u) => u.id === id && u.tenantId === r.tenantId);
+    if (!sameTenantUser(r.userId ?? null)) fail('userId must belong to the tenant');
+    if (!sameTenantUser(r.actorUserId ?? null)) fail('actorUserId must belong to the tenant');
+    if (r.actorType === 'ADMIN') {
+      const admin = r.actorUserId && ctx.view('user').find((u) => u.id === r.actorUserId && u.tenantId === r.tenantId && u.role === 'ADMIN');
+      if (!admin) fail('An ADMIN actor must be an ADMIN user of the tenant');
+    }
+    if (r.subjectProof === 'ACCOUNT_SESSION') {
+      const user =
+        r.userId && r.actorUserId &&
+        ctx.view('user').find((u) => u.id === r.userId && u.tenantId === r.tenantId && !['MARKETING', 'SCANNER'].includes(u.role));
+      if (!user) fail('ACCOUNT_SESSION proof needs a consumer account of the tenant');
+    }
+    const stream = ctx
+      .view('commercialConsentEvent')
+      .filter((e) => e.tenantId === r.tenantId && e.contactId === r.contactId && e.channel === r.channel);
+    const last = stream.reduce((m, e) => Math.max(m, e.streamSeq), 0);
+    if (stream.length > 0 && r.streamSeq <= last) fail('streamSeq must be greater than the last one of the stream');
+    if (r.action === 'GRANTED') {
+      const inForce = stream.some(
+        (s) => s.action === 'SUPPRESSED' && !stream.some((l) => l.action === 'SUPPRESSION_LIFTED' && l.streamSeq > s.streamSeq),
+      );
+      if (inForce) fail('GRANTED cannot be recorded while a suppression is in force');
+    }
+  }
+
+  /** BEFORE UPDATE/DELETE triggers: text versions are immutable; the ledger only admits authorized anonymization. */
+  function updateGuard(table: Table, before: Row, after: Row) {
+    if (table === 'consentTextVersion') throw new Error('TRIGGER violation: ConsentTextVersion is immutable (UPDATE not allowed)');
+    if (table !== 'commercialConsentEvent') return;
+    const strip = (r: Row) => {
+      const { anonymizedAt, userId, actorUserId, ...rest } = r;
+      void anonymizedAt;
+      void userId;
+      void actorUserId;
+      return JSON.stringify(rest);
+    };
+    const changed = (a: unknown, b: unknown) => (a ?? null) !== (b ?? null);
+    if (
+      strip(before) !== strip(after) ||
+      (before.anonymizedAt !== null && changed(after.anonymizedAt, before.anonymizedAt)) ||
+      (after.userId !== null && changed(after.userId, before.userId)) ||
+      (after.actorUserId !== null && changed(after.actorUserId, before.actorUserId))
+    ) {
+      throw new Error('TRIGGER violation: CommercialConsentEvent is append-only (only anonymization is allowed)');
+    }
   }
 
   function model(ctx: Ctx, table: Table) {
@@ -234,6 +358,7 @@ export function createContactsFakePrisma(options: FakeOptions = {}) {
         row.updatedAt = new Date();
         fkCheck(ctx, table, row);
         checkRow(table, row);
+        insertTrigger(ctx, table, row);
         await ctx.claim(table, row);
         (ctx.writes.get(table) as Map<string, Row | null>).set(row.id, row);
         return clone(row);
@@ -242,12 +367,20 @@ export function createContactsFakePrisma(options: FakeOptions = {}) {
         await jitter();
         const current = ctx.find(table, where.id);
         if (!current) throw new Error(`update: ${table} ${where.id} not found`);
-        const next: Row = { ...current, ...data, updatedAt: new Date() };
+        const next: Row = { ...current, ...data, updatedAt: current.updatedAt };
+        updateGuard(table, current, next);
+        next.updatedAt = new Date();
         fkCheck(ctx, table, next);
         checkRow(table, next);
         await ctx.claim(table, next, current.id);
         (ctx.writes.get(table) as Map<string, Row | null>).set(next.id, next);
         return clone(next);
+      },
+      delete: async () => {
+        if (table === 'consentTextVersion' || table === 'commercialConsentEvent') {
+          throw new Error(`TRIGGER violation: ${table} is append-only (DELETE not allowed)`);
+        }
+        throw new Error('fake prisma: delete not supported');
       },
     };
   }
@@ -285,7 +418,7 @@ export function createContactsFakePrisma(options: FakeOptions = {}) {
   };
   // Non-transactional calls autocommit.
   for (const t of TABLES) {
-    for (const op of ['create', 'update'] as const) {
+    for (const op of ['create', 'update', 'delete'] as const) {
       const direct = prisma[t][op];
       prisma[t][op] = async (args: Row) => {
         const ctx = new Ctx();

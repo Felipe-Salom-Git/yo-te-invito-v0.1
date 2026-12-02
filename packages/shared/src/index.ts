@@ -149,3 +149,4 @@ export * from './schemas/public-image-upload';
 export * from './user-preferences.util';
 export * from './app-update';
 export * from './contacts';
+export * from './consent';
