@@ -13,9 +13,10 @@ import {
   type ReferrerProfileApplyInput,
 } from '@yo-te-invito/shared';
 import { ProfilesService } from './profiles.service';
+import { NotStaffAccountGuard } from '../../common/guards/not-staff-account.guard';
 
 @Controller('profiles')
-@UseGuards(JwtOrDevAuthGuard)
+@UseGuards(JwtOrDevAuthGuard, NotStaffAccountGuard)
 export class ProfilesController {
   constructor(private readonly profiles: ProfilesService) {}
 

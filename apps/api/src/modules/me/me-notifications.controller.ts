@@ -2,9 +2,10 @@ import { Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { JwtOrDevAuthGuard } from '../../auth/jwt-or-dev-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { UserNotificationsService } from '../notifications/user-notifications.service';
+import { NotStaffAccountGuard } from '../../common/guards/not-staff-account.guard';
 
 @Controller('me/notifications')
-@UseGuards(JwtOrDevAuthGuard)
+@UseGuards(JwtOrDevAuthGuard, NotStaffAccountGuard)
 export class MeNotificationsController {
   constructor(private readonly notifications: UserNotificationsService) {}
 

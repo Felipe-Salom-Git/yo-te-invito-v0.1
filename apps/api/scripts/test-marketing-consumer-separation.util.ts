@@ -1,0 +1,219 @@
+/**
+ * M1-S3 — UNIT tests (mocks; no PostgreSQL, no HTTP, no network) for the staff/consumer separation (D-MKT-8).
+ * Pruebas UNITARIAS (mocks) de la separación entre cuentas de staff y de consumidor.
+ *
+ * Covers: NotStaffAccountGuard behaviour over every role, completeness of its application to consumer
+ * controllers, `POST /public/orders` buyer identity (no impersonation, no staff purchases, guests preserved),
+ * applyRole, transfer recipients, profile applications.
+ * NOT covered here: Google sign-in behaviour (needs Google token verification / network) → static check only.
+ *
+ * Run: pnpm --filter api run test:marketing-consumer-separation
+ */
+import 'reflect-metadata';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import type { ExecutionContext } from '@nestjs/common';
+import { Role } from '@yo-te-invito/shared';
+import { AuthService } from '../src/auth/auth.service';
+import { NotStaffAccountGuard } from '../src/common/guards/not-staff-account.guard';
+import { TicketTransferOfferService } from '../src/modules/me/ticket-transfer-offer.service';
+import { PublicOrdersService } from '../src/public/public-orders.service';
+import { PublicOrdersController } from '../src/public/public-orders.controller';
+import { OptionalJwtOrDevAuthGuard } from '../src/auth/optional-jwt-or-dev-auth.guard';
+import { MeController } from '../src/modules/me/me.controller';
+import { ProfilesController } from '../src/modules/profiles/profiles.controller';
+import { MeReviewsController } from '../src/modules/reviews/me-reviews.controller';
+import { ReviewsController } from '../src/modules/reviews/reviews.controller';
+import { PublicGastroDiscountsController } from '../src/public/public-gastro-discounts.controller';
+import { PublicActivityCouponsController } from '../src/modules/activity-coupons/public-activity-coupons.controller';
+import { MeMarketingPreferencesController } from '../src/modules/marketing-preferences/me-marketing-preferences.controller';
+
+function assert(cond: unknown, msg: string): asserts cond {
+  if (!cond) throw new Error(`FAIL: ${msg}`);
+  console.log(`OK: ${msg}`);
+}
+
+async function rejects(fn: () => Promise<unknown>, ctor: new (...a: never[]) => Error, msg: string) {
+  try {
+    await fn();
+  } catch (e) {
+    assert(e instanceof ctor, `${msg} (got ${(e as Error)?.constructor?.name})`);
+    return;
+  }
+  throw new Error(`FAIL: ${msg} (did not throw)`);
+}
+
+const ctxWith = (user: unknown) =>
+  ({ switchToHttp: () => ({ getRequest: () => ({ user }) }) }) as unknown as ExecutionContext;
+
+function guardsOf(target: object, key?: string): unknown[] {
+  return (Reflect.getMetadata('__guards__', key ? (target as Record<string, object>)[key] : target) as unknown[]) ?? [];
+}
+
+function testGuardBehaviour() {
+  const guard = new NotStaffAccountGuard();
+  for (const role of Object.values(Role)) {
+    if (role === Role.MARKETING) {
+      let denied = false;
+      try { guard.canActivate(ctxWith({ id: 'u', role })); } catch (e) { denied = e instanceof ForbiddenException; }
+      assert(denied, 'NotStaffAccountGuard: MARKETING is denied (403)');
+    } else {
+      assert(guard.canActivate(ctxWith({ id: 'u', role })) === true, `NotStaffAccountGuard: ${role} unaffected (no regression, Scanner behaviour kept)`);
+    }
+  }
+  assert(guard.canActivate(ctxWith(undefined)) === true, 'NotStaffAccountGuard: anonymous visitors pass on public endpoints (auth is enforced by the guard before it)');
+}
+
+function testGuardIsAppliedEverywhere() {
+  // Completeness: every controller file in modules/me except the identity bootstrap controller.
+  const meDir = path.join(__dirname, '..', 'src', 'modules', 'me');
+  const files = fs.readdirSync(meDir).filter((f) => f.endsWith('.controller.ts'));
+  assert(files.length === 15, `me/* has 15 controllers (found ${files.length}); a new one must be added to this check`);
+  for (const file of files) {
+    const mod = require(path.join(meDir, file)) as Record<string, new () => unknown>;
+    const cls = Object.values(mod).find((v) => typeof v === 'function' && Reflect.getMetadata('path', v) !== undefined);
+    assert(!!cls, `${file}: exports a controller`);
+    if (file === 'me.controller.ts') continue;
+    assert(guardsOf(cls!).includes(NotStaffAccountGuard), `${file}: NotStaffAccountGuard at class level`);
+  }
+  // me.controller.ts: only GET /me (identity/role bootstrap) is open to staff.
+  const proto = MeController.prototype as unknown as Record<string, object>;
+  const handlers = Object.getOwnPropertyNames(proto).filter((n) => n !== 'constructor');
+  for (const name of handlers) {
+    const guarded = (Reflect.getMetadata('__guards__', proto[name]) as unknown[] | undefined)?.some(
+      (g) => g === NotStaffAccountGuard || (g as { name?: string }).name === 'ReferrerRolesGuard',
+    );
+    if (name === 'getMe') assert(!guarded, 'MeController.getMe stays open (identity/role bootstrap for the web)');
+    else assert(guarded, `MeController.${name}: guarded against staff`);
+  }
+  // Other consumer entry points.
+  for (const [label, cls] of [
+    ['ProfilesController (commercial profile applications)', ProfilesController],
+    ['MeReviewsController', MeReviewsController],
+    ['MeMarketingPreferencesController', MeMarketingPreferencesController],
+  ] as const) {
+    assert(guardsOf(cls).includes(NotStaffAccountGuard), `${label}: guarded at class level`);
+  }
+  for (const [label, cls, key] of [
+    ['gastro discount claim', PublicGastroDiscountsController, 'claim'],
+    ['activity coupon claim', PublicActivityCouponsController, 'claim'],
+    ['legacy event review', ReviewsController, 'create'],
+  ] as const) {
+    const g = guardsOf(cls.prototype, key);
+    assert(g.includes(OptionalJwtOrDevAuthGuard) && g.includes(NotStaffAccountGuard), `${label}: optional auth + staff rejection`);
+  }
+}
+
+async function testPublicOrders() {
+  const calls: Array<Record<string, any>> = [];
+  const tx = {
+    user: {
+      findFirst: async (args: Record<string, any>) => {
+        calls.push(args);
+        const w = args.where;
+        if (w.id === 'real-user') return { id: 'real-user', email: 'buyer@yti.test' };
+        if (w.id === 'no-email-staff') return { id: 'no-email-staff', email: null };
+        if (w.email?.equals === 'buyer@yti.test') return { id: 'real-user' };
+        return null;
+      },
+    },
+  };
+  const svc = new PublicOrdersService({} as never, {} as never, {} as never);
+  const resolve = (dto: Record<string, unknown>, actor: Record<string, string> | null) =>
+    (svc as unknown as { resolveOrderBuyerUserId: (...a: unknown[]) => Promise<string | null> })
+      .resolveOrderBuyerUserId(tx, 'tenant-a', dto, actor);
+  const dto = (over: Record<string, unknown> = {}) => ({ buyer: { email: 'Buyer@YTI.test', firstName: 'B', lastName: 'Y' }, ...over });
+
+  // Staff cannot purchase (checked before touching the database).
+  for (const role of [Role.MARKETING, Role.SCANNER]) {
+    await rejects(
+      () => svc.create('tenant-a', dto() as never, { id: 'x', tenantId: 'tenant-a', role }),
+      ForbiddenException,
+      `purchase: ${role} account cannot create orders (403)`,
+    );
+  }
+  // Other roles and guests are NOT blocked by the staff rule (they fail later for lack of an event, i.e. not Forbidden).
+  const svcWithDb = new PublicOrdersService(
+    { $transaction: async (fn: (t: unknown) => Promise<unknown>) => fn({ event: { findFirst: async () => null } }) } as never,
+    {} as never,
+    {} as never,
+  );
+  for (const actor of [null, { id: 'u', tenantId: 'tenant-a', role: Role.USER }, { id: 'a', tenantId: 'tenant-a', role: Role.ADMIN }]) {
+    await rejects(() => svcWithDb.create('tenant-a', dto({ eventId: 'e1', items: [] }) as never, actor), NotFoundException, `purchase: ${actor?.role ?? 'guest'} proceeds past the staff rule (regression check)`);
+  }
+
+  // Impersonation: an anonymous caller cannot pick a user.
+  calls.length = 0;
+  assert((await resolve(dto({ buyerUserId: 'real-user' }), null)) === 'real-user', 'guest with the real email is still linked by email (legit flow preserved)');
+  assert(!calls.some((c) => c.where.id !== undefined), 'anonymous: body buyerUserId is never looked up (cannot impersonate)');
+  calls.length = 0;
+  assert((await resolve(dto({ buyerUserId: 'no-email-staff', buyer: { email: 'other@x.com', firstName: 'A', lastName: 'B' } }), null)) === null, 'anonymous naming a user without email: order stays a guest order (the old hole is closed)');
+  assert(!calls.some((c) => c.where.id !== undefined), 'anonymous: no lookup by the client-supplied id');
+  assert((await resolve(dto({ buyer: { email: 'new@x.com', firstName: 'A', lastName: 'B' } }), null)) === null, 'guest purchase with an unknown email is preserved (null buyer)');
+
+  // Authenticated: identity from the token.
+  const actor = { id: 'real-user', tenantId: 'tenant-a', role: Role.USER };
+  assert((await resolve(dto(), actor)) === 'real-user', 'authenticated: order linked to the token user');
+  assert((await resolve(dto({ buyerUserId: 'real-user' }), actor)) === 'real-user', 'authenticated naming itself is accepted');
+  await rejects(() => resolve(dto({ buyerUserId: 'someone-else' }), actor), BadRequestException, 'authenticated naming ANOTHER user → 400 (no impersonation)');
+  await rejects(() => resolve(dto({ buyer: { email: 'other@x.com', firstName: 'A', lastName: 'B' } }), actor), BadRequestException, 'authenticated with a different buyer email → 400 (existing rule kept)');
+  calls.length = 0;
+  await resolve(dto(), { id: 'real-user', tenantId: 'tenant-other', role: Role.USER });
+  assert(!calls.some((c) => c.where.id !== undefined), 'token from another tenant is not used to link buyers');
+
+  // Staff never linked by email, even defensively.
+  const byEmailCall = calls.length ? calls : (await resolve(dto(), null), calls);
+  const roleFilter = byEmailCall.find((c) => c.where.email)?.where.role?.notIn as string[] | undefined;
+  assert(!!roleFilter?.includes(Role.MARKETING) && roleFilter.includes(Role.SCANNER), 'email linking excludes MARKETING and SCANNER accounts');
+
+  const guards = Reflect.getMetadata('__guards__', PublicOrdersController.prototype.create) as unknown[];
+  assert(guards?.includes(OptionalJwtOrDevAuthGuard), 'POST /public/orders derives identity through OptionalJwtOrDevAuthGuard (invalid Bearer → 401, no silent downgrade)');
+}
+
+async function testApplyRoleAndTransfers() {
+  const auth = Object.create(AuthService.prototype) as AuthService;
+  let created = 0 as number;
+  (auth as unknown as { prisma: unknown }).prisma = {
+    user: { findFirst: async () => ({ id: 'm1', role: Role.MARKETING }) },
+    roleApplication: { findFirst: async () => null, create: async () => { created += 1; return { id: 'a' }; } },
+  };
+  await rejects(
+    () => auth.applyRole({ email: 'x@y.com', password: 'Passw0rd-long', firstName: 'A', lastName: 'B', role: Role.PRODUCER_OWNER } as never),
+    ConflictException,
+    'applyRole: an existing MARKETING account is rejected (409)',
+  );
+  assert(created === 0, 'applyRole: no application is created for a MARKETING account');
+  (auth as unknown as { prisma: unknown }).prisma = {
+    user: { findFirst: async () => null },
+    roleApplication: { findFirst: async () => null, create: async () => { created += 1; return { id: 'a' }; } },
+  };
+  await auth.applyRole({ email: 'ok@y.com', password: 'Passw0rd-long', firstName: 'A', lastName: 'B', role: Role.PRODUCER_OWNER } as never);
+  assert(created === 1, 'applyRole: regular applicants are unaffected');
+
+  const googleSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'auth', 'auth.service.ts'), 'utf8');
+  assert(/user\.role === Role\.SCANNER \|\|[\s\S]{0,200}user\.role === Role\.MARKETING/.test(googleSrc), 'STATIC check only: findOrCreateFromGoogle denies MARKETING (behavioural test needs Google token verification)');
+
+  const transfers = Object.create(TicketTransferOfferService.prototype) as unknown as {
+    prisma: unknown;
+    resolveBuyer: (t: string, s: string, b: Record<string, string>) => Promise<{ buyerUserId: string | null }>;
+  };
+  transfers.prisma = {
+    user: { findFirst: async (a: { where: { id?: string } }) => (a.where.id === 'mk' ? { id: 'mk', email: null, role: Role.MARKETING } : a.where.id === 'u2' ? { id: 'u2', email: 'u2@y.com', role: Role.USER } : null) },
+  };
+  await rejects(() => transfers.resolveBuyer('tenant-a', 'seller', { buyerUserId: 'mk' }), NotFoundException, 'transfer: a MARKETING account cannot be a recipient');
+  assert((await transfers.resolveBuyer('tenant-a', 'seller', { buyerUserId: 'u2' })).buyerUserId === 'u2', 'transfer: regular recipients still work');
+}
+
+async function main() {
+  testGuardBehaviour();
+  testGuardIsAppliedEverywhere();
+  await testPublicOrders();
+  await testApplyRoleAndTransfers();
+  console.log('\nALL STAFF/CONSUMER SEPARATION UNIT TESTS PASSED (mocks only; no PostgreSQL/HTTP/Google integration executed)');
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

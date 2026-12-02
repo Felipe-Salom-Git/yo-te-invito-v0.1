@@ -477,6 +477,14 @@ export class AuthService {
       where: { tenantId, email, deletedAt: null },
     });
     if (existingUser) {
+      // Internal staff accounts never receive commercial roles (D-MKT-8).
+      // Las cuentas de staff interno nunca reciben roles comerciales.
+      if (existingUser.role === Role.MARKETING) {
+        throw new ConflictException({
+          code: 'CONFLICT',
+          message: 'Internal accounts cannot apply for commercial roles',
+        });
+      }
       const hasRole =
         existingUser.role === 'PRODUCER_OWNER' ||
         existingUser.role === 'GASTRO_OWNER' ||
@@ -586,7 +594,9 @@ export class AuthService {
       user.status !== 'ACTIVE' ||
       !user.tenant.isActive ||
       user.tenant.deletedAt !== null ||
-      user.role === Role.SCANNER
+      user.role === Role.SCANNER ||
+      // Defence in depth: staff MARKETING accounts never authenticate through Google (D-MKT-8).
+      user.role === Role.MARKETING
     ) {
       throw new UnauthorizedException({
         code: AUTH_LOGIN_ERROR_CODES.UNAUTHORIZED,

@@ -22,6 +22,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { MeService } from './me.service';
 import { ReferralsService } from '../referrals/referrals.service';
 import { InboxService } from '../inbox/inbox.service';
+import { NotStaffAccountGuard } from '../../common/guards/not-staff-account.guard';
 
 @Controller('me')
 @UseGuards(JwtOrDevAuthGuard)
@@ -40,6 +41,7 @@ export class MeController {
   }
 
   @Get('tickets/:ticketId')
+  @UseGuards(NotStaffAccountGuard)
   async getMyTicket(
     @CurrentUser() user: { id: string; tenantId: string },
     @Param('ticketId') ticketId: string,
@@ -48,6 +50,7 @@ export class MeController {
   }
 
   @Patch('tickets/:ticketId/reminder')
+  @UseGuards(NotStaffAccountGuard)
   async patchTicketReminder(
     @CurrentUser() user: { id: string; tenantId: string },
     @Param('ticketId') ticketId: string,
@@ -58,6 +61,7 @@ export class MeController {
   }
 
   @Get('tickets')
+  @UseGuards(NotStaffAccountGuard)
   async getMyTickets(
     @CurrentUser() user: { id: string; tenantId: string },
     @Query(new ZodValidationPipe(meTicketsQuerySchema)) _query: MeTicketsQuery,
@@ -66,6 +70,7 @@ export class MeController {
   }
 
   @Get('orders')
+  @UseGuards(NotStaffAccountGuard)
   async getMyOrders(
     @CurrentUser() user: { id: string; tenantId: string },
     @Query(new ZodValidationPipe(meOrdersQuerySchema)) query: MeOrdersQuery,
@@ -102,11 +107,13 @@ export class MeController {
   }
 
   @Get('inbox')
+  @UseGuards(NotStaffAccountGuard)
   async getMyInbox(@CurrentUser() user: { id: string; tenantId: string }) {
     return this.inboxService.listOutbound(user.tenantId, user.id);
   }
 
   @Post('inbox/gastro-promotion')
+  @UseGuards(NotStaffAccountGuard)
   async createGastroPromotionRequest(
     @CurrentUser() user: { id: string; tenantId: string },
     @Body(new ZodValidationPipe(createGastroPromotionRequestBodySchema)) body: CreateGastroPromotionRequestBody,
@@ -115,6 +122,7 @@ export class MeController {
   }
 
   @Post('inbox/review-moderation')
+  @UseGuards(NotStaffAccountGuard)
   async createReviewModerationRequest(
     @CurrentUser() user: { id: string; tenantId: string; role: string },
     @Body(new ZodValidationPipe(createReviewModerationRequestBodySchema)) body: CreateReviewModerationRequestBody,

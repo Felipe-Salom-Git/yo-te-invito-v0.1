@@ -5,9 +5,10 @@ import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { JwtOrDevAuthGuard } from '../../auth/jwt-or-dev-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { MeRecommendationsService } from './me-recommendations.service';
+import { NotStaffAccountGuard } from '../../common/guards/not-staff-account.guard';
 
 @Controller('me')
-@UseGuards(JwtOrDevAuthGuard)
+@UseGuards(JwtOrDevAuthGuard, NotStaffAccountGuard)
 export class MeRecommendationsController {
   constructor(private readonly recommendations: MeRecommendationsService) {}
 

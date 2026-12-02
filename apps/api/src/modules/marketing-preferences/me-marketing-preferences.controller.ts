@@ -7,9 +7,10 @@ import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { JwtOrDevAuthGuard } from '../../auth/jwt-or-dev-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { MarketingPreferencesService } from './marketing-preferences.service';
+import { NotStaffAccountGuard } from '../../common/guards/not-staff-account.guard';
 
 @Controller('me')
-@UseGuards(JwtOrDevAuthGuard)
+@UseGuards(JwtOrDevAuthGuard, NotStaffAccountGuard)
 export class MeMarketingPreferencesController {
   constructor(private readonly marketing: MarketingPreferencesService) {}
 

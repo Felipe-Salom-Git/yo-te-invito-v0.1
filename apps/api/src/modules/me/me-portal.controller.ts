@@ -21,9 +21,10 @@ import {
   meTicketTransferOffersQuerySchema,
   type MeTicketTransferOffersQuery,
 } from '@yo-te-invito/shared';
+import { NotStaffAccountGuard } from '../../common/guards/not-staff-account.guard';
 
 @Controller('me')
-@UseGuards(JwtOrDevAuthGuard)
+@UseGuards(JwtOrDevAuthGuard, NotStaffAccountGuard)
 export class MePortalController {
   constructor(
     private readonly dashboard: MeDashboardService,

@@ -3,6 +3,7 @@ import {
   NotFoundException,
   ConflictException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
@@ -10,7 +11,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { EventCapacityGuardService } from '../common/event-capacity-guard.service';
 import { TicketBatchService } from '../ticketing/ticket-batch.service';
 import type { CreateOrderDto, OrderResponse } from '@yo-te-invito/shared';
-import { ErrorCode } from '@yo-te-invito/shared';
+import { ErrorCode, Role } from '@yo-te-invito/shared';
 import { mergePublicEventVisibility } from '../common/utils/event-public-visibility.util';
 import { assertOrderOccurrenceValid } from '../common/utils/event-occurrence-order.util';
 
@@ -22,6 +23,12 @@ function getExpiresAt(): Date {
   return d;
 }
 
+/** Verified identity (from the token) of the buyer, when authenticated. / Identidad verificada del comprador. */
+type OrderActor = { id: string; tenantId: string; role: string };
+
+/** Internal staff accounts that cannot use purchase flows (D-MKT-8). / Cuentas de staff sin acceso a compras. */
+const STAFF_ACCOUNT_ROLES: readonly string[] = [Role.MARKETING, Role.SCANNER];
+
 @Injectable()
 export class PublicOrdersService {
   constructor(
@@ -30,7 +37,19 @@ export class PublicOrdersService {
     private readonly ticketBatches: TicketBatchService,
   ) {}
 
-  async create(tenantId: string, dto: CreateOrderDto): Promise<OrderResponse> {
+  async create(
+    tenantId: string,
+    dto: CreateOrderDto,
+    actor: OrderActor | null = null,
+  ): Promise<OrderResponse> {
+    // Purchases are consumer-only: internal staff accounts cannot buy (D-MKT-8).
+    // Las compras son solo de consumidores: el staff interno no puede comprar.
+    if (actor && STAFF_ACCOUNT_ROLES.includes(actor.role)) {
+      throw new ForbiddenException({
+        code: ErrorCode.FORBIDDEN,
+        message: 'Internal staff accounts cannot purchase tickets',
+      });
+    }
     return this.prisma.$transaction(async (tx) => {
       const event = await tx.event.findFirst({
         where: mergePublicEventVisibility({
@@ -158,7 +177,7 @@ export class PublicOrdersService {
         }
       }
 
-      const buyerUserId = await this.resolveOrderBuyerUserId(tx, tenantId, dto);
+      const buyerUserId = await this.resolveOrderBuyerUserId(tx, tenantId, dto, actor);
 
       const createdOrder = await tx.order.create({
         data: {
@@ -359,13 +378,24 @@ export class PublicOrdersService {
     tx: Prisma.TransactionClient,
     tenantId: string,
     dto: CreateOrderDto,
+    actor: OrderActor | null,
   ): Promise<string | null> {
     const emailNorm = dto.buyer.email.trim().toLowerCase();
 
-    if (dto.buyerUserId?.trim()) {
+    // Identity comes from the verified token only. `dto.buyerUserId` can never impersonate another user:
+    // anonymous callers cannot choose a user, and an authenticated caller may only name itself.
+    // La identidad sale solo del token: `dto.buyerUserId` no puede suplantar a otro usuario.
+    if (actor && dto.buyerUserId?.trim() && dto.buyerUserId.trim() !== actor.id) {
+      throw new BadRequestException({
+        code: ErrorCode.VALIDATION_FAILED,
+        message: 'buyerUserId does not match the authenticated user',
+      });
+    }
+
+    if (actor && actor.tenantId === tenantId) {
       const byId = await tx.user.findFirst({
         where: {
-          id: dto.buyerUserId.trim(),
+          id: actor.id,
           tenantId,
           deletedAt: null,
           status: 'ACTIVE',
@@ -389,6 +419,8 @@ export class PublicOrdersService {
         tenantId,
         deletedAt: null,
         status: 'ACTIVE',
+        // Staff accounts are never linked as buyers (they have no email; defence in depth).
+        role: { notIn: [Role.MARKETING, Role.SCANNER] },
         email: { equals: emailNorm, mode: 'insensitive' },
       },
       select: { id: true },

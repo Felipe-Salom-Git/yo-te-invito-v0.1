@@ -13,9 +13,10 @@ import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { JwtOrDevAuthGuard } from '../../auth/jwt-or-dev-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { UserPushSubscriptionsService } from './user-push-subscriptions.service';
+import { NotStaffAccountGuard } from '../../common/guards/not-staff-account.guard';
 
 @Controller('me/push-subscriptions')
-@UseGuards(JwtOrDevAuthGuard)
+@UseGuards(JwtOrDevAuthGuard, NotStaffAccountGuard)
 export class MePushSubscriptionsController {
   constructor(private readonly pushSubs: UserPushSubscriptionsService) {}
 

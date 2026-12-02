@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { OptionalJwtOrDevAuthGuard } from '../../auth/optional-jwt-or-dev-auth.guard';
 import { ActivityCouponsService } from './activity-coupons.service';
+import { NotStaffAccountGuard } from '../../common/guards/not-staff-account.guard';
 
 const tenantQuery = z.object({ tenantId: z.string().min(1) }).strict();
 const eventCouponsQuery = z
@@ -50,7 +51,7 @@ export class PublicActivityCouponsController {
   }
 
   @Post(':id/claim')
-  @UseGuards(OptionalJwtOrDevAuthGuard)
+  @UseGuards(OptionalJwtOrDevAuthGuard, NotStaffAccountGuard)
   async claim(
     @Param(new ZodValidationPipe(activityCouponPublicIdParamsSchema))
     params: { id: string },

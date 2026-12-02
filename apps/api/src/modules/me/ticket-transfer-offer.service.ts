@@ -21,6 +21,7 @@ import {
 } from '@yo-te-invito/shared';
 import { ErrorCode } from '@yo-te-invito/shared';
 import { readPortalPreferences } from './user-portal-preferences.util';
+import { isConsumerRestrictedStaffRole } from '../../common/guards/not-staff-account.guard';
 import { UserNotificationsService } from '../notifications/user-notifications.service';
 import { TicketTransferEligibilityService } from '../tickets/ticket-transfer-eligibility.service';
 import {
@@ -204,9 +205,9 @@ export class TicketTransferOfferService {
       }
       const buyer = await this.prisma.user.findFirst({
         where: { id: body.buyerUserId, tenantId, deletedAt: null, status: 'ACTIVE' },
-        select: { id: true, email: true },
+        select: { id: true, email: true, role: true },
       });
-      if (!buyer) {
+      if (!buyer || isConsumerRestrictedStaffRole(buyer.role)) {
         throw new NotFoundException({
           code: ErrorCode.NOT_FOUND,
           message: 'Recipient user not found',
@@ -223,9 +224,9 @@ export class TicketTransferOfferService {
           status: 'ACTIVE',
           email: { equals: email, mode: 'insensitive' },
         },
-        select: { id: true, email: true },
+        select: { id: true, email: true, role: true },
       });
-      if (!buyer) {
+      if (!buyer || isConsumerRestrictedStaffRole(buyer.role)) {
         throw new NotFoundException({
           code: ErrorCode.NOT_FOUND,
           message: 'No registered user with that email',

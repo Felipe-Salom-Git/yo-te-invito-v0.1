@@ -10,6 +10,7 @@ import {
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { OptionalJwtOrDevAuthGuard } from '../auth/optional-jwt-or-dev-auth.guard';
 import { PublicGastroDiscountsService } from './public-gastro-discounts.service';
+import { NotStaffAccountGuard } from '../common/guards/not-staff-account.guard';
 
 @Controller('public/gastro-discounts')
 export class PublicGastroDiscountsController {
@@ -54,7 +55,7 @@ export class PublicGastroDiscountsController {
   }
 
   @Post(':discountId/claim')
-  @UseGuards(OptionalJwtOrDevAuthGuard)
+  @UseGuards(OptionalJwtOrDevAuthGuard, NotStaffAccountGuard)
   async claim(
     @Param('discountId') discountId: string,
     @Body(new ZodValidationPipe(publicGastroDiscountClaimBodySchema))
