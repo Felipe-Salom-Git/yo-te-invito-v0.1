@@ -208,6 +208,12 @@ export class ConsentService {
       select: { id: true },
     });
     if (!version) throw new ConsentDomainError('TEXT_VERSION_NOT_FOUND', 'The consent text version does not exist for this tenant, channel and purpose');
+    // Only the CURRENT wording can be accepted: the holder must have seen the latest text.
+    const newer = await tx.consentTextVersion.findMany({ where: { tenantId: base.tenantId, channel: base.channel, purpose: base.purpose }, select: { id: true, version: true } });
+    const latest = newer.reduce((max, r) => Math.max(max, r.version), 0);
+    if (newer.find((r) => r.id === textVersionId)?.version !== latest) {
+      throw new ConsentDomainError('TEXT_VERSION_SUPERSEDED', 'A newer consent text version exists');
+    }
   }
 
   private async loadUser(tx: Tx, tenantId: string, userId: string) {

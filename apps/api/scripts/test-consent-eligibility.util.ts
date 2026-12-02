@@ -66,6 +66,19 @@ async function main() {
     assert((await ev()).eligible, 'only a new explicit grant after the lift makes it eligible');
   }
 
+  // ============================================================ A2. Audit regressions
+  {
+    const { s, v, ev } = await fixture();
+    await s.consent.grantConsent(grant(v.id));
+    await s.consent.requestConsent(req(v.id));
+    const r = await ev();
+    assert(r.eligible, 'a later pending re-request does not void an existing grant (it never enables, nor disables)');
+    // the account that backed the grant disappears (physical delete => contact unlinked)
+    await (s.db.prisma as any).contact.update({ where: { id: 'c-ana' }, data: { linkedUserId: null, linkedAt: null, linkMethod: null } });
+    const gone = await ev();
+    assert(!gone.eligible && has(gone, 'ACCOUNT_INACTIVE'), 'a grant backed by an account session is void once that account no longer holds the contact');
+  }
+
   // ============================================================ B. Age (D-MKT-20)
   {
     const { s, v, ev, setBirth } = await fixture();

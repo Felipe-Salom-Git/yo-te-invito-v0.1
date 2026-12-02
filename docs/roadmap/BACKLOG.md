@@ -151,9 +151,22 @@ M2 (base de contactos, solo servicios internos) está **CERRADA EN DESARROLLO LO
 | # | Pendiente | Fuente |
 |---|---|---|
 | N-1 | **QA de integración de M2 en VPS staging:** aplicar `20261202140000_contact_base` con `migrate deploy` (el SQL y los `CHECK` nunca se ejecutaron), concurrencia real, vinculación y consultas de integridad. Bloqueante: A1 | `audits/M2_QA_STAGING_CHECKLIST.md` |
-| N-2 | **M2.1 — consentimientos centralizados** (libro único con evidencia, base legal para contactos sin cuenta, supresión comercial, compatibilidad con `UserMarketingPreference`). Sin iniciar; requiere aprobación | `context/M2_1_HANDOFF.md` |
+| N-2 | ~~**M2.1 — consentimientos centralizados**~~ (cerrada en local; ver O) (libro único con evidencia, base legal para contactos sin cuenta, supresión comercial, compatibilidad con `UserMarketingPreference`). Sin iniciar; requiere aprobación | `context/M2_1_HANDOFF.md` |
 | N-3 | **Política de retención, anonimización y supresión** (D-MKT-17): aprobarla antes de captar datos reales; el esquema ya la admite, la lógica no existe | D-MKT-17 |
 | N-4 | **Edad mínima y elegibilidad comercial de menores** (D-MKT-16): resolver antes del registro público y los consentimientos | D-MKT-16 |
 | N-5 | M3: registro con nombre, email, teléfono, ciudad y fecha de nacimiento obligatorios + «Completá tu perfil» (invocará `syncFromAccount`; sin backfill de cuentas existentes) | `audits/M2_CIERRE.md` |
 | N-6 | M4: lectura/listados/fichas de contactos y permisos de MARKETING (hoy denegado por defecto); formularios de Actividades/Rentals (D-ACT-2) | D-MKT-17 |
 | N-7 | Requisitos de seguridad para cualquier endpoint futuro que use los servicios de contactos: respuesta uniforme anti-enumeración, `requestKey` atada al servidor, rate limit/captcha, `tenantId` desde el servidor | `modules/contacts.md`, hallazgos H-3/H-4 |
+
+## O. Marketing M2.1 — pendientes tras el cierre local (2026-12-02)
+
+M2.1 (libro de consentimientos, servicios internos sin integrar) está **CERRADA EN DESARROLLO LOCAL — QA DE INTEGRACIÓN PENDIENTE** ([`audits/M2_1_CIERRE.md`](../audits/M2_1_CIERRE.md)). Resuelve N-2, N-3 (contratos, no ejecución) y N-4 (D-MKT-19/20).
+
+| # | Pendiente | Fuente |
+|---|---|---|
+| O-1 | **QA de integración de M2.1 en VPS staging:** aplicar `20261202150000_commercial_consent_ledger` con `migrate deploy` (CHECK, triggers, `sha256` en CHECK y FK compuestas nunca se ejecutaron), concurrencia real y consultas de integridad. Bloqueante: A1 | `audits/M2_1_QA_STAGING_CHECKLIST.md` |
+| O-2 | **M3:** registro público con 18+, «Completá tu perfil» y reconfirmación del consentimiento (texto versionado + `grantConsent`); registrar `ConsentModule` con el primer consumidor | `context/M3_HANDOFF.md` |
+| O-3 | **M5 — integración con campañas:** escritura doble del libro y de `UserMarketingPreference`, baja por token en el libro, traducción autorizada de bajas heredadas, worker y audiencia sobre `CommercialEligibilityService`. Plan aparte con aprobación expresa; ninguna campaña nueva sin la nueva evaluación | `modules/consent.md` §5 |
+| O-4 | **Doble opt-in operativo:** tabla de tokens (solo hashes), endpoints públicos con rate limit y respuesta uniforme, email de confirmación; baja para contactos sin cuenta, `List-Unsubscribe` y bounces (campañas Email) | `modules/consent.md` §4 |
+| O-5 | **Retención/anonimización (D-MKT-19):** revisión jurídica, procedimiento ADMIN auditado, resolver la «información mínima de la baja» tras anonimizar (H-6) y la comprobación de registros económicos (H-7); sin eliminaciones automáticas hasta aprobar su implementación | `audits/M2_1_CIERRE.md` |
+| O-6 | Decidir si las acciones de ADMIN sobre el libro se duplican en `AuditLog` (H-5) y fijar el texto legal del consentimiento | `audits/M2_1_CIERRE.md` |

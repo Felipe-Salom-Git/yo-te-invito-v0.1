@@ -23,6 +23,7 @@ Estado: **implementado como servicios internos, sin HTTP, sin integrar** (D-MKT-
 - **Consentimiento por identidad:** el dado a un email no pasa al email nuevo tras un cambio de cuenta.
 - **Idempotencia y orden:** `(tenantId, sourceChannel, requestKey)` único con huella de la petición (repetición exacta = replay; otra petición = conflicto); `streamSeq` por `(tenant, contacto, canal)` asignado bajo el bloqueo de la fila `Contact`.
 - **Append-only con anonimización posible:** el trigger solo admite poner `anonymizedAt` y anular `userId`/`actorUserId` (lo mismo que hace `ON DELETE SET NULL`); no hay `DELETE`. Los textos aceptados no se modifican nunca.
+- **Texto vigente:** solo se puede solicitar/aceptar la **última** versión del texto (`TEXT_VERSION_SUPERSEDED` si existe una más nueva).
 - **WhatsApp:** sin proveedor ni verificación de teléfono, no se puede solicitar ni otorgar y la elegibilidad lo excluye (D-MKT-3).
 
 ## 3. Elegibilidad (`CommercialEligibilityService`)

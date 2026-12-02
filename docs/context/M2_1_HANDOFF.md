@@ -1,5 +1,7 @@
 # Handoff autosuficiente — M2.1 (consentimientos centralizados) y siguientes
 
+> **SUPERADO (2026-12-02):** M2.1 se ejecutó en desarrollo local; el handoff vigente es [`M3_HANDOFF.md`](./M3_HANDOFF.md). Este archivo se conserva como contexto histórico.
+
 Para abrir una conversación nueva sin el contexto de M2. **M2.1 NO se inició** y requiere aprobación expresa. Estado: M2 **cerrada en desarrollo local, QA de integración pendiente** ([`../audits/M2_CIERRE.md`](../audits/M2_CIERRE.md)). Etiquetas: **[código]** verificado en el repositorio · **[NV]** no verificado/no ejecutado.
 
 ## 1. Dónde estás

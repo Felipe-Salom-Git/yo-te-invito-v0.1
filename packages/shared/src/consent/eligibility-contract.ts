@@ -47,7 +47,7 @@ export interface EligibilityFacts {
   legacy: { emailOptIn: boolean; emailOptOutAt: Date | null } | null;
   /** The account linked to the contact, if any. */
   account: { status: string; deletedAt: Date | null; role: string; hasStaffAccount: boolean; hasScannerAccount: boolean } | null;
-  /** The contact is linked to an account id that does not resolve in the tenant. */
+  /** The linked account does not resolve in the tenant, or the account that backed the grant is gone (contact unlinked). */
   linkedAccountMissing: boolean;
   referenceDate?: Date;
 }
@@ -93,7 +93,8 @@ export function evaluateCommercialEligibility(contactId: string, facts: Eligibil
   if (c.suppressed) add('SUPPRESSED');
   if (c.voidedBySuppression) add('CONSENT_VOIDED_BY_SUPPRESSION');
   if (c.consent === 'REVOKED') add('CONSENT_REVOKED');
-  if (c.pendingRequest) add('CONSENT_PENDING');
+  // A pending request is never consent, but it must not void an existing grant either.
+  if (c.pendingRequest && c.consent !== 'GRANTED') add('CONSENT_PENDING');
   if (c.consent === 'NOT_GRANTED' && !c.suppressed && !c.voidedBySuppression) add('NO_CONSENT');
   if (c.consent === 'GRANTED' && facts.legacy?.emailOptOutAt && c.grantEvent && facts.legacy.emailOptOutAt.getTime() > c.grantEvent.occurredAt.getTime()) {
     // An old-system unsubscribe made AFTER the new grant wins: bajas anteriores/paralelas no se pierden (D-MKT-24).

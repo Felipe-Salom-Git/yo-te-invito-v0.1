@@ -50,6 +50,9 @@
 | `pnpm --filter api run test:contact-normalization` | No | Unitaria (sin DB): normalización de email y teléfono E.164 (AR e internacionales, país explícito), edad y fechas de calendario (bisiestos, 29-feb, zonas horarias), contratos Zod de contactos |
 | `pnpm --filter api run test:contacts-capture` | No | Unitaria con Prisma en memoria (modela lecturas confirmadas, bloqueos, unicidad y los CHECK): captura de contactos, dedupe por email, teléfonos compartidos, idempotencia, precedencia, tenants, 25 intercalados de concurrencia y mutaciones de control. **No es PostgreSQL** |
 | `pnpm --filter api run test:contacts-link` | No | Unitaria con Prisma en memoria: vinculación segura User↔Contact (evidencia de email verificado, exclusión MARKETING/staff/SCANNER, mismo tenant, sin fusiones, precedencia ACCOUNT, concurrencia, atomicidad, mutaciones de control). **No es PostgreSQL** |
+| `pnpm --filter api run test:consent-schema` | No | Estática (sin DB): schema y migración del libro de consentimientos M2.1 (aditiva, aislamiento, evidencia mínima sin IP/UA/tokens, reglas de actor, append-only con anonimización). El SQL real no se ejecuta |
+| `pnpm --filter api run test:consent-service` | No | Unitaria con Prisma en memoria: `ConsentService` y `ConsentTextService` (precedencia, conflictos, falsificaciones, aislamiento, anonimización, concurrencia). **No es PostgreSQL** |
+| `pnpm --filter api run test:consent-eligibility` | No | Unitaria con Prisma en memoria: `CommercialEligibilityService` (edad 18, identidad, cuentas/roles, bajas heredadas), contrato de retención y garantías de que nada se activa. **No es PostgreSQL** |
 | `pnpm --filter api run test:web-marketing-portal` | No | Lógica pura del portal `/marketing`: matriz del gate (sin bucles), navegación «Próximamente», menú y navbar de staff |
 | `pnpm --filter api run test:referral-*` | No | Util % / propuestas / solicitudes pago |
 | `pnpm --filter api run smoke:cleanup` | Medio | Artefactos smoke |

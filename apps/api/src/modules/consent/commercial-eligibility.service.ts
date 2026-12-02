@@ -71,6 +71,9 @@ export class CommercialEligibilityService {
       }
     }
 
+    // A grant backed by an account session needs that account to still hold the contact (deleted account => unlinked).
+    if (consent.grantEvent?.subjectProof === 'ACCOUNT_SESSION' && !contact.linkedUserId) linkedAccountMissing = true;
+
     // The identity is verified by the account email evidence, or by a confirmed double opt-in grant (future).
     const verified = Boolean(identityRow?.verifiedAt) || consent.grantEvent?.subjectProof === 'DOUBLE_OPT_IN';
     return evaluateCommercialEligibility(contactId, {

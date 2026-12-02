@@ -315,6 +315,18 @@ async function main() {
     assert(stream(s.db, 'c-lead').filter((e) => e.action === 'REQUESTED').length === 6 && stream(s.db, 'c-lead').filter((e) => e.action === 'REQUEST_INVALIDATED').length === 5, 'concurrency: only the last request stays pending');
   }
 
+  // ============================================================ I2. Only the current wording can be accepted
+  {
+    const s = setup();
+    const v1 = await withText(s);
+    const v2 = await s.text.register({ tenantId: 't1', channel: 'EMAIL', text: 'Segunda redacción del consentimiento.', actorUserId: 'admin' });
+    assert(await code(() => s.consent.grantConsent(grant(v1.id))) === 'TEXT_VERSION_SUPERSEDED', 'a superseded text version cannot be granted');
+    assert(await code(() => s.consent.requestConsent(req(v1.id))) === 'TEXT_VERSION_SUPERSEDED', 'a superseded text version cannot be requested');
+    assert(events(s.db).length === 0, 'the superseded attempts left no event');
+    assert((await s.consent.grantConsent(grant(v2.id))).status === 'OK', 'the current text version is accepted');
+    assert(events(s.db)[0].textVersionId === v2.id, 'the event points to the text that was current when accepted');
+  }
+
   // ============================================================ J. Atomicity and static guarantees
   {
     const s = setup();
