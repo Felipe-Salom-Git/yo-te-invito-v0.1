@@ -1,7 +1,7 @@
 'use client';
 
-import { MASTER_USER_EMAIL } from '@yo-te-invito/shared';
-import { USER_ROLE_OPTIONS } from '@/lib/admin/user-role-labels';
+import { MASTER_USER_EMAIL, Role } from '@yo-te-invito/shared';
+import { ASSIGNABLE_USER_ROLE_OPTIONS } from '@/lib/admin/user-role-labels';
 import type { AdminUserListItem } from '@/repositories/interfaces';
 
 type AdminUserRoleSelectProps = {
@@ -28,6 +28,17 @@ export function AdminUserRoleSelect({
     );
   }
 
+  if (user.role === Role.MARKETING) {
+    return (
+      <span
+        className="rounded border border-dashed border-border px-2 py-1 text-xs text-text"
+        title="Cuenta de Marketing — se gestiona desde la sección de Marketing"
+      >
+        Marketing (interno)
+      </span>
+    );
+  }
+
   return (
     <select
       value={user.role}
@@ -36,7 +47,7 @@ export function AdminUserRoleSelect({
       className="rounded border border-border bg-bg px-3 py-2 text-sm text-text"
       aria-label={`Rol de ${user.email}`}
     >
-      {USER_ROLE_OPTIONS.map((opt) => (
+      {ASSIGNABLE_USER_ROLE_OPTIONS.map((opt) => (
         <option key={opt.value} value={opt.value}>
           {opt.label}
         </option>

@@ -12,6 +12,8 @@ export const Role = {
   REFERRER: 'REFERRER',
   SCANNER: 'SCANNER',
   USER: 'USER',
+  /** Internal Yo Te Invito marketing staff, provisioned by ADMIN / Personal interno de marketing, alta por ADMIN */
+  MARKETING: 'MARKETING',
 } as const;
 
 export type Role = (typeof Role)[keyof typeof Role];
