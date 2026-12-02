@@ -1682,6 +1682,27 @@ export class ApiRepository implements Repositories {
       this.client.get('/admin/campaigns/content-picker', query),
   };
 
+  adminMarketingStaff: import('./interfaces').AdminMarketingStaffRepo = {
+    list: async (query) =>
+      this.client.get(
+        '/admin/marketing-staff',
+        query as Record<string, string | number | boolean | undefined>,
+      ),
+    create: async (body) => this.client.post('/admin/marketing-staff', body),
+    update: async (userId, body) =>
+      this.client.patch(`/admin/marketing-staff/${encodeURIComponent(userId)}`, body),
+    suspend: async (userId) =>
+      this.client.post(`/admin/marketing-staff/${encodeURIComponent(userId)}/suspend`),
+    reactivate: async (userId) =>
+      this.client.post(`/admin/marketing-staff/${encodeURIComponent(userId)}/reactivate`),
+    revoke: async (userId, body) =>
+      this.client.post(`/admin/marketing-staff/${encodeURIComponent(userId)}/revoke`, body),
+    setPassword: async (userId, body) =>
+      this.client.post(`/admin/marketing-staff/${encodeURIComponent(userId)}/password`, body),
+    remove: async (userId) =>
+      this.client.delete(`/admin/marketing-staff/${encodeURIComponent(userId)}`),
+  };
+
   adminBenefitAgreements: import('./interfaces').AdminBenefitAgreementsRepo = {
     list: async (query) =>
       this.client.get(

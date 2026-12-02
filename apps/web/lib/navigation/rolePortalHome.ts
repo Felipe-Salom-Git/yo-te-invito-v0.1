@@ -20,6 +20,8 @@ export function getDefaultPortalHomeForRole(role: RoleType | string | null | und
       return '/hotel';
     case Role.REFERRER:
       return '/referrer';
+    case Role.MARKETING:
+      return '/marketing';
     case Role.SCANNER:
       return process.env.NEXT_PUBLIC_SCANNER_APP_URL ?? SCANNER_FALLBACK_HREF;
     case Role.USER:
@@ -85,6 +87,8 @@ export function getPortalHomeMenuLabel(
       return 'Panel hotel';
     case Role.REFERRER:
       return 'Panel referido';
+    case Role.MARKETING:
+      return 'Panel marketing';
     case Role.SCANNER:
       return 'Abrir scanner';
     default:

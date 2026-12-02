@@ -3559,6 +3559,7 @@ export interface Repositories {
   adminDeepDelete: AdminDeepDeleteRepo;
   adminPayments: AdminPaymentsRepo;
   adminCampaigns: AdminCampaignsRepo;
+  adminMarketingStaff: AdminMarketingStaffRepo;
   adminBenefitAgreements: AdminBenefitAgreementsRepo;
   adminBenefitSettlements: AdminBenefitSettlementsRepo;
   adminBenefitReporting: AdminBenefitReportingRepo;
@@ -3577,4 +3578,30 @@ export interface Repositories {
   payouts: PayoutsRepo;
   platformConfig: PlatformConfigRepo;
   publicPlatformConfig: PublicPlatformConfigRepo;
+}
+
+
+/** M1-S3 — ADMIN management of internal MARKETING staff accounts. / Gestión ADMIN de staff MARKETING. */
+export interface AdminMarketingStaffRepo {
+  list(
+    query?: Partial<import('@yo-te-invito/shared').MarketingStaffListQuery>,
+  ): Promise<import('@yo-te-invito/shared').MarketingStaffListResponse>;
+  create(
+    body: import('@yo-te-invito/shared').CreateMarketingStaffBody,
+  ): Promise<import('@yo-te-invito/shared').MarketingStaffCredentialResponse>;
+  update(
+    userId: string,
+    body: import('@yo-te-invito/shared').UpdateMarketingStaffBody,
+  ): Promise<import('@yo-te-invito/shared').MarketingStaffSummary>;
+  suspend(userId: string): Promise<import('@yo-te-invito/shared').MarketingStaffSummary>;
+  reactivate(userId: string): Promise<import('@yo-te-invito/shared').MarketingStaffSummary>;
+  revoke(
+    userId: string,
+    body: import('@yo-te-invito/shared').RevokeMarketingStaffBody,
+  ): Promise<import('@yo-te-invito/shared').MarketingStaffSummary>;
+  setPassword(
+    userId: string,
+    body: import('@yo-te-invito/shared').ResetMarketingStaffPasswordBody,
+  ): Promise<import('@yo-te-invito/shared').MarketingStaffCredentialResponse>;
+  remove(userId: string): Promise<import('@yo-te-invito/shared').MarketingStaffSummary>;
 }

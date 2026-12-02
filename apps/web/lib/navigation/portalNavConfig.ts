@@ -61,6 +61,7 @@ export const PORTAL_NAV_BY_KEY: Record<PortalNavKey, PortalNavDefinition> = {
       { href: '/admin/rentals', label: 'Rentals' },
       { href: '/admin/payouts', label: 'Payouts' },
       { href: '/admin/usuarios', label: 'Usuarios' },
+      { href: '/admin/marketing-staff', label: 'Staff Marketing' },
       { href: '/admin/tickets', label: 'Tickets' },
       { href: '/admin/contactos', label: 'Contactos' },
       { href: '/admin/categorias', label: 'Subcategorías' },

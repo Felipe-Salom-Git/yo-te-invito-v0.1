@@ -18,6 +18,8 @@ export function getDashboardForRole(role: string | undefined): string {
       return '/hotel';
     case 'REFERRER':
       return '/referrer';
+    case 'MARKETING':
+      return '/marketing';
     case 'SCANNER':
       return '/dev/scanner-sim';
     default:

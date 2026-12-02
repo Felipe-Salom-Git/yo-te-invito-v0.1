@@ -33,6 +33,7 @@ function BlockerLabel({ blocker }: { blocker: AdminUserDeletePreflight['blockers
     PROTECTED_MASTER: 'Cuenta maestro',
     SELF_DELETE: 'Auto-eliminación',
     LAST_ADMIN: 'Último administrador',
+    MARKETING_STAFF: 'Cuenta de staff Marketing',
   };
   const label = typeLabels[blocker.type] ?? blocker.type;
   return (

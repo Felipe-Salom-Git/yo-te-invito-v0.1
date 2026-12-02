@@ -26,6 +26,11 @@ export default function MePortalLayout({ children }: { children: React.ReactNode
     }
     if (status === 'authenticated' && hasRole(Role.ADMIN) && !isMaster) {
       router.replace('/admin');
+      return;
+    }
+    // Internal staff never use the consumer portal (the API also rejects it with 403, D-MKT-8).
+    if (status === 'authenticated' && hasRole(Role.MARKETING)) {
+      router.replace('/marketing');
     }
   }, [status, router, pathname, hasRole, isMaster]);
 
@@ -41,7 +46,7 @@ export default function MePortalLayout({ children }: { children: React.ReactNode
     return null;
   }
 
-  if (hasRole(Role.ADMIN) && !isMaster) {
+  if ((hasRole(Role.ADMIN) && !isMaster) || hasRole(Role.MARKETING)) {
     return null;
   }
 

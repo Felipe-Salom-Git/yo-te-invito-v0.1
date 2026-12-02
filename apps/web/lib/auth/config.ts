@@ -86,8 +86,10 @@ async function loginViaApi(email: string, password: string): Promise<AuthorizedW
 
   return {
     id: user.id,
-    email: user.email ?? email,
-    name: `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() || user.email || email,
+    // Accounts without email (internal staff) must NOT inherit the typed username as their email (D-MKT-8).
+    // Las cuentas sin email (staff interno) no heredan el username tipeado como email.
+    email: user.email ?? null,
+    name: `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() || user.email || 'Cuenta interna',
     role: user.role ?? ('USER' as Role),
     tenantId: user.tenantId ?? TENANT_ID,
     accessToken: token,
