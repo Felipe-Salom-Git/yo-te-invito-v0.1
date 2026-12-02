@@ -1,5 +1,7 @@
 # Handoff autosuficiente — M5.1 (portal visual de campañas Email)
 
+> **Superado:** M5.1 se ejecutó y cerró en local; ver [`../audits/M5_1_CIERRE.md`](../audits/M5_1_CIERRE.md) y [`M5_2_HANDOFF.md`](./M5_2_HANDOFF.md). Este archivo se conserva como contexto de arranque.
+
 Para abrir una conversación nueva sin el contexto de M5. **M5.1 NO se inició** y requiere aprobación expresa. Estado: M5 **cerrada en desarrollo local, QA de integración pendiente, envío real deshabilitado** ([`../audits/M5_CIERRE.md`](../audits/M5_CIERRE.md)). Etiquetas: **[código]** verificado en el repositorio · **[NV]** no verificado/no ejecutado.
 
 ## 1. Dónde estás

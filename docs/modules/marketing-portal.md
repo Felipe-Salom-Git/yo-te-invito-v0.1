@@ -3,7 +3,7 @@
 Web: `apps/web/app/(marketing)/marketing/`, `apps/web/components/marketing/`, `apps/web/lib/marketing/`. Decisiones: `D-MKT-8`, `D-MKT-11` ([`DECISIONS.md`](../decisions/DECISIONS.md) §7). Acceso y matriz: [`marketing-access.md`](./marketing-access.md) · cuentas: [`marketing-staff-accounts.md`](./marketing-staff-accounts.md).
 
 ## Propósito
-Portal independiente para el staff `MARKETING` y, dentro de su tenant, el `ADMIN`. En M1 solo contiene el **dashboard inicial** (sin datos ni métricas); el resto de las herramientas figura como «Próximamente» y no se puede abrir.
+Portal independiente para el staff `MARKETING` y, dentro de su tenant, el `ADMIN`. En M1 solo contenía el **dashboard inicial**; M4 agregó contactos, segmentos y destinatarios y **M5.1** las campañas Email, plantillas, resultados, calendario y remitentes ([`marketing-campaigns-portal.md`](./marketing-campaigns-portal.md)). Esta sección describe la base de M1 (sin datos ni métricas); el resto de las herramientas figura como «Próximamente» y no se puede abrir.
 
 ## Piezas
 | Archivo | Responsabilidad |

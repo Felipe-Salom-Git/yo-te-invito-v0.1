@@ -50,3 +50,16 @@ MARKETING: crea, edita (propias), duplica, confirma, programa, cancela; lee todo
 | `CampaignResendService` | Reenvío manual: solo `FAILED`/`UNCERTAIN` agotados; idempotente, acotado, auditado; vuelve a `PENDING` y pasa por el mismo despachador |
 | `CampaignMetricsService` | Métricas con datos verificables (aceptado por SMTP ≠ entregado); lista de destinatarios enmascarada |
 Reintentos y resultados inciertos: ver [`M5_CIERRE`](../audits/M5_CIERRE.md) §6. Pruebas: `test:marketing-campaign-engine`, `test:marketing-campaigns-di` (requiere `pnpm --filter api run build`). **NO EJECUTADO:** Redis/BullMQ, PostgreSQL, SMTP, HTTP, navegador.
+
+## 8. M5.1 — lecturas aditivas para el portal visual (implementado en local)
+Decisiones D-MKT-48…53; interfaz en [`marketing-campaigns-portal.md`](./marketing-campaigns-portal.md); informe [`M5_1_CIERRE`](../audits/M5_1_CIERRE.md). Sin Prisma, migraciones, autenticación ni worker.
+| Pieza | Función |
+|---|---|
+| `CampaignPlanningService` | `capabilities` (solo booleanos y un motivo genérico), `calendar` (fechas reales, ≤ 62 días y ≤ 500), `estimateAudience` (mismos servicios de M4/M5; incompleto ⇒ error) y `preview` (único renderizador; MARKETING para contenido de borrador; una campaña confirmada muestra lo **congelado**) |
+| `MarketingCampaignsService.list` | `q` (nombre/asunto), `owner=mine`, rangos de fecha programada/creación, `sort`/`direction` |
+| `MarketingTemplatesService.versions` | Versiones inmutables (solo lectura) |
+| `PublicationResolverService` | `GASTRO_LOCATION` (`GastroProfile` `ACTIVE` + `publicEventId` + mismo tenant; enlace `/gastronomicos/:id`); `previewBlocks` (marcador si una publicación no está disponible); `MARKETING_PUBLICATION_TYPES` en `packages/shared` (el enum heredado no cambia) |
+| `CampaignAudienceService.excludedReasonsFor` | Conteo de motivos de exclusión sin materializar |
+Rutas nuevas (antes de `:id`): `GET campaigns/capabilities`, `GET campaigns/calendar`, `POST campaigns/audience-estimate`, `POST campaigns/preview`, `GET templates/:id/versions`, `GET publications/snapshot`. Regla de frecuencia nueva: `CAMPAIGN_PREVIEW`.
+**Fuera de este módulo:** `PATCH /me/marketing-preferences` rechaza `emailOptIn=true` con `LEGACY_OPT_IN_DISABLED` (409, D-MKT-51).
+**Pruebas:** `test:marketing-campaigns-portal-api`. **NO EJECUTADO:** PostgreSQL, Redis, HTTP, navegador.
