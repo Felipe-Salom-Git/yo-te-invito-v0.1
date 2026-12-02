@@ -3,7 +3,7 @@
 Ruta: `apps/api/src/modules/marketing/`. Decisiones: `D-MKT-5`, `D-MKT-6`, `D-MKT-8` ([`DECISIONS.md`](../decisions/DECISIONS.md) §7).
 
 ## Propósito
-Área interna de Yo Te Invito para el staff `MARKETING` y, dentro de su tenant, el `ADMIN`. Hoy solo expone `GET /marketing/me`; **no** hay acceso a campañas ni contactos (los endpoints existentes de campañas siguen siendo ADMIN-only).
+Área interna de Yo Te Invito para el staff `MARKETING` y, dentro de su tenant, el `ADMIN`. Hoy solo expone `GET /marketing/me` (la gestión de cuentas está en [`marketing-staff-accounts.md`](./marketing-staff-accounts.md)); **no** hay acceso a campañas ni contactos (los endpoints existentes de campañas siguen siendo ADMIN-only).
 
 ## Piezas
 | Archivo | Responsabilidad |
@@ -18,21 +18,22 @@ Ruta: `apps/api/src/modules/marketing/`. Decisiones: `D-MKT-5`, `D-MKT-6`, `D-MK
 - **Denegación por defecto:** sin identidad → 401; rol distinto de `MARKETING`/`ADMIN` → 403; usuario inexistente, borrado o de otro tenant → 401; rol cambiado/revocado, cuenta no `ACTIVE` o tenant inactivo → 403.
 - **Tenant confiable:** el tenant sale solo de la fila de DB del usuario autenticado. El guard no lee `body`, `query`, `params` ni `headers`.
 - **Revocación:** `JwtOrDevAuthGuard` recarga rol/estado/sesión de DB en cada request (`sessionsRevokedAt`, `AuthSession.revokedAt`); `MarketingGuard` vuelve a verificar rol y estado. Un cambio de rol o suspensión surte efecto en la **siguiente request**.
-- `RolesGuard`, `auth/` y `common/guards/` no se modifican. Todo endpoint de Marketing **debe** declarar `@UseGuards(JwtOrDevAuthGuard, MarketingGuard)` (un test lo verifica por controller).
+- `RolesGuard` no se modifica. (Cambios acotados y autorizados en M1-S3: `auth.service.ts` — `applyRole` y Google — y el guard nuevo `common/guards/not-staff-account.guard.ts`.) Todo endpoint de Marketing **debe** declarar `@UseGuards(JwtOrDevAuthGuard, MarketingGuard)` (un test lo verifica por controller).
 
-## Matriz de permisos (actualizada en M1-S3)
-`✔` permitido · `✘` denegado. Solo lo verificado por pruebas unitarias con mocks; la verificación HTTP/PostgreSQL está **NO EJECUTADA**.
+## Matriz de permisos (final de M1-S3)
+`✔` permitido · `✘` denegado. Verificado solo con pruebas unitarias (mocks / Prisma en memoria); la verificación HTTP/PostgreSQL está **NO EJECUTADA**.
 
-| Rol | `GET /marketing/me` | Gestión de cuentas MARKETING (M1-S3, pendiente) | Campañas existentes (`/admin/campaigns`) | Cambiar su propia contraseña (`/me/account/change-password`) |
-|---|---|---|---|---|
-| ADMIN (mismo tenant) | ✔ | ✔ (solo ADMIN) | ✔ (sin cambios) | ✔ |
-| MARKETING | ✔ | ✘ | ✘ (no ampliado) | **✘ 403** |
-| PRODUCER_OWNER / PRODUCER_STAFF | ✘ | ✘ | ✘ | ✔ |
-| GASTRO_OWNER / HOTEL_OWNER / REFERRER | ✘ | ✘ | ✘ | ✔ |
-| SCANNER | ✘ | ✘ | ✘ | ✔ (sin cambios) |
-| USER | ✘ | ✘ | ✘ | ✔ |
-| ADMIN de **otro** tenant | ✘ (401) | ✘ | ✘ | — |
-| Cualquiera con cuenta suspendida, borrada o tenant inactivo | ✘ | ✘ | ✘ | — |
+| Rol | `GET /marketing/me` | Gestión de staff (`/admin/marketing-staff`) | Campañas existentes (`/admin/campaigns`) | Cambiar su contraseña (`/me/account/change-password`) | Funciones de consumidor (`me/*`, reclamos, reseñas, perfiles) | Comprar (`POST /public/orders`) |
+|---|---|---|---|---|---|---|
+| ADMIN (mismo tenant) | ✔ | ✔ (solo ADMIN) | ✔ (sin cambios) | ✔ | ✔ (sin cambios) | ✔ |
+| MARKETING (activa) | ✔ | ✘ | ✘ (no ampliado) | **✘ 403** | **✘ 403** | **✘ 403** |
+| MARKETING suspendida / revocada / eliminada / sin fila de staff | ✘ | ✘ | ✘ | ✘ | ✘ | ✘ |
+| PRODUCER_OWNER / PRODUCER_STAFF | ✘ | ✘ | ✘ | ✔ | ✔ | ✔ |
+| GASTRO_OWNER / HOTEL_OWNER / REFERRER | ✘ | ✘ | ✘ | ✔ | ✔ | ✔ |
+| SCANNER | ✘ | ✘ | ✘ | ✔ (sin cambios) | ✔ (sin cambios) | **✘ 403** (nuevo) |
+| USER | ✘ | ✘ | ✘ | ✔ | ✔ | ✔ |
+| Invitado (sin sesión) | ✘ (401) | ✘ (401) | ✘ (401) | — | claims y compras públicas ✔ | ✔ (identidad no suplantable) |
+| ADMIN de **otro** tenant | ✘ (401) | ✘ (404 sobre cuentas ajenas) | ✘ | — | — | — |
 
 ## Administración genérica (no puede saltarse a los endpoints dedicados)
 - `PATCH /admin/users/:id/role` rechaza `MARKETING` por Zod y en el servicio, y no modifica una cuenta MARKETING.
