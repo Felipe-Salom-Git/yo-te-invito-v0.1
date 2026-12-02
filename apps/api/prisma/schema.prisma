@@ -268,6 +268,7 @@ model Tenant {
   scannerAccounts               ScannerAccount[]
   marketingStaffAccounts        MarketingStaffAccount[]
   contacts                      Contact[]
+  consentTextVersions           ConsentTextVersion[]
   eventOccurrences              EventOccurrence[]
   ticketDateChangeRequests      TicketDateChangeRequest[]
   activityCoupons               ActivityCoupon[]
@@ -865,6 +866,8 @@ model User {
   marketingStaffRevoked         MarketingStaffAccount[] @relation("MarketingStaffRevokedBy")
   linkedContact                 Contact?              @relation("ContactLinkedUser")
   contactInteractionsActed      ContactInteraction[]  @relation("ContactInteractionActor")
+  consentEventsAsSubject        CommercialConsentEvent[] @relation("ConsentEventUser")
+  consentEventsActed            CommercialConsentEvent[] @relation("ConsentEventActor")
   ticketDateChangeRequests      TicketDateChangeRequest[] @relation("TicketDateChangeRequester")
   ticketDateChangeReviews       TicketDateChangeRequest[] @relation("TicketDateChangeReviewer")
   marketingPreference           UserMarketingPreference?
@@ -3143,6 +3146,7 @@ model Contact {
   linkedUser   User?                @relation("ContactLinkedUser", fields: [linkedUserId], references: [id], onDelete: SetNull)
   identities   ContactIdentity[]
   interactions ContactInteraction[]
+  commercialConsentEvents CommercialConsentEvent[]
 
   @@unique([id, tenantId])
   @@index([tenantId, createdAt])
@@ -3169,7 +3173,9 @@ model ContactIdentity {
   updatedAt       DateTime                   @updatedAt
 
   contact Contact @relation(fields: [contactId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  commercialConsentEvents CommercialConsentEvent[]
 
+  @@unique([id, contactId, tenantId, type])
   @@unique([tenantId, emailUniqueKey])
   @@unique([contactId, primaryKey])
   @@unique([contactId, type, valueNormalized])
@@ -3201,5 +3207,91 @@ model ContactInteraction {
   @@unique([tenantId, sourceChannel, requestKey])
   @@index([contactId, occurredAt])
   @@index([tenantId, occurredAt])
+  @@index([actorUserId])
+}
+
+// ---------------------------------------------------------------------------
+// M2.1 — Libro centralizado de consentimientos comerciales (D-MKT-19..24; plan: docs/audits/M2_1_S1_PLAN_CONSENTIMIENTOS.md)
+// Única fuente efectiva del consentimiento: eventos append-only. Sin IP, hash de IP, user agent, tokens ni payloads.
+// Las restricciones CHECK y los triggers de la migración 20261202150000_commercial_consent_ledger viven solo en SQL.
+// ---------------------------------------------------------------------------
+
+enum ConsentChannel {
+  EMAIL
+  WHATSAPP
+}
+
+enum ConsentAction {
+  REQUESTED
+  GRANTED
+  REVOKED
+  SUPPRESSED
+  SUPPRESSION_LIFTED
+  REQUEST_INVALIDATED
+}
+
+enum ConsentActorType {
+  SUBJECT
+  ADMIN
+  SYSTEM
+}
+
+/// Texto exacto e inmutable de un consentimiento (trigger: sin UPDATE ni DELETE). `contentHash` = sha-256 hex del texto (CHECK).
+model ConsentTextVersion {
+  id          String         @id @default(cuid())
+  tenantId    String
+  channel     ConsentChannel
+  purpose     String
+  version     Int
+  text        String
+  contentHash String
+  activeFrom  DateTime       @default(now())
+  createdAt   DateTime       @default(now())
+
+  tenant Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  events CommercialConsentEvent[]
+
+  @@unique([tenantId, channel, purpose, version])
+  @@unique([id, tenantId, channel, purpose])
+}
+
+/// Hecho de consentimiento. Append-only (trigger): solo se permite anonimizar (`anonymizedAt` y anular `userId`/`actorUserId`).
+/// `streamSeq` ordena los eventos de (tenant, contacto, canal) de forma determinista. `userId`/`actorUserId` deben pertenecer
+/// al mismo tenant: lo verifica un trigger de inserción y el servicio (una FK compuesta bloquearía el borrado físico de usuarios).
+model CommercialConsentEvent {
+  id               String           @id @default(cuid())
+  tenantId         String
+  contactId        String
+  identityId       String
+  identityType     ContactIdentityType
+  channel          ConsentChannel
+  purpose          String
+  action           ConsentAction
+  actorType        ConsentActorType
+  actorUserId      String?
+  userId           String?
+  subjectProof     String?
+  reasonCode       String?
+  sourceChannel    String
+  sourceEntityType String?
+  sourceEntityId   String?
+  textVersionId    String?
+  requestKey       String
+  payloadHash      String
+  streamSeq        Int
+  occurredAt       DateTime         @default(now())
+  anonymizedAt     DateTime?
+
+  contact     Contact             @relation(fields: [contactId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  identity    ContactIdentity     @relation(fields: [identityId, contactId, tenantId, identityType], references: [id, contactId, tenantId, type], onDelete: Restrict)
+  textVersion ConsentTextVersion? @relation(fields: [textVersionId, tenantId, channel, purpose], references: [id, tenantId, channel, purpose], onDelete: Restrict)
+  user        User?               @relation("ConsentEventUser", fields: [userId], references: [id], onDelete: SetNull)
+  actorUser   User?               @relation("ConsentEventActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, sourceChannel, requestKey])
+  @@unique([tenantId, contactId, channel, streamSeq])
+  @@index([tenantId, contactId, channel, identityId])
+  @@index([identityId])
+  @@index([userId])
   @@index([actorUserId])
 }

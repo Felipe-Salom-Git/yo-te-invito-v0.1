@@ -46,6 +46,7 @@
     "test:marketing-consumer-separation": "tsx scripts/test-marketing-consumer-separation.util.ts",
     "test:marketing-auth-defense": "tsx scripts/test-marketing-auth-defense.util.ts",
     "test:contact-schema": "tsx scripts/test-contact-schema.util.ts",
+    "test:consent-schema": "tsx scripts/test-consent-schema.util.ts",
     "test:contact-normalization": "tsx scripts/test-contact-normalization.util.ts",
     "test:contacts-capture": "tsx scripts/test-contacts-capture.util.ts",
     "test:contacts-link": "tsx scripts/test-contacts-link.util.ts",

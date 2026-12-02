@@ -39,7 +39,10 @@ const sqlStatements = sql
 
 // --- Migration is additive and ordered after the Marketing migrations ---
 const names = readdirSync(join(root, 'migrations')).filter((n) => /^\d{14}_/.test(n)).sort();
-assert(names[names.length - 1] === migDir, 'the contacts migration is the latest one');
+assert(
+  names.includes(migDir) && names.indexOf(migDir) === names.indexOf('20261202130000_marketing_staff_account') + 1,
+  'the contacts migration directly follows the Marketing migrations (later migrations may exist)',
+);
 assert(names.includes('20261202130000_marketing_staff_account'), 'historical Marketing migrations are present');
 assert(
   sqlStatements.every((s) =>
