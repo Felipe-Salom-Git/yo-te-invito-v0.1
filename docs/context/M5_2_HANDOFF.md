@@ -1,6 +1,6 @@
 # Handoff autosuficiente — M5.2 (contactos externos, importaciones y objetivos comerciales)
 
-Para abrir una conversación nueva sin el contexto de M5.1. **M5.2 NO se inició** y requiere aprobación expresa. Estado: M5 y **M5.1 cerradas en desarrollo local, QA de integración y de navegador pendientes, envío real deshabilitado** ([`../audits/M5_CIERRE.md`](../audits/M5_CIERRE.md), [`../audits/M5_1_CIERRE.md`](../audits/M5_1_CIERRE.md)). Etiquetas: **[código]** verificado · **[NV]** no verificado/no ejecutado.
+Para abrir una conversación nueva sin el contexto de M5.1. **M5.2 se ejecutó y cerró en local** (ver [`../audits/M5_2_CIERRE.md`](../audits/M5_2_CIERRE.md) y [`M5_3_HANDOFF.md`](./M5_3_HANDOFF.md)); este documento se conserva como el handoff de partida. Estado: M5 y **M5.1 cerradas en desarrollo local, QA de integración y de navegador pendientes, envío real deshabilitado** ([`../audits/M5_CIERRE.md`](../audits/M5_CIERRE.md), [`../audits/M5_1_CIERRE.md`](../audits/M5_1_CIERRE.md)). Etiquetas: **[código]** verificado · **[NV]** no verificado/no ejecutado.
 
 ## 1. Dónde estás
 - Rama `staging` local, **sin push ni deploy**. Siete migraciones acumuladas sin aplicar (`…120000_marketing_role` … `20261202180000_marketing_campaigns`); M5.1 no añadió ninguna. Nunca `migrate dev|reset`, `db push` ni `migrate resolve`; el agente no aplica migraciones.
