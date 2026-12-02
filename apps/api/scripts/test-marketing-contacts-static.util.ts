@@ -31,6 +31,9 @@ for (const { f, src } of controllerFiles) {
   assert(/@UseGuards\(JwtOrDevAuthGuard, MarketingGuard\)/.test(src), `${f}: class-level JwtOrDevAuthGuard + MarketingGuard (deny by default; no RolesGuard bypass)`);
   assert(!/@Public\(|@SkipAuth|OptionalJwt/.test(src), `${f}: no public or optional-auth endpoint`);
   assert(/@Controller\('marketing\//.test(src), `${f}: routes live under /marketing`);
+  const routes = (src.match(/^  @(Get|Post|Patch|Delete)\(/gm) ?? []).length;
+  const noStore = (src.match(/@Header\('Cache-Control', NO_STORE\)/g) ?? []).length;
+  assert(routes > 0 && routes === noStore && /const NO_STORE = 'private, no-store'/.test(src), `${f}: every route (${routes}) answers with Cache-Control: private, no-store (personal data is never cached)`);
 }
 const guards: unknown[] = Reflect.getMetadata('__guards__', MarketingContactsController) ?? [];
 assert(guards[0] === JwtOrDevAuthGuard && guards[1] === MarketingGuard, 'runtime metadata: identity guard runs BEFORE the Marketing guard');

@@ -184,3 +184,16 @@ M3 (registro de consumidores, onboarding Google, «Completá tu perfil», consen
 | P-5 | Endurecer el registro público: captcha / limitador persistente (hoy en memoria por instancia); `applyRole` sigue tomando `tenantId` del body (preexistente, fuera de M3) | `audits/M3_CIERRE.md` H-3 |
 | P-6 | Barrido de intenciones vencidas (hoy se resuelven al tocarlas) y de tickets de Google vencidos (hoy se limpian al emitir uno nuevo) | `audits/M3_CIERRE.md` |
 | P-7 | Teléfonos anteriores quedan como identidades históricas del contacto (máx. 5); decidir si se retiran al cambiar el teléfono de la cuenta | `modules/contacts.md` |
+
+## Q. Marketing M4 — pendientes tras el cierre local (2026-12-02)
+
+M4 (CRM, contactos y segmentación) está **CERRADA EN DESARROLLO LOCAL — QA DE INTEGRACIÓN Y RENDIMIENTO PENDIENTES** ([`audits/M4_CIERRE.md`](../audits/M4_CIERRE.md)).
+
+| # | Pendiente | Fuente |
+|---|---|---|
+| Q-1 | **QA de integración y rendimiento de M4 en VPS staging:** aplicar `20261202170000_marketing_segments`; permisos con cuentas reales de dos tenants; auditoría; cuotas; `EXPLAIN` de filtros y del camino de candidatos con 1.000/5.000/20.000 contactos | `audits/M4_QA_STAGING_CHECKLIST.md` |
+| Q-2 | Decidir tras medir: tope de 5.000 candidatos, `text_pattern_ops` para prefijos de email/teléfono, `pg_trgm` para nombre/ciudad, índice `(tenantId, contactId, occurredAt)` de interacciones, índices sobre `Contact` (nada de esto está autorizado hoy) | D-MKT-36, D-MKT-37 |
+| Q-3 | Limitador **persistente/distribuido** para las cuotas de destinatarios y los límites de lectura de Marketing (hoy en memoria por instancia) | `audits/M4_CIERRE.md` H-6 |
+| Q-4 | **Exportación** (CSV/Excel) y **audiencia de campaña**: requieren aprobación funcional específica (campos, quién, límites, auditoría) — M5 | D-MKT-34 |
+| Q-5 | Confirmar con asesoría legal qué ve Marketing de contactos sin consentimiento (nombre, ciudad, edad; email y teléfono enmascarados) | `audits/M4_CIERRE.md` H-7 |
+| Q-6 | Panel administrativo de consentimientos/supresiones, formularios de Actividades/Rentals (D-ACT-2), doble opt-in operativo y bajas de contactos sin cuenta (fuera de M4) | `context/M5_HANDOFF.md` |

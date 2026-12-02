@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpException, HttpStatus, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, HttpException, HttpStatus, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import {
   createSegmentBodySchema,
   updateSegmentBodySchema,
@@ -17,6 +17,9 @@ import { CurrentMarketingContext } from '../marketing/marketing-context.decorato
 import { MarketingGuard } from '../marketing/marketing.guard';
 import { marketingContactsErrorToHttp } from './marketing-contacts.errors';
 import { MarketingSegmentsService } from './marketing-segments.service';
+
+/** Personal data: never stored by browsers, proxies or shared caches (D-MKT-32). */
+const NO_STORE = 'private, no-store';
 
 const idParam = z.string().min(1).max(64);
 
@@ -48,24 +51,28 @@ export class MarketingSegmentsController {
   }
 
   @Get()
+  @Header('Cache-Control', NO_STORE)
   list(@CurrentMarketingContext() ctx: MarketingContext): Promise<SegmentListResponse> {
     this.throttle(this.readLimiter, 'mkt-seg-read', ctx);
     return this.run(() => this.segments.list(ctx));
   }
 
   @Get(':id/preview')
+  @Header('Cache-Control', NO_STORE)
   preview(@CurrentMarketingContext() ctx: MarketingContext, @Param('id', new ZodValidationPipe(idParam)) id: string): Promise<SegmentPreview> {
     this.throttle(this.previewLimiter, 'mkt-seg-preview', ctx);
     return this.run(() => this.segments.preview(ctx, id));
   }
 
   @Get(':id')
+  @Header('Cache-Control', NO_STORE)
   get(@CurrentMarketingContext() ctx: MarketingContext, @Param('id', new ZodValidationPipe(idParam)) id: string): Promise<SegmentView> {
     this.throttle(this.readLimiter, 'mkt-seg-read', ctx);
     return this.run(() => this.segments.get(ctx, id));
   }
 
   @Post()
+  @Header('Cache-Control', NO_STORE)
   @HttpCode(HttpStatus.CREATED)
   create(@CurrentMarketingContext() ctx: MarketingContext, @Body(new ZodValidationPipe(createSegmentBodySchema)) body: CreateSegmentBody): Promise<SegmentView> {
     this.throttle(this.writeLimiter, 'mkt-seg-write', ctx);
@@ -73,6 +80,7 @@ export class MarketingSegmentsController {
   }
 
   @Patch(':id')
+  @Header('Cache-Control', NO_STORE)
   update(
     @CurrentMarketingContext() ctx: MarketingContext,
     @Param('id', new ZodValidationPipe(idParam)) id: string,
@@ -83,6 +91,7 @@ export class MarketingSegmentsController {
   }
 
   @Delete(':id')
+  @Header('Cache-Control', NO_STORE)
   remove(@CurrentMarketingContext() ctx: MarketingContext, @Param('id', new ZodValidationPipe(idParam)) id: string): Promise<{ deleted: true }> {
     this.throttle(this.writeLimiter, 'mkt-seg-write', ctx);
     return this.run(() => this.segments.remove(ctx, id));

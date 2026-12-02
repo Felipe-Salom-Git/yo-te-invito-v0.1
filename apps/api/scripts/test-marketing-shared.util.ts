@@ -116,6 +116,7 @@ assert(birthMonthOf('1990-05-10') === 5 && birthMonthOf(null) === null, 'birth m
   assert(ok.success && ok.data.name === 'Cumpleaños Dic', 'a segment is created from a name and filters');
   assert(!createSegmentBodySchema.safeParse({ name: 'x', filters: {} }).success, 'an empty segment (= everybody by accident) is rejected');
   assert(!createSegmentBodySchema.safeParse({ name: 'x', filters: { name: 'Ana' }, tenantId: 't2' }).success, 'tenant/owner never come from the body');
+  assert(!createSegmentBodySchema.safeParse({ name: 'x', filters: { email: 'ana@example.com' } }).success && !createSegmentBodySchema.safeParse({ name: 'x', filters: { phone: '+5491155550000' } }).success, 'a segment cannot store an email or phone (direct identifiers would be shared with the whole team)');
   assert(!createSegmentBodySchema.safeParse({ name: 'x', filters: { name: 'Ana' }, createdByUserId: 'u' }).success, 'owner cannot be chosen by the client');
   assert(!updateSegmentBodySchema.safeParse({}).success && updateSegmentBodySchema.safeParse({ description: null }).success, 'an update needs something to change');
   assert(segmentNameKey('  Hola   Mundo ') === 'hola mundo', 'name key is case/space-insensitive');

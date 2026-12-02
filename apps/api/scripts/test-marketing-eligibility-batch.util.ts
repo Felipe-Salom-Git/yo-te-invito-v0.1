@@ -42,6 +42,7 @@ function addPerson(s: ReturnType<typeof setup>, id: string, over: { birth?: stri
   });
 }
 
+let compared = 0;
 async function compare(s: ReturnType<typeof setup>, ids: string[], label: string) {
   const individual = new CommercialEligibilityService(s.db.prisma as never);
   const batch = new ContactEligibilityBatchService(s.db.prisma as never);
@@ -50,6 +51,7 @@ async function compare(s: ReturnType<typeof setup>, ids: string[], label: string
     for (const id of ids) {
       const one = await individual.evaluate('t1', id, channel, REF);
       const many = map.get(id)?.[channel]?.result;
+      compared += 1;
       const same = JSON.stringify(one) === JSON.stringify(many);
       if (!same) {
         console.error('individual', JSON.stringify(one), '\nbatch     ', JSON.stringify(many));
@@ -180,6 +182,7 @@ async function main() {
     assert(tenants?.eligible === false && tenants.reasons.includes('CONTACT_NOT_FOUND'), 'a contact of another tenant is simply not found by the batch evaluator');
   }
 
+  assert(compared > 300, `the individual and the batch evaluators returned IDENTICAL decisions and reasons on ${compared} contact/channel evaluations`);
   console.log('\nALL MARKETING ELIGIBILITY BATCH TESTS PASSED (in-memory Prisma; PostgreSQL NOT executed)');
 }
 

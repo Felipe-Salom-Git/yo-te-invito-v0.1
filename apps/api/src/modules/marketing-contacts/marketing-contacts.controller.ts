@@ -1,4 +1,4 @@
-import { Controller, Get, HttpException, HttpStatus, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Header, HttpException, HttpStatus, Param, Query, UseGuards } from '@nestjs/common';
 import {
   contactFiltersSchema,
   contactPagingSchema,
@@ -12,6 +12,7 @@ import {
 import { z } from 'zod';
 import { SlidingWindowRateLimiter } from '../../auth/auth-verify-email.util';
 import { JwtOrDevAuthGuard } from '../../auth/jwt-or-dev-auth.guard';
+import { ValidationException } from '../../common/exceptions/validation.exception';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import type { MarketingContext } from '../marketing/marketing-access.util';
 import { CurrentMarketingContext } from '../marketing/marketing-context.decorator';
@@ -20,6 +21,9 @@ import { marketingContactsErrorToHttp } from './marketing-contacts.errors';
 import { MarketingContactsService } from './marketing-contacts.service';
 import { MarketingRecipientsService } from './marketing-recipients.service';
 import { MarketingStatsService } from './marketing-stats.service';
+
+/** Personal data: never stored by browsers, proxies or shared caches (D-MKT-32). */
+const NO_STORE = 'private, no-store';
 
 const idParam = z.string().min(1).max(64);
 const historyQuery = z
@@ -64,9 +68,12 @@ export class MarketingContactsController {
   }
 
   @Get()
+  @Header('Cache-Control', NO_STORE)
   async list(@CurrentMarketingContext() ctx: MarketingContext, @Query() query: Record<string, unknown>): Promise<ContactListResponse> {
     this.throttle(this.listLimiter, 'mkt-list', ctx);
     const { filters, paging } = this.parseQuery(query);
+    // A saved segment is applied by the recipients view; silently ignoring it here would show «everybody» as if it were the segment.
+    if (paging.segmentId) throw new ValidationException([{ path: ['segmentId'], message: 'segmentId solo se admite en /marketing/contacts/recipients' }]);
     try {
       return await this.contacts.list(ctx, filters, paging);
     } catch (error) {
@@ -76,6 +83,7 @@ export class MarketingContactsController {
 
   /** Eligible recipients (Email) of ad-hoc filters or of a saved segment (`segmentId`). A VIEW: no download, quota and audit. */
   @Get('recipients')
+  @Header('Cache-Control', NO_STORE)
   async recipientsView(@CurrentMarketingContext() ctx: MarketingContext, @Query() query: Record<string, unknown>): Promise<RecipientsResponse> {
     this.throttle(this.listLimiter, 'mkt-list', ctx);
     const { filters, paging } = this.parseQuery(query);
@@ -88,6 +96,7 @@ export class MarketingContactsController {
 
   /** Real indicators for the dashboard (nothing invented; incomplete calculations are reported as such). */
   @Get('stats')
+  @Header('Cache-Control', NO_STORE)
   async statsView(@CurrentMarketingContext() ctx: MarketingContext): Promise<MarketingContactStats> {
     this.throttle(this.statsLimiter, 'mkt-stats', ctx);
     try {
@@ -98,6 +107,7 @@ export class MarketingContactsController {
   }
 
   @Get(':id/interactions')
+  @Header('Cache-Control', NO_STORE)
   async history(
     @CurrentMarketingContext() ctx: MarketingContext,
     @Param('id', new ZodValidationPipe(idParam)) id: string,
@@ -112,6 +122,7 @@ export class MarketingContactsController {
   }
 
   @Get(':id')
+  @Header('Cache-Control', NO_STORE)
   async detail(@CurrentMarketingContext() ctx: MarketingContext, @Param('id', new ZodValidationPipe(idParam)) id: string): Promise<ContactDetail> {
     this.throttle(this.detailLimiter, 'mkt-detail', ctx);
     try {

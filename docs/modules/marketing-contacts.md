@@ -47,3 +47,9 @@ Estado: **S2–S4 implementados en local** (listado, ficha e historial; segmento
 - **Indicadores:** totales y vinculados/sin cuenta (conteos exactos), nuevos en 30 días, elegibles, sin consentimiento (= total − otorgado − revocado − suprimido), revocados, cumpleaños elegibles próximos (30 días) y origen. «Contactos capturados» **no** es el total de usuarios. WhatsApp: no disponible.
 - **Interfaz:** dashboard con indicadores reales y enlaces filtrados; `/marketing/segmentos` (crear desde la base de contactos con «Guardar como segmento», calcular cantidades a pedido, editar, eliminar con confirmación) y `/marketing/destinatarios` (carga explícita; cada lectura se audita).
 - **Pruebas:** `test:marketing-segments` (permisos, tenant, auditoría transaccional, eliminación lógica, ciclo de vida del creador, vista previa dinámica, cuota, indicadores, tope de 5.000), `test:web-marketing-contacts` y `test:web-marketing-portal`. Build web y `tsc` de `api` PASS. PostgreSQL/HTTP/navegador **NO EJECUTADOS**.
+
+## 6. Endurecimientos de la auditoría (M4-S5)
+- Un segmento **no puede guardar `email` ni `phone`** (identificadores directos compartidos con todo el equipo); el botón «Guardar como segmento» no aparece con esos filtros.
+- `GET /marketing/contacts` rechaza `segmentId` (400): el segmento solo se aplica en `/recipients` (evita mostrar «todos» como si fuera el segmento).
+- Todas las rutas responden `Cache-Control: private, no-store`.
+- Informe: [`M4_CIERRE`](../audits/M4_CIERRE.md) · QA y rendimiento pendientes: [`M4_QA_STAGING_CHECKLIST`](../audits/M4_QA_STAGING_CHECKLIST.md).

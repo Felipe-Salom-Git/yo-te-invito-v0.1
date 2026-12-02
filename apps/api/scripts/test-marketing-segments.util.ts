@@ -53,7 +53,7 @@ async function main() {
   // ============================================================ A. Create, uniqueness, audit
   {
     const { segments, logs, s } = await fixture();
-    const created = await segments.create(MKT, { name: '  Cumpleañeros ', description: 'Dic', filters: filt({ birthMonth: 12, email: 'ana@' }) });
+    const created = await segments.create(MKT, { name: '  Cumpleañeros ', description: 'Dic', filters: filt({ birthMonth: 12, city: 'Salta' }) });
     assert(created.name === 'Cumpleañeros' && created.createdBy.role === 'MARKETING' && created.createdBy.isYou && created.canEdit, 'a segment is created with its creator snapshot');
     assert(created.filters?.birthMonth === 12, 'filters are stored and validated');
     const row = s.db.rows('marketingSegment')[0];
@@ -61,7 +61,7 @@ async function main() {
     assert(!JSON.stringify(row).match(/eligible|matching|count|total/i), 'no contact counts or eligibility are persisted with the segment (dynamic)');
     const audit = logs();
     assert(audit.length === 1 && audit[0].action === 'MARKETING_SEGMENT_CREATED' && audit[0].actorId === 'mkt' && audit[0].entityId === created.id, 'creation is audited with actor, action and resource');
-    assert(!JSON.stringify(audit).includes('ana@') && JSON.stringify(audit[0].metadata.filterKeys) === '["birthMonth","email"]', 'the audit stores the filter KEY names, never their values');
+    assert(!JSON.stringify(audit).includes('Salta') && JSON.stringify(audit[0].metadata.filterKeys) === '["birthMonth","city"]', 'the audit stores the filter KEY names, never their values');
     assert(is(await code(segments.create(MKT2, { name: 'CUMPLEAÑEROS', filters: filt({ city: 'Salta' }) })), 'SEGMENT_NAME_TAKEN'), 'the name is unique among active segments of the tenant (case-insensitive)');
     const other = await segments.create(OTHER_ADMIN, { name: 'Cumpleañeros', filters: filt({ city: 'Salta' }) });
     assert(Boolean(other.id) && other.id !== created.id, 'the same name may exist in another tenant');

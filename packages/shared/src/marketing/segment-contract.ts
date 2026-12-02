@@ -12,10 +12,10 @@ const segmentName = z.string().trim().min(1).max(120);
 const segmentDescription = z.string().trim().max(500);
 
 /** Stored filters are strict and NON-EMPTY: an empty segment would silently mean «everybody». */
-export const segmentFiltersSchema = contactFiltersSchema.refine(
-  (v) => Object.values(v).some((x) => x !== undefined),
-  'El segmento necesita al menos un filtro',
-);
+export const segmentFiltersSchema = contactFiltersSchema
+  .refine((v) => Object.values(v).some((x) => x !== undefined), 'El segmento necesita al menos un filtro')
+  // A segment describes a CRITERION, not a person: direct identifiers (email, phone) would become personal data shared with the team.
+  .refine((v) => v.email === undefined && v.phone === undefined, 'Un segmento no puede guardar emails ni teléfonos');
 
 export const createSegmentBodySchema = z
   .object({ name: segmentName, description: segmentDescription.optional(), filters: segmentFiltersSchema })
