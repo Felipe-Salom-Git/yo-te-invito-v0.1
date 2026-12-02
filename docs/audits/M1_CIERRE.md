@@ -81,4 +81,4 @@ Hallazgos abiertos de la auditoría: A-5 (hooks `me/*` en páginas públicas), A
 `git diff --stat 3ea01f6..HEAD`: 112 archivos (+4.743 / −62 líneas): API (módulos `marketing`, `admin-marketing-staff`, guard común, 5 servicios ajustados), shared (3 esquemas, enum), Prisma (schema + 2 migraciones), web (portal, sección admin, login/logout, navbar), 4 scripts de prueba, documentación.
 
 ## 9. Actualización M1.1 (hardening)
-Tras el cierre se resolvieron los hallazgos residuales A-5, A-9, A-10 y A-12 y se dejó en plan A-14: ver [`M1_1_HARDENING_CIERRE.md`](./M1_1_HARDENING_CIERRE.md) (commits `c8c9f02`, `6afd59b`, `19f7164`, `4910fe8`). La clasificación de M1 no cambia: **CERRADA EN DESARROLLO LOCAL — QA DE INTEGRACIÓN PENDIENTE**.
+Tras el cierre se resolvieron los hallazgos residuales A-5, A-9, A-10 y A-12 y se implementó A-14 (defensa en profundidad de autenticación): ver [`M1_1_HARDENING_CIERRE.md`](./M1_1_HARDENING_CIERRE.md) (commits `c8c9f02`, `6afd59b`, `19f7164`, `4910fe8`, `145469e`). La clasificación de M1 no cambia: **CERRADA EN DESARROLLO LOCAL — QA DE INTEGRACIÓN PENDIENTE**.

@@ -78,5 +78,5 @@ Resolución de los hallazgos abiertos de §1 ([`M1_1_HARDENING_CIERRE.md`](./M1_
 | A-9 (uploads, geo) | **CORREGIDO** (`6afd59b`): scope `user` y geocodificación vetados al staff; subida para campañas queda posible vía ADMIN o scope dedicado |
 | A-10 (vistas públicas) | **CORREGIDO** (`6afd59b`): MARKETING autenticado no cuenta en las métricas |
 | A-12 (auditoría tras commit) | **CORREGIDO** (`19f7164`): auditoría en la misma transacción; atomicidad real **NO EJECUTADA** (requisito bloqueante de staging) |
-| A-14 (defensa en profundidad en `auth/`) | **PLAN en checkpoint** (`4910fe8`), requiere autorización |
+| A-14 (defensa en profundidad en `auth/`) | **CORREGIDO** (`145469e`, tras autorización expresa): denegación por defecto de staff revocado o sin registro en login, refresh, Bearer y dev-header; verificación real **NO EJECUTADA** (staging B2/B8) |
 | A-8 (accesibilidad residual), A-15 (cosméticos) | **DIFERIDOS** al QA visual de staging |

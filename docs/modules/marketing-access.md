@@ -18,6 +18,7 @@ Ruta: `apps/api/src/modules/marketing/`. Decisiones: `D-MKT-5`, `D-MKT-6`, `D-MK
 - **Denegación por defecto:** sin identidad → 401; rol distinto de `MARKETING`/`ADMIN` → 403; usuario inexistente, borrado o de otro tenant → 401; rol cambiado/revocado, cuenta no `ACTIVE` o tenant inactivo → 403.
 - **Tenant confiable:** el tenant sale solo de la fila de DB del usuario autenticado. El guard no lee `body`, `query`, `params` ni `headers`.
 - **Revocación:** `JwtOrDevAuthGuard` recarga rol/estado/sesión de DB en cada request (`sessionsRevokedAt`, `AuthSession.revokedAt`); `MarketingGuard` vuelve a verificar rol y estado. Un cambio de rol o suspensión surte efecto en la **siguiente request**.
+- **Defensa en profundidad (M1.1-S4):** login, `refreshSession`, la validación de Bearer y la cabecera de desarrollo **también** deniegan a una cuenta MARKETING revocada, sin registro de staff o inconsistente (`auth/auth-staff-access.util.ts`), sin depender de `MarketingGuard`.
 - `RolesGuard` no se modifica. (Cambios acotados y autorizados en M1-S3: `auth.service.ts` — `applyRole` y Google — y el guard nuevo `common/guards/not-staff-account.guard.ts`.) Todo endpoint de Marketing **debe** declarar `@UseGuards(JwtOrDevAuthGuard, MarketingGuard)` (un test lo verifica por controller).
 
 ## Matriz de permisos (final de M1-S3)

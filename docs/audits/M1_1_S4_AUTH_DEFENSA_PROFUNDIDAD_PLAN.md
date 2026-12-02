@@ -1,6 +1,6 @@
 # M1.1-S4 — Defensa en profundidad de autenticación: PLAN (checkpoint, sin implementar)
 
-Fecha: 2026-12-02 · Rama: `staging` · Estado: **PLAN PENDIENTE DE AUTORIZACIÓN. No se modificó `auth/`, `common/guards/` ni configuración de autenticación.** Origen: hallazgo A-14 de [`M1_AUDITORIA_INTEGRAL.md`](./M1_AUDITORIA_INTEGRAL.md). Regla aplicable: [`.claude/rules/auth-security.md`](../../.claude/rules/auth-security.md) («cualquier cambio aquí requiere plan y autorización explícitos»).
+Fecha: 2026-12-02 · Rama: `staging` · Estado: **IMPLEMENTADO en `145469e` tras autorización expresa de la Alternativa A (2026-12-02).** Este documento conserva el plan aprobado; el resultado está en [`M1_1_HARDENING_CIERRE.md`](./M1_1_HARDENING_CIERRE.md). (Al redactarse, `auth/` y `common/guards/` no estaban modificados.) Origen: hallazgo A-14 de [`M1_AUDITORIA_INTEGRAL.md`](./M1_AUDITORIA_INTEGRAL.md). Regla aplicable: [`.claude/rules/auth-security.md`](../../.claude/rules/auth-security.md) («cualquier cambio aquí requiere plan y autorización explícitos»).
 
 ## 1. Objetivo
 Que una cuenta MARKETING **suspendida, revocada o eliminada no pueda obtener ni renovar sesiones** sin depender únicamente de `MarketingGuard` (que solo protege `/marketing/*`). Sin tocar `RolesGuard` ni el comportamiento de Scanner.
@@ -41,3 +41,6 @@ Que una cuenta MARKETING **suspendida, revocada o eliminada no pueda obtener ni 
 
 ## 7. Decisión solicitada
 ¿Autorizas implementar la **Alternativa A** (4 puntos de `auth/` + 1 archivo nuevo + pruebas) como un slice posterior, con commit propio? Recomendación técnica: **sí**, junto con ejecutar en staging las pruebas reales de login/refresh/revocación (§5), que permanecen como requisito bloqueante.
+
+## 8. Resolución
+Autorizado por el usuario: se implementó exclusivamente la Alternativa A (los cuatro puntos de §4 y el archivo nuevo), con pruebas unitarias de los cuatro puntos —incluido el `refreshSession` real con tokens reales— y mutaciones de control. Pendiente: verificación real en staging (checklist §B, B2 y B8).
