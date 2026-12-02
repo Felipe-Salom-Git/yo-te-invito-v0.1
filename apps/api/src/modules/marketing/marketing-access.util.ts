@@ -24,6 +24,8 @@ export type MarketingUserRow = {
   firstName: string;
   lastName: string;
   tenant: { isActive: boolean; deletedAt: Date | null };
+  /** Staff account (MARKETING only). ADMIN rows do not need one. / Cuenta de staff (solo MARKETING). */
+  marketingStaffAccount?: { accessRevokedAt: Date | null } | null;
 };
 
 /** Roles allowed in the Marketing area: staff MARKETING and tenant ADMIN (D-MKT-8). / Roles admitidos en Marketing. */
@@ -87,6 +89,12 @@ export function evaluateMarketingUserRow(
   }
   if (row.status !== 'ACTIVE') {
     return deny(403, 'Account is not active');
+  }
+  if (row.role === Role.MARKETING) {
+    // Deny by default: staff must have an enabled, non-revoked staff account (D-MKT-8).
+    // Denegación por defecto: el staff necesita cuenta de staff habilitada y no revocada.
+    if (!row.marketingStaffAccount) return deny(403, 'Marketing staff account required');
+    if (row.marketingStaffAccount.accessRevokedAt !== null) return deny(403, 'Marketing access revoked');
   }
   if (!row.tenant.isActive || row.tenant.deletedAt !== null) {
     return deny(403, 'Tenant is not active');

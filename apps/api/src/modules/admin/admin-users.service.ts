@@ -272,6 +272,15 @@ export class AdminUsersService {
   ) {
     const blockers: AdminUserDeletePreflight['blockers'] = [];
 
+    if ((targetUser.role as string) === Role.MARKETING) {
+      blockers.push({
+        type: 'MARKETING_STAFF',
+        count: 1,
+        message:
+          'Las cuentas de staff Marketing se eliminan desde su sección dedicada (borrado lógico auditado).',
+      });
+    }
+
     if (isProtectedMasterEmail(targetUser.email)) {
       blockers.push({
         type: 'PROTECTED_MASTER',

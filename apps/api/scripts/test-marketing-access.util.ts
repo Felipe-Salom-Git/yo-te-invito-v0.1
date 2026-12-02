@@ -54,6 +54,7 @@ type Row = {
   deletedAt: Date | null;
   sessionsRevokedAt: Date | null;
   tenant: { isActive: boolean; deletedAt: Date | null };
+  marketingStaffAccount: { accessRevokedAt: Date | null } | null;
   scannerAccountAsScanner: null;
   authSessions: Array<Record<string, unknown>>;
 };
@@ -70,6 +71,7 @@ function row(over: Partial<Row> = {}): Row {
     deletedAt: null,
     sessionsRevokedAt: null,
     tenant: { isActive: true, deletedAt: null },
+    marketingStaffAccount: { accessRevokedAt: null },
     scannerAccountAsScanner: null,
     authSessions: [],
     ...over,
@@ -183,6 +185,8 @@ async function testDeactivationAndRevocation() {
     ['soft-deleted user', { deletedAt: new Date() }, UnauthorizedException],
     ['tenant inactive', { tenant: { isActive: false, deletedAt: null } }, ForbiddenException],
     ['tenant soft-deleted', { tenant: { isActive: true, deletedAt: new Date() } }, ForbiddenException],
+    ['staff access REVOKED (accessRevokedAt set)', { marketingStaffAccount: { accessRevokedAt: new Date() } }, ForbiddenException],
+    ['MARKETING user without a staff account row', { marketingStaffAccount: null }, ForbiddenException],
   ];
   for (const [label, over, err] of cases) {
     const { prisma } = fakePrisma([row(over)]);

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -12,7 +13,7 @@ import type {
   AdminDeepDeletePreflight,
   AdminDeepDeleteResponse,
 } from '@yo-te-invito/shared';
-import { AUTH_SESSION_REVOKE_REASONS, ErrorCode } from '@yo-te-invito/shared';
+import { AUTH_SESSION_REVOKE_REASONS, ErrorCode, Role } from '@yo-te-invito/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { countPartnerSettlementAllocations } from '../benefit-settlements/benefit-settlement-allocation-guards';
@@ -181,6 +182,13 @@ export class AdminDeepDeleteService {
     });
     if (!user) {
       throw new NotFoundException({ code: ErrorCode.NOT_FOUND, message: 'User not found' });
+    }
+    // Staff MARKETING accounts are deleted only through their dedicated, audited logical delete (D-MKT-8).
+    if ((user.role as string) === Role.MARKETING) {
+      throw new ForbiddenException({
+        code: ErrorCode.FORBIDDEN,
+        message: 'Marketing staff accounts must be deleted from the dedicated Marketing staff section',
+      });
     }
 
     const hasCritical = preflight.summary.criticalCount > 0;

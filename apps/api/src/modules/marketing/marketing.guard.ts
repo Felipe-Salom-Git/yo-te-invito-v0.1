@@ -62,6 +62,7 @@ export class MarketingGuard implements CanActivate {
         firstName: true,
         lastName: true,
         tenant: { select: { isActive: true, deletedAt: true } },
+        marketingStaffAccount: { select: { accessRevokedAt: true } },
       },
     });
 
