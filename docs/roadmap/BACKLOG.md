@@ -118,3 +118,18 @@ Propuesta: reclasificarlos en una pasada dedicada con el operador, no en esta et
 | L4 | Probar `/promover-main` y `/preparar-release` en un repo desechable antes del primer uso real; rellenar `.validation/production.json` solo con lo que confirme el operador | idem |
 | L5 | Mantener la clasificación de `test:*`: todo test nuevo con DB real, servidor o efecto externo debe añadirse a `ask` (en Auto lo no listado lo decide el clasificador); no usar sufijo `:*` en patrones | idem §3 |
 | L6 | NV: 27 `ask` de tests sensibles en Auto, fetch con refspec real, protecciones reales del ruleset de GitHub, hooks `pre-push` en otros clones | idem §2 |
+
+## M. Marketing M1 — pendientes tras el cierre local (2026-12-02)
+
+M1 está **CERRADA EN DESARROLLO LOCAL — QA DE INTEGRACIÓN PENDIENTE** ([`audits/M1_CIERRE.md`](../audits/M1_CIERRE.md)). Pendientes **independientes**:
+
+| # | Pendiente | Fuente |
+|---|---|---|
+| M-1 | `RolesGuard` global **fail-open** sin metadata: decidir si se corrige globalmente (no se tocó en M1) | M0, `audits/M1_AUDITORIA_INTEGRAL` I-1 |
+| M-2 | Migración histórica ausente `20260324103000_referrer_self_onboarding_fields` (solo en el Postgres local; no resolver automáticamente; no bloquea `migrate deploy`) | `DECISIONS` D-DB-3 |
+| M-3 | Error preexistente de `vitest` en `apps/web/lib/categories/subcategoryRailThreshold.test.ts` (rompe `web:lint`/`tsc`) | `NEXT_CHAT_HANDOFF` §5 |
+| M-4 | Auditar reclamos y compras públicos para SCANNER (M1 solo lo excluyó de `POST /public/orders`); ver también hooks `me/*` de páginas públicas para MARKETING (A-5) | `M1_AUDITORIA_INTEGRAL` A-5 |
+| M-5 | Tema claro (el sitio fuerza `<html class="dark">`) | §F |
+| M-6 | **Pruebas de integración en VPS staging** de M1 (migraciones, HTTP, sesiones, tenants, navegador, accesibilidad): ejecutar `audits/M1_QA_STAGING_CHECKLIST.md` cuando el entorno esté operativo | `M1_CIERRE` |
+| M-7 | Hallazgos abiertos de la auditoría: `NotStaffAccountGuard` en uploads/geo (A-9), vistas públicas con auth opcional (A-10), auditoría fallida tras el commit (A-12), defensa en profundidad en `auth/` contra cuentas REVOKED (A-14, **requiere autorización**), `RoleSchema` web desactualizado y flash de navbar (A-15), foco en paneles inline, `<main>` anidado y colores no tokenizados (A-8) | `M1_AUDITORIA_INTEGRAL` |
+| M-8 | Siguiente etapa: **M2 — base centralizada de contactos** (sin iniciar): ver `context/M2_HANDOFF_CONTACTOS.md` | handoff |

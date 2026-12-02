@@ -14,6 +14,7 @@ Convención de nombres: `*_CLOSING` = cierre de etapa (resultado, tests, pendien
 | Marketing: guard y revocación (M1-S2) | [M1_S2_MARKETING_GUARD](./M1_S2_MARKETING_GUARD.md), [módulo](../modules/marketing-access.md) |
 | Marketing: cuentas de staff y separación consumidor (M1-S3) | [M1_S3_MARKETING_STAFF_ACCOUNTS](./M1_S3_MARKETING_STAFF_ACCOUNTS.md) |
 | Marketing: portal `/marketing` (M1-S4) | [M1_S4_MARKETING_PORTAL](./M1_S4_MARKETING_PORTAL.md), [módulo](../modules/marketing-portal.md) |
+| Marketing M1 — cierre, auditoría integral y QA de staging | [M1_CIERRE](./M1_CIERRE.md), [M1_AUDITORIA_INTEGRAL](./M1_AUDITORIA_INTEGRAL.md), [M1_QA_STAGING_CHECKLIST](./M1_QA_STAGING_CHECKLIST.md) |
 | Gastro multi-local | [V3_3_STAGE_4_GASTRO_MULTI_LOCAL_ARCHITECTURE](./V3_3_STAGE_4_GASTRO_MULTI_LOCAL_ARCHITECTURE.md), [V3_3_STAGE_4_GASTRO_MULTI_LOCAL_CLOSING](./V3_3_STAGE_4_GASTRO_MULTI_LOCAL_CLOSING.md) |
 | Lifecycle de descuentos | [V3_3_STAGE_5_GASTRO_DISCOUNTS_AUDIT](./V3_3_STAGE_5_GASTRO_DISCOUNTS_AUDIT.md), [V3_3_STAGE_5_GASTRO_DISCOUNTS_CLOSING](./V3_3_STAGE_5_GASTRO_DISCOUNTS_CLOSING.md) |
 | QR Studio | [V3_3_STAGE_6_QR_STUDIO_AUDIT](./V3_3_STAGE_6_QR_STUDIO_AUDIT.md), [V3_3_STAGE_6_QR_STUDIO_CLOSING](./V3_3_STAGE_6_QR_STUDIO_CLOSING.md) |
