@@ -63,7 +63,7 @@ export const MARKETING_NAV_GROUPS: MarketingNavGroup[] = [
   {
     id: 'planning',
     label: 'Planificación',
-    items: [{ id: 'calendar', label: 'Calendario de Marketing', soon: true }],
+    items: [{ id: 'calendar', label: 'Calendario de Marketing', href: MARKETING_CALENDAR_HREF, soon: false }],
   },
   {
     id: 'analytics',

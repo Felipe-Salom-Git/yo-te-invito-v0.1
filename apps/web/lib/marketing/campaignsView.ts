@@ -98,7 +98,7 @@ export function campaignActions(role: ViewerRole, c: Pick<CampaignSummaryView, '
     canStop: role === 'ADMIN' && stoppable,
     canReopen: owner && (c.status === 'SCHEDULED' || c.status === 'SCHEDULE_MISSED'),
     canArchive: owner && isTerminalCampaignStatus(c.status),
-    canResend: owner && (c.status === 'COMPLETED' || c.status === 'PARTIAL' || c.status === 'FAILED'),
+    canResend: owner && (c.status === 'SENDING' || c.status === 'COMPLETED' || c.status === 'PARTIAL' || c.status === 'FAILED'),
   };
 }
 
@@ -233,3 +233,5 @@ export function campaignDateLabel(c: Pick<CampaignSummaryView, 'status' | 'sched
   if (c.scheduledAt) return `${c.status === 'SCHEDULE_MISSED' ? 'Estaba programada para' : 'Programada para'} ${formatInZone(c.scheduledAt, zone)}`;
   return 'Sin fecha de envío';
 }
+
+export const isRunningStatus = isRunningCampaignStatus;

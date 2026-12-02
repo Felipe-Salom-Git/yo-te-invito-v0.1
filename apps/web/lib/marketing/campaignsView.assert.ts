@@ -46,7 +46,7 @@ const m = (s: any, mine = true) => campaignActions('MARKETING', c(s, mine));
 assert(m('DRAFT').canEdit && m('DRAFT').canConfirm && m('DRAFT').canCancel && !m('DRAFT').canStop && !m('DRAFT').canArchive, 'owner draft: edit, confirm, cancel');
 assert(m('SCHEDULED').canEdit && m('SCHEDULED').canReopen && m('SCHEDULED').canCancel && !m('SCHEDULED').canConfirm, 'owner scheduled: edit (invalidates), reopen, cancel');
 assert(m('SCHEDULE_MISSED').canReopen && m('SCHEDULE_MISSED').canEdit && m('SCHEDULE_MISSED').canCancel, 'missed schedule: review and reschedule');
-assert(!m('SENDING').canEdit && m('SENDING').canCancel && !m('PREPARING').canEdit && m('PREPARING').canCancel, 'running: cannot edit, can request cancellation');
+assert(!m('SENDING').canEdit && m('SENDING').canCancel && m('SENDING').canResend && !m('PREPARING').canEdit && m('PREPARING').canCancel, 'running: cannot edit, can request cancellation');
 assert(m('COMPLETED').canArchive && m('COMPLETED').canResend && m('PARTIAL').canResend && m('FAILED').canResend && !m('COMPLETED').canCancel && !m('CANCELLED').canResend && m('CANCELLED').canArchive, 'finished: archive; resend only where something was processed');
 assert(!m('DRAFT', false).canEdit && !m('DRAFT', false).canCancel && !m('COMPLETED', false).canResend && m('DRAFT', false).canDuplicate, 'a teammate\'s campaign: read and duplicate only');
 const a = (s: any) => campaignActions('ADMIN', c(s, false));
