@@ -3,6 +3,7 @@ import {
   NotFoundException,
   UnauthorizedException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import * as crypto from 'crypto';
 import type { Prisma } from '@prisma/client';
@@ -16,6 +17,7 @@ import type {
 import {
   AUTH_SESSION_REVOKE_REASONS,
   ErrorCode,
+  Role,
   readUserAvatarUrl,
 } from '@yo-te-invito/shared';
 import { revokeAllUserSessionsInDb } from '../../auth/auth-session-revoke.util';
@@ -122,8 +124,16 @@ export class MeAccountService {
   ): Promise<ChangePasswordResponse> {
     const user = await this.prisma.user.findFirst({
       where: { id: userId, tenantId, deletedAt: null },
-      select: { passwordHash: true },
+      select: { passwordHash: true, role: true },
     });
+    // Staff MARKETING credentials are managed only by ADMIN (D-MKT-8): no self-service change.
+    // Las credenciales de staff MARKETING las gestiona solo ADMIN: sin cambio autónomo.
+    if ((user?.role as string | undefined) === Role.MARKETING) {
+      throw new ForbiddenException({
+        code: ErrorCode.FORBIDDEN,
+        message: 'Marketing staff passwords are managed by an administrator',
+      });
+    }
     if (!user?.passwordHash) {
       throw new BadRequestException({
         code: ErrorCode.VALIDATION_FAILED,

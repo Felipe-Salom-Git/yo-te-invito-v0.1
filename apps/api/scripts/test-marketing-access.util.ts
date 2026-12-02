@@ -24,6 +24,7 @@ import { AdminApplicationsService } from '../src/modules/admin/admin-application
 import { AdminUsersService } from '../src/modules/admin/admin-users.service';
 import { CurrentMarketingContext } from '../src/modules/marketing/marketing-context.decorator';
 import { MarketingMeController } from '../src/modules/marketing/marketing-me.controller';
+import { MeAccountService } from '../src/modules/me/me-account.service';
 import { MarketingModule } from '../src/modules/marketing/marketing.module';
 import { MarketingGuard } from '../src/modules/marketing/marketing.guard';
 
@@ -121,8 +122,8 @@ async function testAccessMatrix() {
     const { prisma } = fakePrisma([row({ role })]);
     const guard = new MarketingGuard(prisma as never);
     const { host } = hostFor({ id: 'u1', tenantId: 'tenant-a', role });
-    if (role === Role.MARKETING) {
-      assert((await guard.canActivate(host)) === true, `role ${role} is allowed`);
+    if (role === Role.MARKETING || role === Role.ADMIN) {
+      assert((await guard.canActivate(host)) === true, `role ${role} is allowed (MARKETING staff / tenant ADMIN)`);
     } else {
       await rejects(() => guard.canActivate(host), ForbiddenException, `role ${role} is denied (403)`);
     }
@@ -175,7 +176,8 @@ async function testTenantFromTrustedSourceOnly() {
 async function testDeactivationAndRevocation() {
   const cases: Array<[string, Partial<Row>, new (...a: never[]) => Error]> = [
     ['role revoked (now USER)', { role: Role.USER }, ForbiddenException],
-    ['role changed to ADMIN in DB', { role: Role.ADMIN }, ForbiddenException],
+    ['role changed to a commercial role in DB', { role: Role.GASTRO_OWNER }, ForbiddenException],
+    ['role changed to SCANNER in DB', { role: Role.SCANNER }, ForbiddenException],
     ['status SUSPENDED', { status: 'SUSPENDED' }, ForbiddenException],
     ['status DELETED', { status: 'DELETED' }, ForbiddenException],
     ['soft-deleted user', { deletedAt: new Date() }, UnauthorizedException],
@@ -189,6 +191,27 @@ async function testDeactivationAndRevocation() {
       err,
       `stale MARKETING identity denied: ${label}`,
     );
+  }
+}
+
+async function testAdminAccessKeepsTheSameChecks() {
+  const adminId = { id: 'a1', tenantId: 'tenant-a', role: Role.ADMIN };
+  const okRow = row({ id: 'a1', role: Role.ADMIN, email: 'admin@yti.test' });
+  const f = fakePrisma([okRow]);
+  const host = hostFor(adminId);
+  assert((await new MarketingGuard(f.prisma as never).canActivate(host.host)) === true, 'ADMIN of the tenant is admitted');
+  assert((host.request.marketingContext as { role: string }).role === Role.ADMIN, 'context keeps the real DB role (ADMIN)');
+
+  const cases: Array<[string, Partial<Row>, new (...a: never[]) => Error]> = [
+    ['ADMIN suspended', { status: 'SUSPENDED' }, ForbiddenException],
+    ['ADMIN soft-deleted', { deletedAt: new Date() }, UnauthorizedException],
+    ['ADMIN tenant inactive', { tenant: { isActive: false, deletedAt: null } }, ForbiddenException],
+    ['ADMIN demoted to USER', { role: Role.USER }, ForbiddenException],
+    ['ADMIN of ANOTHER tenant (cross-tenant)', { tenantId: 'tenant-b' }, UnauthorizedException],
+  ];
+  for (const [label, over, err] of cases) {
+    const g = fakePrisma([row({ id: 'a1', role: Role.ADMIN, ...over })]);
+    await rejects(() => new MarketingGuard(g.prisma as never).canActivate(hostFor(adminId).host), err, `ADMIN denied: ${label}`);
   }
 }
 
@@ -254,7 +277,7 @@ async function testControllerWiring() {
     'context decorator fails closed when the guard did not run');
 
   const body = new MarketingMeController().me({
-    userId: 'u1', tenantId: 'tenant-a', role: Role.MARKETING, email: 'mk@yti.test', firstName: 'Ana', lastName: 'Mk',
+    userId: 'u1', tenantId: 'tenant-a', role: Role.MARKETING, email: null, firstName: 'Ana', lastName: 'Mk',
   });
   assert(marketingMeResponseSchema.safeParse(body).success, 'GET /marketing/me response matches the shared contract');
   assert(!('passwordHash' in body) && !('status' in body), 'response exposes no credentials or internal state');
@@ -286,14 +309,33 @@ async function testGenericRoleAdminHardening() {
   assert(mk.calls.userUpdate === 0, 'application approval did not touch the MARKETING user');
 }
 
+async function testNoSelfServicePasswordChange() {
+  let updates = 0;
+  const prisma = {
+    user: {
+      findFirst: async () => ({ passwordHash: 'x', role: Role.MARKETING }),
+      update: async () => { updates += 1; return {}; },
+    },
+    $transaction: async () => { updates += 1; },
+  };
+  await rejects(
+    () => new MeAccountService(prisma as never).changePassword('tenant-a', 'u1', { currentPassword: 'old-pass', newPassword: 'new-pass-1' }),
+    ForbiddenException,
+    'MARKETING cannot change its own password through /me/account/change-password',
+  );
+  assert(updates === 0, 'no password write happened for MARKETING');
+}
+
 async function main() {
   await testAccessMatrix();
   await testDenyByDefault();
   await testTenantFromTrustedSourceOnly();
   await testDeactivationAndRevocation();
+  await testAdminAccessKeepsTheSameChecks();
   await testSessionRevocationThroughAuthPipeline();
   await testControllerWiring();
   await testGenericRoleAdminHardening();
+  await testNoSelfServicePasswordChange();
   console.log('\nALL MARKETING ACCESS UNIT TESTS PASSED (mocks only; no PostgreSQL/HTTP integration executed)');
 }
 

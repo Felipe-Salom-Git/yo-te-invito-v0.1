@@ -26,10 +26,18 @@ export type MarketingUserRow = {
   tenant: { isActive: boolean; deletedAt: Date | null };
 };
 
+/** Roles allowed in the Marketing area: staff MARKETING and tenant ADMIN (D-MKT-8). / Roles admitidos en Marketing. */
+export const MARKETING_AREA_ROLES = [Role.MARKETING, Role.ADMIN] as const;
+export type MarketingAreaRole = (typeof MARKETING_AREA_ROLES)[number];
+
+function isMarketingAreaRole(value: unknown): value is MarketingAreaRole {
+  return value === Role.MARKETING || value === Role.ADMIN;
+}
+
 export type MarketingContext = Readonly<{
   userId: string;
   tenantId: string;
-  role: typeof Role.MARKETING;
+  role: MarketingAreaRole;
   email: string | null;
   firstName: string;
   lastName: string;
@@ -59,8 +67,8 @@ export function evaluateMarketingRequestIdentity(
   if (!identity || !isNonEmptyString(identity.id) || !isNonEmptyString(identity.tenantId)) {
     return { ok: false, decision: deny(401, 'Authentication required') };
   }
-  if (identity.role !== Role.MARKETING) {
-    return { ok: false, decision: deny(403, 'Marketing role required') };
+  if (!isMarketingAreaRole(identity.role)) {
+    return { ok: false, decision: deny(403, 'Marketing access required') };
   }
   return { ok: true, userId: identity.id, tenantId: identity.tenantId };
 }
@@ -73,9 +81,9 @@ export function evaluateMarketingUserRow(
   if (!row || row.id !== expected.userId || row.tenantId !== expected.tenantId) {
     return deny(401, 'Session invalid');
   }
-  if (row.role !== Role.MARKETING) {
+  if (!isMarketingAreaRole(row.role)) {
     // Role revoked or changed after the token was issued / Rol revocado o cambiado tras emitir el token.
-    return deny(403, 'Marketing role required');
+    return deny(403, 'Marketing access required');
   }
   if (row.status !== 'ACTIVE') {
     return deny(403, 'Account is not active');
@@ -88,7 +96,7 @@ export function evaluateMarketingUserRow(
     context: Object.freeze({
       userId: row.id,
       tenantId: row.tenantId,
-      role: Role.MARKETING,
+      role: row.role,
       email: row.email,
       firstName: row.firstName,
       lastName: row.lastName,

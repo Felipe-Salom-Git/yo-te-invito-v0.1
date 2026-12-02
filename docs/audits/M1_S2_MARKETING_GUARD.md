@@ -24,7 +24,7 @@ Documentación del módulo: [`../modules/marketing-access.md`](../modules/market
 `AdminApplicationsService.approve` hacía `user.update({ role: app.role })` sobre un usuario existente sin excluir MARKETING: un email de una cuenta MARKETING en una solicitud pública `apply-role` aprobada por ADMIN habría reemplazado el rol **sin auditoría**. Ahora devuelve 409. El `applyRole` público (`auth/auth.service.ts`) no se tocó por estar bajo `auth/`; queda como mejora opcional para una etapa con checkpoint.
 
 ## Decisión de diseño
-`ADMIN` **no** accede a `/marketing/*`: el acceso es exclusivo de MARKETING (el ADMIN administra las cuentas por endpoints propios). Si se quiere vista de ADMIN sobre el portal, es una decisión nueva.
+**Actualizado en M1-S3 (D-MKT-8):** `MarketingGuard` admite MARKETING **y** ADMIN (de su tenant); la matriz vigente está en [`../modules/marketing-access.md`](../modules/marketing-access.md). En S2 se había implementado como exclusivo de MARKETING.
 
 ## Pruebas — unitarias (mocks) vs. integración
 | Prueba | Tipo | Resultado |

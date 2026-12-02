@@ -34,7 +34,9 @@ function throwDecision(decision: Extract<MarketingAccessDecision, { allowed: fal
  * - Deny by default: no identity, other role, inactive account/tenant or revoked role → rejected.
  * - Re-reads the user from PostgreSQL (role/status/tenant) so revocation applies on the next request.
  * - Does NOT read body, query, params or headers: the tenant comes only from the database row.
- * - Only MARKETING passes (ADMIN does not): ADMIN manages accounts through dedicated admin endpoints.
+ * - Admits MARKETING (internal staff) and ADMIN (full access to Marketing tools inside its own tenant, D-MKT-8).
+ *   Every other role is denied. Staff-account management endpoints stay ADMIN-only via `RolesGuard`.
+ *   Admite MARKETING y ADMIN (dentro de su tenant); los demás roles quedan excluidos.
  * - It does not replace `RolesGuard`, which stays untouched (D-MKT-6).
  */
 @Injectable()
