@@ -1,5 +1,7 @@
 # Handoff autosuficiente — M5 (Campañas Email) y siguientes
 
+> **Actualización:** M5 se ejecutó en local (cierre [`../audits/M5_CIERRE.md`](../audits/M5_CIERRE.md)); continuar con [`M5_1_HANDOFF.md`](./M5_1_HANDOFF.md). Este archivo se conserva como contexto del arranque de M5.
+
 Para abrir una conversación nueva sin el contexto de M4. **M5 NO se inició** y requiere aprobación expresa. Estado: M4 **cerrada en desarrollo local, QA de integración y rendimiento pendientes** ([`../audits/M4_CIERRE.md`](../audits/M4_CIERRE.md)). Etiquetas: **[código]** verificado en el repositorio · **[NV]** no verificado/no ejecutado.
 
 ## 1. Dónde estás

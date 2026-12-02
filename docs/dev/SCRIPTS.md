@@ -61,6 +61,12 @@
 | `pnpm --filter api run test:marketing-contacts` | No | Unitaria con Prisma en memoria (M4-S2): listado enmascarado, aislamiento por tenant, filtros (incl. negativos), tope de 5.000 candidatos, ficha/historial auditados, solo lectura. PostgreSQL NO ejecutado. |
 | `pnpm --filter api run test:marketing-contacts-static` | No | Estática (M4): guards, solo lectura, sin exportación/SQL crudo y forma de la migración `20261202170000_marketing_segments`. |
 | `pnpm --filter api run test:marketing-segments` | No | Unitaria con Prisma en memoria (M4-S4): segmentos compartidos (permisos, tenant, auditoría transaccional, eliminación lógica), vista previa dinámica, cuota de destinatarios e indicadores. PostgreSQL NO ejecutado. |
+| `pnpm --filter api run test:rate-limiter` | No | Unitaria (M5-S2): limitador distribuido con almacén en memoria y cliente Redis falso (ventana deslizante, reservas, aislamiento, falla cerrado, baja pública). **Redis/Lua NO ejecutados.** |
+| `pnpm --filter api run test:marketing-campaign-shared` | No | Unitaria pura (M5-S3): bloques, ciclo de vida, decisión de programación, política de reintentos y clasificación de resultados. |
+| `pnpm --filter api run test:marketing-campaigns` | No | Unitaria con Prisma y limitador en memoria (M5-S3): permisos MARKETING/ADMIN, plantillas, borradores, confirmación, cancelación, duplicación, renderizador. PostgreSQL/Redis NO ejecutados. |
+| `pnpm --filter api run test:marketing-campaign-audience` | No | Unitaria (M5-S4): materialización desde filtros congelados, reevaluación antes de cada intento, bajas por token, clasificación SMTP, aislamiento del motor heredado. |
+| `pnpm --filter api run test:marketing-campaign-engine` | No | Unitaria (M5-S5): compuertas, programación y recuperación, despachador único, reintentos, cancelación, reenvío manual, métricas (proveedor y cola simulados). |
+| `pnpm --filter api run test:marketing-campaigns-di` | No | Estática (M5): cableado de inyección de dependencias leyendo `dist` (requiere `pnpm --filter api run build`). No arranca la API. |
 | `pnpm --filter api run test:web-marketing-contacts` | No | Aserciones de lógica pura y escaneo de fuentes (M4-S3/S4): URL de filtros, etiquetas, indicadores, sin descargas ni reglas de negocio en la UI. Sin navegador. |
 | `pnpm --filter api run test:web-marketing-portal` | No | Lógica pura del portal `/marketing`: matriz del gate (sin bucles), navegación «Próximamente», menú y navbar de staff |
 | `pnpm --filter api run test:referral-*` | No | Util % / propuestas / solicitudes pago |

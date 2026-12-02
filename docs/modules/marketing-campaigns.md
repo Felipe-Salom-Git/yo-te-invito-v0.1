@@ -1,6 +1,6 @@
 # Módulo `marketing-campaigns` — campañas Email del portal Marketing (M5)
 
-Estado: **S3 implementado en local** (dominio comercial); S4 (audiencias, bajas) y S5 (motor) se documentan abajo al implementarse. Decisiones: D-MKT-39…47 ([`DECISIONS.md`](../decisions/DECISIONS.md)) · plan: [`M5_S1_PLAN`](../audits/M5_S1_PLAN.md). Migración `20261202180000_marketing_campaigns` **sin aplicar**. Todo lo que requiere PostgreSQL/Redis/SMTP/HTTP/navegador es **NO EJECUTADO**.
+Estado: **S3–S5 implementados en local** (dominio, audiencias/bajas y motor; envío real deshabilitado). Cierre: [`M5_CIERRE`](../audits/M5_CIERRE.md). Decisiones: D-MKT-39…47 ([`DECISIONS.md`](../decisions/DECISIONS.md)) · plan: [`M5_S1_PLAN`](../audits/M5_S1_PLAN.md). Migración `20261202180000_marketing_campaigns` **sin aplicar**. Todo lo que requiere PostgreSQL/Redis/SMTP/HTTP/navegador es **NO EJECUTADO**.
 
 ## 1. Piezas (S3)
 | Pieza | Ubicación | Función |
@@ -40,3 +40,13 @@ MARKETING: crea, edita (propias), duplica, confirma, programa, cancela; lee todo
 **Ventana residual (documentada):** una baja confirmada después de la reevaluación y antes de que SMTP acepte el mensaje no puede evitarse (la duración del envío); el siguiente intento ya la respeta. No se mantiene ningún bloqueo de PostgreSQL durante la llamada SMTP.
 **Límites conocidos:** el límite de 5.000 y la cuota se prueban con servicios en memoria; SPF/DKIM/DMARC y el soporte real del proveedor para `List-Unsubscribe` son **NV**; rebotes asíncronos y quejas no son observables con SMTP.
 **Pruebas:** `test:marketing-campaign-audience`. **NO EJECUTADO:** PostgreSQL real, Redis, SMTP, HTTP, navegador.
+
+## 7. S5 — motor, reintentos, reenvío y métricas (implementado en local)
+| Pieza | Función |
+|---|---|
+| `CampaignDispatcherService` | **Único** punto que habla con el proveedor. Orden: compuertas → cancelación/ventana/integridad → presupuesto diario (reserva) → transacción corta (bloqueo de `Contact`, reevaluación, reclamo) → **SMTP fuera de toda transacción** → resultado explícito |
+| `CampaignRunnerService` | Reconciliador: la base manda y cada transición es una actualización condicional (varias instancias a la vez, una gana). Inicia las vencidas o las marca `SCHEDULE_MISSED` (30 min, compuerta/remitente/publicación/integridad), convierte reclamos vencidos en `UNCERTAIN`, reanuda preparaciones interrumpidas, encola lo vencido y cierra campañas |
+| `MarketingCampaignEngine` | Cableado BullMQ: cola `marketing-campaign-send` (jobId `rcp-<destinatario>-<intento>`, sin reintentos propios de BullMQ) y tick repetible único. **Sin `REDIS_URL` no arranca**: no hay camino en línea ni en memoria |
+| `CampaignResendService` | Reenvío manual: solo `FAILED`/`UNCERTAIN` agotados; idempotente, acotado, auditado; vuelve a `PENDING` y pasa por el mismo despachador |
+| `CampaignMetricsService` | Métricas con datos verificables (aceptado por SMTP ≠ entregado); lista de destinatarios enmascarada |
+Reintentos y resultados inciertos: ver [`M5_CIERRE`](../audits/M5_CIERRE.md) §6. Pruebas: `test:marketing-campaign-engine`, `test:marketing-campaigns-di` (requiere `pnpm --filter api run build`). **NO EJECUTADO:** Redis/BullMQ, PostgreSQL, SMTP, HTTP, navegador.

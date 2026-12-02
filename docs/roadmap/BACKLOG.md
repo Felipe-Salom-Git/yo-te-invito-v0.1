@@ -197,3 +197,18 @@ M4 (CRM, contactos y segmentación) está **CERRADA EN DESARROLLO LOCAL — QA D
 | Q-4 | **Exportación** (CSV/Excel) y **audiencia de campaña**: requieren aprobación funcional específica (campos, quién, límites, auditoría) — M5 | D-MKT-34 |
 | Q-5 | Confirmar con asesoría legal qué ve Marketing de contactos sin consentimiento (nombre, ciudad, edad; email y teléfono enmascarados) | `audits/M4_CIERRE.md` H-7 |
 | Q-6 | Panel administrativo de consentimientos/supresiones, formularios de Actividades/Rentals (D-ACT-2), doble opt-in operativo y bajas de contactos sin cuenta (fuera de M4) | `context/M5_HANDOFF.md` |
+
+## R. Marketing M5 — pendientes tras el cierre local (2026-12-02)
+
+M5 (campañas Email, backend) está **CERRADA EN DESARROLLO LOCAL — QA DE INTEGRACIÓN PENDIENTE; ENVÍO REAL DESHABILITADO** ([`audits/M5_CIERRE.md`](../audits/M5_CIERRE.md)). Resuelve Q-3 (limitador persistente) y Q-4 (audiencia de campaña) y O-3/P-4 en lo que toca al motor (la retirada visual queda en M5.1).
+
+| # | Pendiente | Fuente |
+|---|---|---|
+| R-1 | **QA de integración de M5** (migración `20261202180000_marketing_campaigns`, Redis/Lua/BullMQ, SMTP real, carreras baja↔envío, recuperación ante caída del worker): ejecutar `audits/M5_QA_STAGING_CHECKLIST.md` A–I antes de activar `MARKETING_EMAIL_SENDING_ENABLED` | `M5_CIERRE` §9 |
+| R-2 | **M5.1 — portal visual:** lista/detalle, editor de bloques, selector de publicaciones, previsualización (falta un endpoint que exponga `renderCampaignEmail`), plantillas, calendario, confirmación, resultados, botón de reenvío | `context/M5_1_HANDOFF.md` |
+| R-3 | **Retiro visual** de la creación de campañas de ADMIN (`/admin/campanas` solo historial) y de la sección heredada «Comunicaciones» de `/me/account`; decidir si se rechaza el opt-in heredado de `PATCH /me/marketing-preferences`; el motor heredado queda **cerrado por defecto** (`LEGACY_CAMPAIGN_ENGINE_ENABLED`) | D-MKT-41 |
+| R-4 | Configuración del operador (todo cerrado por defecto): `MARKETING_EMAIL_SENDING_ENABLED`, presupuesto diario, remitentes autorizados, `MARKETING_UNSUBSCRIBE_SECRET`, `API_PUBLIC_URL`, límites; verificar SPF/DKIM/DMARC y los límites reales de DonWeb/Ferozo | `apps/api/.env.example` |
+| R-5 | Rebotes asíncronos, quejas y entrega efectiva **no son observables con SMTP**: etapa de entregabilidad (contratos ya extensibles, sin webhooks); métricas avanzadas (M7) | D-MKT-42 |
+| R-6 | Medir el rendimiento del tope de 5.000 destinatarios y del reconciliador (lote de 500) con datos reales | D-MKT-45 |
+| R-7 | Error preexistente: `scripts/smoke-user-portal.ts(635)` (sintaxis) impide `tsc -p tsconfig.scripts.json` global; `web:lint` por `vitest` | `M5_CIERRE` §9 |
+| R-8 | Tipos de publicación: «locales gastronómicos» sin soporte en el dominio de campañas; WhatsApp (M6); doble opt-in y baja de contactos sin cuenta; exportación (sin aprobar) | D-MKT-44, D-MKT-34 |
