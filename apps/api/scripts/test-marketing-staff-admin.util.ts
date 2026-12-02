@@ -26,6 +26,7 @@ import { JwtOrDevAuthGuard } from '../src/auth/jwt-or-dev-auth.guard';
 import { REQUIRE_ROLES_KEY, RolesGuard } from '../src/common/guards/roles.guard';
 import { AdminMarketingStaffController } from '../src/modules/admin-marketing-staff/admin-marketing-staff.controller';
 import { AdminMarketingStaffService } from '../src/modules/admin-marketing-staff/admin-marketing-staff.service';
+import { assertNoCredentialKeys, writeStaffAudit } from '../src/modules/admin-marketing-staff/marketing-staff-audit.util';
 import { AdminDeepDeleteService } from '../src/modules/admin/admin-deep-delete.service';
 import { AdminUsersService } from '../src/modules/admin/admin-users.service';
 
@@ -51,7 +52,15 @@ function createFakePrisma() {
   const users: AnyRow[] = [];
   const staff: AnyRow[] = [];
   const sessions: AnyRow[] = [];
-  const state = { seq: 0, failNextUserCreateWithP2002: false };
+  const audit: AnyRow[] = [];
+  const state = { seq: 0, failNextUserCreateWithP2002: false, failAudit: false };
+  const snapshot = () => structuredClone({ users, staff, sessions, audit });
+  const restore = (s: ReturnType<typeof snapshot>) => {
+    users.splice(0, users.length, ...s.users);
+    staff.splice(0, staff.length, ...s.staff);
+    sessions.splice(0, sessions.length, ...s.sessions);
+    audit.splice(0, audit.length, ...s.audit);
+  };
   const locks = new Map<string, Promise<void>>();
   /** Random yields to provoke interleavings between concurrent operations. */
   const jitter = () => new Promise<void>((r) => setTimeout(r, Math.floor(Math.random() * 3)));
@@ -99,6 +108,13 @@ function createFakePrisma() {
         return { count: 1 };
       },
     },
+    auditLog: {
+      create: async ({ data }: AnyRow) => {
+        if (state.failAudit) throw new Error('AUDIT_WRITE_FAILED');
+        audit.push({ ...data });
+        return data;
+      },
+    },
     authSession: {
       updateMany: async ({ where, data }: AnyRow) => {
         sessions.filter((s) => matches(s, where)).forEach((s) => Object.assign(s, data));
@@ -128,6 +144,8 @@ function createFakePrisma() {
       if (Array.isArray(arg)) return Promise.all(arg);
       // Interactive transaction: `$queryRaw` (SELECT … FOR UPDATE) takes a per-account lock held until the tx ends.
       const held: Array<() => void> = [];
+      // Rollback point: taken at tx start and refreshed once the row lock is held (writes only happen after it).
+      let rollbackPoint = snapshot();
       const tx: AnyRow = Object.create(prisma);
       tx.$queryRaw = async (_strings: unknown, ...values: unknown[]) => {
         if (process.env.FAKE_PRISMA_DISABLE_LOCKS === '1') return [];
@@ -138,16 +156,20 @@ function createFakePrisma() {
         locks.set(key, previous.then(() => mine));
         await previous;
         held.push(release);
+        rollbackPoint = snapshot();
         return [];
       };
       try {
         return await (arg as (t: AnyRow) => Promise<unknown>)(tx);
+      } catch (error) {
+        restore(rollbackPoint); // an error inside the transaction undoes ALL its writes (state + audit)
+        throw error;
       } finally {
         held.forEach((r) => r());
       }
     },
   };
-  return { prisma, users, staff, sessions, state };
+  return { prisma, users, staff, sessions, state, audit };
 }
 
 function verifyScrypt(password: string, stored: string): boolean {
@@ -221,8 +243,8 @@ function testStrictInputs() {
 
 async function testLifecycle() {
   const db = createFakePrisma();
-  const auditLog: AnyRow[] = [];
-  const svc = new AdminMarketingStaffService(db.prisma as never, { logAction: async (p: AnyRow) => void auditLog.push(p) } as never);
+  const svc = new AdminMarketingStaffService(db.prisma as never);
+  const auditLog = db.audit;
   const dump = () => JSON.stringify([auditLog, db.users.map((u) => ({ ...u, passwordHash: undefined })), db.staff]);
 
   // ── create with an ADMIN-defined password
@@ -334,7 +356,6 @@ async function testLifecycle() {
 }
 
 async function testConcurrentTransitionsKeepInvariants() {
-  const audit = { logAction: async () => undefined };
   const scenarios: Array<[string, (s: AdminMarketingStaffService, id: string) => Array<Promise<unknown>>, string]> = [
     ['reactivate || revoke on a SUSPENDED account', (s, id) => [s.reactivate(ADMIN_A, id), s.revoke(ADMIN_A, id, {})], 'REVOKED'],
     ['reactivate || remove on a SUSPENDED account', (s, id) => [s.reactivate(ADMIN_A, id), s.remove(ADMIN_A, id)], 'DELETED'],
@@ -348,7 +369,7 @@ async function testConcurrentTransitionsKeepInvariants() {
     const TRIALS = 25;
     for (let i = 0; i < TRIALS; i += 1) {
       const db = createFakePrisma();
-      const svc = new AdminMarketingStaffService(db.prisma as never, audit as never);
+      const svc = new AdminMarketingStaffService(db.prisma as never);
       const acc = await svc.create(ADMIN_A, { username: `u${i}`, firstName: 'A', lastName: 'B', password: GOOD_PASSWORD });
       await svc.suspend(ADMIN_A, acc.userId);
       const results = await Promise.allSettled(run(svc, acc.userId));
@@ -363,6 +384,85 @@ async function testConcurrentTransitionsKeepInvariants() {
     }
     assert(violations === 0 && doubleWins === 0, `concurrency: ${label} → always ${finalState}, no resurrection, single winner for duplicates (${TRIALS} interleavings)`);
   }
+}
+
+async function testAuditFailureIsAtomic() {
+  const GEN = { generatePassword: true } as const;
+  const operations: Array<[string, 'ACTIVE' | 'SUSPENDED', (s: AdminMarketingStaffService, id: string) => Promise<unknown>]> = [
+    ['update', 'ACTIVE', (s, id) => s.update(ADMIN_A, id, { firstName: 'Cambiado' })],
+    ['suspend', 'ACTIVE', (s, id) => s.suspend(ADMIN_A, id)],
+    ['reactivate', 'SUSPENDED', (s, id) => s.reactivate(ADMIN_A, id)],
+    ['revoke', 'ACTIVE', (s, id) => s.revoke(ADMIN_A, id, { reason: 'motivo' })],
+    ['resetPassword (generated)', 'ACTIVE', (s, id) => s.resetPassword(ADMIN_A, id, GEN)],
+    ['resetPassword (admin-defined)', 'ACTIVE', (s, id) => s.resetPassword(ADMIN_A, id, { password: GOOD_PASSWORD })],
+    ['remove', 'ACTIVE', (s, id) => s.remove(ADMIN_A, id)],
+  ];
+  for (const [label, prep, run] of operations) {
+    const db = createFakePrisma();
+    const svc = new AdminMarketingStaffService(db.prisma as never);
+    const acc = await svc.create(ADMIN_A, { username: 'atomic.mk', firstName: 'A', lastName: 'B', password: GOOD_PASSWORD });
+    if (prep === 'SUSPENDED') await svc.suspend(ADMIN_A, acc.userId);
+    db.sessions.push({ id: 'live', userId: acc.userId, revokedAt: null, revokeReason: null });
+    const before = JSON.stringify({ users: db.users, staff: db.staff, sessions: db.sessions, audit: db.audit });
+
+    db.state.failAudit = true;
+    let failure: unknown;
+    let returned: unknown;
+    try {
+      returned = await run(svc, acc.userId);
+    } catch (e) {
+      failure = e;
+    }
+    assert((failure as Error)?.message === 'AUDIT_WRITE_FAILED' && returned === undefined, `atomicity: ${label} fails as a whole when the audit write fails (nothing is returned)`);
+    const after = JSON.stringify({ users: db.users, staff: db.staff, sessions: db.sessions, audit: db.audit });
+    assert(after === before, `atomicity: ${label} leaves the account, sessions and audit exactly as before (full rollback)`);
+    assert(!String((failure as Error)?.stack ?? '').includes(GOOD_PASSWORD), `atomicity: ${label} error carries no credentials`);
+
+    db.state.failAudit = false;
+    const auditBefore = db.audit.length;
+    const retried = (await run(svc, acc.userId)) as { generatedPassword?: string } | undefined;
+    assert(db.audit.length === auditBefore + 1, `atomicity: ${label} retried after the failure completes once, with exactly one audit row`);
+    if (label === 'resetPassword (generated)') {
+      assert(typeof retried?.generatedPassword === 'string', 'atomicity: the generated password is disclosed only by the successful attempt');
+      assert(!JSON.stringify(db.audit).includes(retried!.generatedPassword!), 'atomicity: the generated password never reaches the audit');
+    }
+  }
+
+  // create: a failing audit write leaves no user, no staff account and no reserved username.
+  const db = createFakePrisma();
+  const svc = new AdminMarketingStaffService(db.prisma as never);
+  db.state.failAudit = true;
+  let created: unknown;
+  try {
+    created = await svc.create(ADMIN_A, { username: 'atomic.new', firstName: 'A', lastName: 'B', ...GEN });
+  } catch (e) {
+    assert((e as Error).message === 'AUDIT_WRITE_FAILED', 'atomicity: create fails with the audit error');
+  }
+  assert(created === undefined && db.users.length === 0 && db.staff.length === 0 && db.audit.length === 0, 'atomicity: failed create leaves no user, staff account or audit row (the password was never disclosed)');
+  db.state.failAudit = false;
+  const ok = await svc.create(ADMIN_A, { username: 'atomic.new', firstName: 'A', lastName: 'B', ...GEN });
+  assert(ok.state === 'ACTIVE' && typeof ok.generatedPassword === 'string' && db.audit.length === 1, 'atomicity: the same username can be created right after the failed attempt');
+
+  // lost response after a SUCCESSFUL commit → safe recovery: reset generates a new password and revokes every session.
+  db.sessions.push({ id: 'old', userId: ok.userId, revokedAt: null, revokeReason: null });
+  const recovered = await svc.resetPassword(ADMIN_A, ok.userId, GEN);
+  assert(recovered.generatedPassword !== ok.generatedPassword, 'recovery: resetting after a lost response issues a different password');
+  assert(db.sessions.find((s) => s.id === 'old')!.revokedAt instanceof Date, 'recovery: every session is revoked by the reset');
+  assert(!verifyScrypt(ok.generatedPassword!, db.users[0].passwordHash) && verifyScrypt(recovered.generatedPassword!, db.users[0].passwordHash), 'recovery: the lost password stops working');
+
+  // credential guard of the transactional audit writer
+  assertNoCredentialKeys({ passwordSource: 'GENERATED', sessionsRevoked: true, nested: { state: 'ACTIVE' } });
+  for (const bad of [{ password: 'x' }, { generatedPassword: 'x' }, { nested: { passwordHash: 'h' } }, { list: [{ Token: 't' }] }, { SECRET: 's' }]) {
+    let threw = false;
+    try { assertNoCredentialKeys(bad); } catch { threw = true; }
+    assert(threw, `audit writer rejects credential fields: ${Object.keys(bad)[0]}`);
+  }
+  let wrote = 0;
+  let blocked = false;
+  try {
+    await writeStaffAudit({ auditLog: { create: async () => { wrote += 1; } } } as never, { tenantId: 't', actor: { id: 'a', role: 'ADMIN' }, action: 'MARKETING_USER_CREATED' as never, entityId: 'e', metadata: { password: 'x' } });
+  } catch { blocked = true; }
+  assert(blocked && wrote === 0, 'audit writer refuses to persist a payload with credentials');
 }
 
 async function testGenericAdminPathsCannotBypass() {
@@ -392,6 +492,7 @@ async function main() {
   testStrictInputs();
   await testLifecycle();
   await testConcurrentTransitionsKeepInvariants();
+  await testAuditFailureIsAtomic();
   await testGenericAdminPathsCannotBypass();
   console.log('\nALL MARKETING STAFF ADMIN UNIT TESTS PASSED (in-memory Prisma; no PostgreSQL/HTTP integration executed)');
 }

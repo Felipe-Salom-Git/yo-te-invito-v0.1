@@ -20,7 +20,7 @@ import {
 import { revokeAllUserSessionsInDb } from '../../auth/auth-session-revoke.util';
 import { hashPassword } from '../../common/password.util';
 import { PrismaService } from '../../prisma/prisma.service';
-import { AuditService } from '../audit/audit.service';
+import { writeStaffAudit } from './marketing-staff-audit.util';
 import {
   buildStaffListWhere,
   generateStaffPassword,
@@ -51,14 +51,15 @@ const ACCOUNT_INCLUDE = {
  * - Deletion is logical: the username is released (null) and history/audit are preserved.
  * - Every state change runs under a row lock on the staff account and RE-VALIDATES the state inside the
  *   transaction, so concurrent operations cannot resurrect a REVOKED/DELETED account (M1 audit M-2).
- *   Cada cambio de estado bloquea la fila y revalida dentro de la transacción: sin carreras.
+ * - ATOMICITY (M1.1-S3): the audit row is written INSIDE the same transaction as the state change. If the audit
+ *   write fails, everything rolls back: an error response always means "nothing happened", and a generated password
+ *   is only ever returned after the commit. A lost response after a successful commit is recovered by resetting the
+ *   password (a new one is generated and every session is revoked).
+ *   Atomicidad: la auditoría se escribe en la misma transacción; un error siempre significa «no pasó nada».
  */
 @Injectable()
 export class AdminMarketingStaffService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly audit: AuditService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   async list(tenantId: string, query: MarketingStaffListQuery): Promise<MarketingStaffListResponse> {
     const where = buildStaffListWhere(tenantId, query);
@@ -114,7 +115,7 @@ export class AdminMarketingStaffService {
           },
           select: { id: true },
         });
-        return tx.marketingStaffAccount.create({
+        const created = await tx.marketingStaffAccount.create({
           data: {
             tenantId: actor.tenantId,
             userId: user.id,
@@ -124,6 +125,19 @@ export class AdminMarketingStaffService {
           },
           include: ACCOUNT_INCLUDE,
         });
+        await writeStaffAudit(tx, {
+          tenantId: actor.tenantId,
+          actor,
+          action: AuditAction.MARKETING_USER_CREATED,
+          entityId: user.id,
+          after: { username: body.username, firstName: body.firstName, lastName: body.lastName },
+          metadata: {
+            accountId: created.id,
+            emailVerification: 'ADMIN_ENABLED_NOT_OWNERSHIP_PROOF',
+            passwordSource: generated ? 'GENERATED' : 'ADMIN_DEFINED',
+          },
+        });
+        return created;
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
@@ -132,25 +146,12 @@ export class AdminMarketingStaffService {
       throw error;
     }
 
-    await this.audit.logAction({
-      tenantId: actor.tenantId,
-      actorId: actor.id,
-      actorRole: actor.role,
-      action: AuditAction.MARKETING_USER_CREATED,
-      entityType: 'MarketingStaffAccount',
-      entityId: account.userId,
-      after: { username: body.username, firstName: body.firstName, lastName: body.lastName },
-      metadata: {
-        accountId: account.id,
-        emailVerification: 'ADMIN_ENABLED_NOT_OWNERSHIP_PROOF',
-        passwordSource: generated ? 'GENERATED' : 'ADMIN_DEFINED',
-      },
-    });
+    // Only after the commit is the generated password disclosed (once).
     return { ...toStaffSummary(account), ...(generated ? { generatedPassword: generated } : {}) };
   }
 
   async update(actor: StaffActor, userId: string, body: UpdateMarketingStaffBody): Promise<MarketingStaffSummary> {
-    const { before, fresh } = await this.withLockedAccount(actor.tenantId, userId, async (tx, account) => {
+    const fresh = await this.withLockedAccount(actor.tenantId, userId, async (tx, account) => {
       this.assertState(account, ['ACTIVE', 'SUSPENDED'], 'Solo se pueden editar cuentas activas o suspendidas');
       await tx.user.update({
         where: { id: userId },
@@ -159,20 +160,16 @@ export class AdminMarketingStaffService {
           ...(body.lastName !== undefined ? { lastName: body.lastName } : {}),
         },
       });
-      return {
+      const updated = await this.findAccount(tx, actor.tenantId, userId);
+      await writeStaffAudit(tx, {
+        tenantId: actor.tenantId,
+        actor,
+        action: AuditAction.MARKETING_USER_UPDATED,
+        entityId: userId,
         before: { firstName: account.user.firstName, lastName: account.user.lastName },
-        fresh: await this.findAccount(tx, actor.tenantId, userId),
-      };
-    });
-    await this.audit.logAction({
-      tenantId: actor.tenantId,
-      actorId: actor.id,
-      actorRole: actor.role,
-      action: AuditAction.MARKETING_USER_UPDATED,
-      entityType: 'MarketingStaffAccount',
-      entityId: userId,
-      before,
-      after: { firstName: fresh.user.firstName, lastName: fresh.user.lastName },
+        after: { firstName: updated.user.firstName, lastName: updated.user.lastName },
+      });
+      return updated;
     });
     return toStaffSummary(fresh);
   }
@@ -222,6 +219,10 @@ export class AdminMarketingStaffService {
     });
   }
 
+  /**
+   * Sets a new password (ADMIN-defined or generated). It is also the safe recovery path when the response of a
+   * successful create/reset was lost: a new password is generated and every existing session is revoked.
+   */
   async resetPassword(
     actor: StaffActor,
     userId: string,
@@ -233,16 +234,14 @@ export class AdminMarketingStaffService {
       this.assertState(account, ['ACTIVE', 'SUSPENDED'], 'No se puede cambiar la contraseña de una cuenta revocada o eliminada');
       await tx.user.update({ where: { id: userId }, data: { passwordHash: hashPassword(plain) } });
       await revokeAllUserSessionsInDb(tx, userId, AUTH_SESSION_REVOKE_REASONS.PASSWORD_RESET);
+      await writeStaffAudit(tx, {
+        tenantId: actor.tenantId,
+        actor,
+        action: AuditAction.MARKETING_USER_PASSWORD_SET,
+        entityId: userId,
+        metadata: { passwordSource: generated ? 'GENERATED' : 'ADMIN_DEFINED', sessionsRevoked: true },
+      });
       return this.findAccount(tx, actor.tenantId, userId);
-    });
-    await this.audit.logAction({
-      tenantId: actor.tenantId,
-      actorId: actor.id,
-      actorRole: actor.role,
-      action: AuditAction.MARKETING_USER_PASSWORD_SET,
-      entityType: 'MarketingStaffAccount',
-      entityId: userId,
-      metadata: { passwordSource: generated ? 'GENERATED' : 'ADMIN_DEFINED', sessionsRevoked: true },
     });
     return { ...toStaffSummary(fresh), ...(generated ? { generatedPassword: generated } : {}) };
   }
@@ -250,9 +249,9 @@ export class AdminMarketingStaffService {
   /** Logical delete: history and audit are preserved; the username is released for reuse. */
   async remove(actor: StaffActor, userId: string): Promise<MarketingStaffSummary> {
     const now = new Date();
-    const { before, accountId, fresh } = await this.withLockedAccount(actor.tenantId, userId, async (tx, account) => {
+    const fresh = await this.withLockedAccount(actor.tenantId, userId, async (tx, account) => {
       this.assertState(account, ['ACTIVE', 'SUSPENDED', 'REVOKED'], 'La cuenta ya está eliminada');
-      const snapshot = {
+      const before = {
         username: account.user.username,
         firstName: account.user.firstName,
         lastName: account.user.lastName,
@@ -263,18 +262,16 @@ export class AdminMarketingStaffService {
         data: { status: UserStatus.DELETED, deletedAt: now, passwordHash: null, username: null, sessionsRevokedAt: now },
       });
       await revokeAllUserSessionsInDb(tx, userId, AUTH_SESSION_REVOKE_REASONS.USER_DELETED, now);
-      return { before: snapshot, accountId: account.id, fresh: await this.findAccount(tx, actor.tenantId, userId) };
-    });
-    await this.audit.logAction({
-      tenantId: actor.tenantId,
-      actorId: actor.id,
-      actorRole: actor.role,
-      action: AuditAction.MARKETING_USER_DELETED,
-      entityType: 'MarketingStaffAccount',
-      entityId: userId,
-      before,
-      after: { state: 'DELETED', usernameReleased: true },
-      metadata: { accountId },
+      await writeStaffAudit(tx, {
+        tenantId: actor.tenantId,
+        actor,
+        action: AuditAction.MARKETING_USER_DELETED,
+        entityId: userId,
+        before,
+        after: { state: 'DELETED', usernameReleased: true },
+        metadata: { accountId: account.id },
+      });
+      return this.findAccount(tx, actor.tenantId, userId);
     });
     return toStaffSummary(fresh);
   }
@@ -293,22 +290,21 @@ export class AdminMarketingStaffService {
     },
   ): Promise<MarketingStaffSummary> {
     const now = new Date();
-    const { before, fresh } = await this.withLockedAccount(actor.tenantId, userId, async (tx, account) => {
+    const fresh = await this.withLockedAccount(actor.tenantId, userId, async (tx, account) => {
       this.assertState(account, spec.from, spec.message);
-      const stateBefore = { state: staffStateOf(account) };
+      const stateBefore = staffStateOf(account);
       await spec.apply(tx, now);
-      return { before: stateBefore, fresh: await this.findAccount(tx, actor.tenantId, userId) };
-    });
-    await this.audit.logAction({
-      tenantId: actor.tenantId,
-      actorId: actor.id,
-      actorRole: actor.role,
-      action: spec.action,
-      entityType: 'MarketingStaffAccount',
-      entityId: userId,
-      before,
-      after: { state: staffStateOf(fresh) },
-      ...(spec.metadata ? { metadata: spec.metadata } : {}),
+      const updated = await this.findAccount(tx, actor.tenantId, userId);
+      await writeStaffAudit(tx, {
+        tenantId: actor.tenantId,
+        actor,
+        action: spec.action,
+        entityId: userId,
+        before: { state: stateBefore },
+        after: { state: staffStateOf(updated) },
+        ...(spec.metadata ? { metadata: spec.metadata } : {}),
+      });
+      return updated;
     });
     return toStaffSummary(fresh);
   }

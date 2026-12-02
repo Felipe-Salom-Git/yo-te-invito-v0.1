@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Button, Input, useToast } from '@/components';
-import { getErrorMessage } from '@/lib/errors';
+import { describeStaffOperationError } from '@/lib/marketing/staffOperationErrors';
 import { useCreateMarketingStaff } from '@/lib/query/admin-marketing-staff';
 import {
   MARKETING_STAFF_PASSWORD_MIN_LENGTH,
@@ -45,7 +45,7 @@ export function MarketingStaffCreateForm({ onCreated, onCancel }: MarketingStaff
       onCreated(created);
       addToast('Cuenta de staff creada', 'success');
     } catch (err) {
-      setError(getErrorMessage(err));
+      setError(describeStaffOperationError(err, 'create'));
     }
   };
 

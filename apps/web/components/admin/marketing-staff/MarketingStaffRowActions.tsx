@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Button, Input, useToast } from '@/components';
-import { getErrorMessage } from '@/lib/errors';
+import { describeStaffOperationError, type StaffOperationKind } from '@/lib/marketing/staffOperationErrors';
 import { marketingStaffAllowedActions } from '@/lib/admin/marketing-staff-labels';
 import {
   useReactivateMarketingStaff,
@@ -57,14 +57,14 @@ export function MarketingStaffRowActions({ account, onPasswordGenerated }: Marke
     setConfirmText('');
   };
 
-  const run = async (action: () => Promise<unknown>, okMessage: string) => {
+  const run = async (action: () => Promise<unknown>, okMessage: string, kind: StaffOperationKind = 'other') => {
     setError(null);
     try {
       await action();
       addToast(okMessage, 'success');
       close();
     } catch (err) {
-      setError(getErrorMessage(err));
+      setError(describeStaffOperationError(err, kind));
     }
   };
 
@@ -82,7 +82,7 @@ export function MarketingStaffRowActions({ account, onPasswordGenerated }: Marke
     return run(async () => {
       const result = await setPasswordMutation.mutateAsync({ userId: account.userId, body: parsed.data });
       if (result.generatedPassword) onPasswordGenerated(result.username, result.generatedPassword);
-    }, 'Contraseña actualizada y sesiones cerradas');
+    }, 'Contraseña actualizada y sesiones cerradas', 'password');
   };
 
   return (

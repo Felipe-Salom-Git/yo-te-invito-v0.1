@@ -11,6 +11,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Role } from '@yo-te-invito/shared';
+import { describeStaffOperationError } from './staffOperationErrors';
 import { getFooterVariant } from '../navigation/footerVisibility';
 import { PORTAL_NAV_BY_KEY } from '../navigation/portalNavConfig';
 import { ApiClientError } from '../api/client';
@@ -210,8 +211,23 @@ function testConsumerHooksDisabledForStaff() {
   }
 }
 
+function testStaffOperationErrors() {
+  // M1.1-S3 — 4xx = "nothing happened"; network/5xx = unknown outcome → never a blind retry, point to the safe recovery.
+  const conflict = describeStaffOperationError(new ApiClientError('dup', 409), 'create');
+  assert(/generá una nueva/.test(conflict) && /Contraseña/.test(conflict), 'create 409 explains how to recover a password whose response was lost');
+  assert(!/reintent/i.test(describeStaffOperationError(new ApiClientError('bad', 400), 'create')), '4xx keeps the plain API message (no retry hint)');
+  for (const unknown of [new ApiClientError('boom', 500), new ApiClientError('gw', 504), new TypeError('Failed to fetch'), 'timeout']) {
+    const created = describeStaffOperationError(unknown, 'create');
+    assert(/No pudimos confirmar/.test(created) && /revisá el listado/.test(created) && /nueva/.test(created), `create with unknown outcome guides to the list and a reset (${String((unknown as Error).message ?? unknown)})`);
+    const pwd = describeStaffOperationError(unknown, 'password');
+    assert(/nueva/.test(pwd) && /sesiones/.test(pwd), 'password with unknown outcome recommends generating a new one (revokes sessions)');
+    assert(/Recargá el listado/.test(describeStaffOperationError(unknown, 'other')), 'other operations with unknown outcome ask to reload the list');
+  }
+}
+
 testGateMatrix();
 testNoRedirectLoops();
+testStaffOperationErrors();
 testAuditFixes();
 testConsumerHooksDisabledForStaff();
 testNavigation();
