@@ -7,7 +7,7 @@ Documento para retomar sin la conversación original. Remite a archivos; no copi
 - **M2 (siguiente, sin iniciar): base centralizada de contactos** — capturar y consolidar contactos (con y sin cuenta) con identidad, deduplicación, procedencia, consentimientos por canal y visibilidad por tenant. Hoy **no existe** ningún modelo de contacto/lead/suscriptor ([`../audits/M1_S3_MARKETING_STAFF_ACCOUNTS.md`](../audits/M1_S3_MARKETING_STAFF_ACCOUNTS.md) y diagnóstico M0 resumido abajo).
 
 ## 2. Estado del repositorio
-- Rama `staging` (local; **sin push, sin deploy**). Commits de M1: `b97fc83` … `613c878` + el commit de cierre documental (el último de `git log`) (`git log --oneline 3ea01f6..HEAD`).
+- Rama `staging` (local; **sin push, sin deploy**). Commits de M1: `b97fc83` … `613c878` + cierre documental; hardening M1.1: `c8c9f02` (S1), `6afd59b` (S2), `19f7164` (S3), `4910fe8` (plan S4) + el commit de cierre de M1.1 (el último de `git log`) (`git log --oneline 3ea01f6..HEAD`).
 - Cambios preexistentes que **no** son de Marketing y se preservan: `packages/shared/src/benefit-settlement-operations.assert.ts` (modificado), `.claude/settings.json.20261130_180329.bak` y `.cursorignore` (sin seguimiento), y 2 stashes. No incluirlos en commits.
 - **Migraciones sin aplicar** (nunca `migrate dev`; solo `migrate deploy` por el operador): `20261202120000_marketing_role`, `20261202130000_marketing_staff_account`.
 - Entorno: `node_modules` reparado (S1); el VPS staging aún no está operativo.
@@ -24,13 +24,13 @@ Documento para retomar sin la conversación original. Remite a archivos; no copi
 - Piezas reutilizables para M2: `MarketingGuard` + `@CurrentMarketingContext()` (tenant confiable desde DB; todo endpoint de Marketing debe usar `@UseGuards(JwtOrDevAuthGuard, MarketingGuard)`), `NotStaffAccountGuard`, patrón de idempotencia `requestKey`+P2002 (gastro claims), `AuditService` (`AuditAction` requiere migración al añadir valores), contrato en `packages/shared/src/schemas/`, portal con navegación «Próximamente» (`lib/marketing/marketingNavConfig.ts`).
 
 ## 5. Validaciones
-- **PASS** (unitarias, mocks / Prisma en memoria): portal 279, access 73, staff-admin 117, consumer-separation 94, regresión auth/web/campañas, builds y lint ([`M1_CIERRE.md`](../audits/M1_CIERRE.md) §6).
+- **PASS** (unitarias, mocks / Prisma en memoria): portal 317, access 73, staff-admin 159, consumer-separation 126, regresión auth/web/campañas, builds y lint ([`M1_CIERRE.md`](../audits/M1_CIERRE.md) §6).
 - **FAIL preexistente:** `web:lint` (solo `vitest`).
 - **NO EJECUTADO / BLOQUEADO:** todo lo que requiere PostgreSQL migrado, HTTP real, navegador o SMTP/Redis: checklist [`M1_QA_STAGING_CHECKLIST.md`](../audits/M1_QA_STAGING_CHECKLIST.md). **No se verificó** que la web adjunte el Bearer en el checkout ni el comportamiento real de `refreshSession` con staff revocado.
 
 ## 6. Pendientes, riesgos y bloqueos
 - **Independientes de M2** (registrados en `BACKLOG.md` §M): `RolesGuard` global fail-open; migración histórica `20260324103000_referrer_self_onboarding_fields` ausente; error de `vitest`; auditoría de reclamos públicos para SCANNER; tema claro; integración en VPS staging.
-- Hallazgos abiertos de M1: hooks `me/*` en páginas públicas para MARKETING, `NotStaffAccountGuard` en uploads/geo, defensa en profundidad en `auth/` (requiere autorización), auditoría posterior al commit, accesibilidad residual.
+- Resueltos en M1.1 ([`M1_1_HARDENING_CIERRE`](../audits/M1_1_HARDENING_CIERRE.md)): hooks `me/*` para MARKETING, uploads/geo, métricas de visitas, auditoría transaccional. **Abiertos:** defensa en profundidad en `auth/` (**plan pendiente de autorización**: [`M1_1_S4_AUTH_DEFENSA_PROFUNDIDAD_PLAN`](../audits/M1_1_S4_AUTH_DEFENSA_PROFUNDIDAD_PLAN.md)); accesibilidad residual (diferida al QA visual). **Requisitos bloqueantes del QA de staging** (checklist §B): checkout con Bearer, `refreshSession` con staff revocada, atomicidad real, pruebas reales de autenticación/aislamiento/revocación.
 - **Riesgos de M2 a vigilar** (del diagnóstico M0): datos personales de contactos sin cuenta (base legal, consentimiento con evidencia IP/UA/versión del texto/fuente, retención y anonimización: hoy solo hay borrado físico por ADMIN, sin anonimización ni borrado autoservicio); `User.preferences` JSON guarda `dateOfBirth`/`city` (no consultable ni indexable); la unicidad de `User` es `(tenantId,email)` y el `username` es global; el login multi-tenant sin `tenantId` busca por email global; `DEFAULT_TENANT` `tenant-demo` hardcodeado en web y API; `Order.buyerEmail` y los reclamos con `userId` nulo son fuentes de contactos **sin** opt-in; zona gris de las alertas `FOLLOWED_*` (transaccional vs. marketing); falta `List-Unsubscribe` y lista de supresión/bounces; el rate limit es en memoria por instancia.
 - Entorno: staging no operativo → cualquier prueba de DB/SMTP/Redis queda bloqueada.
 

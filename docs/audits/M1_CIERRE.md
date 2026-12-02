@@ -55,6 +55,10 @@ D-MKT-5 rol interno exclusivo (ampliada por 8) · D-MKT-6 aprovisionamiento y re
 | Solicitar perfiles comerciales / obtener membresías | ✔ | **✘** (incluida la vía de ADMIN, A-1) | ✘ | ✔ según flujo | — | — |
 | Comprar (`POST /public/orders`) | ✔ | **✘ 403** | ✘ | ✔ (SCANNER **✘** nuevo) | — | ✔ (identidad no suplantable) |
 | Cambiar su propia contraseña | ✔ | **✘ 403** | ✘ | ✔ | — | — |
+| Subir imagen de perfil personal (`uploads`, scope `user`) — M1.1 | ✔ | **✘ 403** | ✘ | ✔ (propio) | — | — |
+| Geocodificar direcciones (`POST /geo/resolve-address`) — M1.1 | ✔ | **✘ 403** | ✘ | ✔ | — | — |
+| Cuenta como visita en métricas comerciales (autenticado) — M1.1 | no | **no** | no | sí (salvo gestores del perfil) | — | sí (anónimo, sin identificar) |
+| Consultas `me/*` desde páginas públicas — M1.1 | ✔ | **no se emiten** | no | ✔ | — | — |
 | Cambiar roles por el mecanismo genérico (a/desde MARKETING) | ✘ (solo vía staff) | ✘ | ✘ | ✘ | ✘ | ✘ |
 | Eliminación (física) de cuentas de staff | ✘ (solo borrado lógico dedicado) | ✘ | ✘ | ✘ | ✘ | ✘ |
 
@@ -75,3 +79,6 @@ Hallazgos abiertos de la auditoría: A-5 (hooks `me/*` en páginas públicas), A
 
 ## 8. Archivos
 `git diff --stat 3ea01f6..HEAD`: 112 archivos (+4.743 / −62 líneas): API (módulos `marketing`, `admin-marketing-staff`, guard común, 5 servicios ajustados), shared (3 esquemas, enum), Prisma (schema + 2 migraciones), web (portal, sección admin, login/logout, navbar), 4 scripts de prueba, documentación.
+
+## 9. Actualización M1.1 (hardening)
+Tras el cierre se resolvieron los hallazgos residuales A-5, A-9, A-10 y A-12 y se dejó en plan A-14: ver [`M1_1_HARDENING_CIERRE.md`](./M1_1_HARDENING_CIERRE.md) (commits `c8c9f02`, `6afd59b`, `19f7164`, `4910fe8`). La clasificación de M1 no cambia: **CERRADA EN DESARROLLO LOCAL — QA DE INTEGRACIÓN PENDIENTE**.

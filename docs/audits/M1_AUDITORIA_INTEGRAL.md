@@ -68,3 +68,15 @@ Leyenda de estado: **PASS** (verificado) · **FAIL** · **NO EJECUTADO** (no se 
 
 ## 5. Revisiones nativas recomendadas
 Este informe no sustituye a `/code-review` ni `/security-review`; conviene ejecutarlas sobre `3ea01f6..HEAD` antes de promover a `main`.
+
+## 6. Seguimiento en M1.1 (2026-12-02)
+Resolución de los hallazgos abiertos de §1 ([`M1_1_HARDENING_CIERRE.md`](./M1_1_HARDENING_CIERRE.md)):
+
+| ID | Estado tras M1.1 |
+|---|---|
+| A-5 (hooks `me/*` en páginas públicas) | **CORREGIDO** (`c8c9f02`): wrapper central + componentes públicos; sin solicitudes ni 403 evitables. Verificación en navegador **NO EJECUTADA** |
+| A-9 (uploads, geo) | **CORREGIDO** (`6afd59b`): scope `user` y geocodificación vetados al staff; subida para campañas queda posible vía ADMIN o scope dedicado |
+| A-10 (vistas públicas) | **CORREGIDO** (`6afd59b`): MARKETING autenticado no cuenta en las métricas |
+| A-12 (auditoría tras commit) | **CORREGIDO** (`19f7164`): auditoría en la misma transacción; atomicidad real **NO EJECUTADA** (requisito bloqueante de staging) |
+| A-14 (defensa en profundidad en `auth/`) | **PLAN en checkpoint** (`4910fe8`), requiere autorización |
+| A-8 (accesibilidad residual), A-15 (cosméticos) | **DIFERIDOS** al QA visual de staging |

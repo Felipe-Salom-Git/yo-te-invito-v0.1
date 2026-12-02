@@ -35,6 +35,8 @@ Ruta: `apps/api/src/modules/marketing/`. Decisiones: `D-MKT-5`, `D-MKT-6`, `D-MK
 | Invitado (sin sesión) | ✘ (401) | ✘ (401) | ✘ (401) | — | claims y compras públicas ✔ | ✔ (identidad no suplantable) |
 | ADMIN de **otro** tenant | ✘ (401) | ✘ (404 sobre cuentas ajenas) | ✘ | — | — | — |
 
+**Actualización M1.1:** además, MARKETING recibe 403 en la subida de imagen de perfil personal (`uploads`, scope `user`) y en `POST /geo/resolve-address`; sus visitas autenticadas no cuentan en las métricas comerciales; y la web no emite consultas `me/*` para su sesión. Matriz completa y vigente: [`../audits/M1_CIERRE.md`](../audits/M1_CIERRE.md) §5.
+
 ## Administración genérica (no puede saltarse a los endpoints dedicados)
 - `PATCH /admin/users/:id/role` rechaza `MARKETING` por Zod y en el servicio, y no modifica una cuenta MARKETING.
 - `AdminApplicationsService.approve` no pisa una cuenta MARKETING (409).

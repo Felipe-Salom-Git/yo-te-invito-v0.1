@@ -4,6 +4,18 @@ Estado: **PENDIENTE** (el VPS staging aún no está operativo). Lo ejecuta el op
 
 Convenciones: `API` = URL base de la API de staging · `TOKEN_ADMIN` / `TOKEN_ADMIN_B` / `TOKEN_STAFF` / `TOKEN_USER` = access tokens obtenidos por login (no se escriben en documentos ni commits) · `TENANT_A` / `TENANT_B` = tenants de prueba. Registrar cada ítem como PASS / FAIL / NO EJECUTADO con fecha, SHA y operador.
 
+## B. Requisitos BLOQUEANTES (M1.1) — ningún otro resultado sustituye a estos
+Hasta completar la sección B, M1 no puede promoverse. Registrar PASS / FAIL con SHA, fecha y operador.
+- [ ] **B1 — El checkout adjunta el Bearer.** Con sesión iniciada, inspeccionar en el navegador la petición `POST /public/orders`: lleva `Authorization: Bearer …`; la orden queda con `buyerUserId` del usuario. Con sesión cerrada, la misma compra es de invitado. Con un Bearer vencido, la petición responde 401 y la web cierra la sesión una sola vez (sin quedar en bucle).
+- [ ] **B2 — `refreshSession` con staff suspendida / revocada / eliminada.** Con un refresh token vigente obtenido antes de la operación: `POST /auth/refresh` debe responder `USER_INACTIVE` y la sesión debe quedar revocada; verificar los tres estados y también tras restablecer la contraseña (sesión previa inválida).
+- [ ] **B3 — Atomicidad real operación + auditoría.** En una base **desechable** de staging (con snapshot): crear un trigger `BEFORE INSERT ON "AuditLog"` que lance una excepción cuando `action LIKE 'MARKETING_%'`; ejecutar alta, edición, suspender, reactivar, revocar, contraseña y eliminar; en cada caso la API responde 500, **no cambia** ningún dato (`User`, `MarketingStaffAccount`, `AuthSession`, `AuditLog`) y la respuesta **no** contiene contraseña generada. Eliminar el trigger y repetir: cada operación se completa una vez con una sola fila de auditoría.
+- [ ] **B4 — Autenticación, aislamiento y revocación reales.** Ejecutar completas las secciones 3, 4 y 5 (HTTP por rol, administración, login por username, sesiones, refresh y tenants cruzados).
+- [ ] **B5 — Concurrencia real.** Lanzar en paralelo (20 iteraciones) `reactivate` y `revoke` sobre la misma cuenta suspendida, y `reactivate` con `DELETE`: el estado final es siempre REVOCADA / ELIMINADA y nunca `status = ACTIVE` con `accessRevokedAt` o `deletedAt` informados.
+- [ ] **B6 — Sin solicitudes de consumidor para el staff.** Con sesión de staff, navegar `/home`, un evento y un local gastro: la pestaña Red muestra **cero** solicitudes a `/me/*` (salvo `GET /me`) y ningún 403; el contenido público se ve; no aparecen favoritos, seguir ni carro; los formularios de reclamo muestran el aviso.
+- [ ] **B7 — Uploads, geo y métricas.** Con `TOKEN_STAFF`: `POST /uploads/public-image` (scope `user`) → 403; `POST /geo/resolve-address` → 403; `GET /geo/provinces` → 200. Las vistas de evento, local y productora hechas por el staff **no** incrementan `viewCount`; las de un visitante anónimo y de un USER sí; las de ADMIN y gestores siguen sin contarse.
+- [ ] **B8 — Defensa en profundidad (si se autoriza M1.1-S4).** Con la fila de staff marcada como revocada (`accessRevokedAt`) y `status = ACTIVE` forzado en una base desechable: login, refresh y Bearer deniegan; Scanner y los demás roles no cambian.
+- Diferido al QA visual: accesibilidad residual (foco en paneles inline, `<main>` anidado, colores no tokenizados).
+
 ## 0. Prerrequisitos
 - [ ] Commit desplegado en staging = `git rev-parse HEAD` de `staging` (anotar SHA completo).
 - [ ] Base de datos **de staging** (nunca producción), con copia/snapshot previo.

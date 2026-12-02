@@ -133,3 +133,13 @@ M1 está **CERRADA EN DESARROLLO LOCAL — QA DE INTEGRACIÓN PENDIENTE** ([`aud
 | M-6 | **Pruebas de integración en VPS staging** de M1 (migraciones, HTTP, sesiones, tenants, navegador, accesibilidad): ejecutar `audits/M1_QA_STAGING_CHECKLIST.md` cuando el entorno esté operativo | `M1_CIERRE` |
 | M-7 | Hallazgos abiertos de la auditoría: `NotStaffAccountGuard` en uploads/geo (A-9), vistas públicas con auth opcional (A-10), auditoría fallida tras el commit (A-12), defensa en profundidad en `auth/` contra cuentas REVOKED (A-14, **requiere autorización**), `RoleSchema` web desactualizado y flash de navbar (A-15), foco en paneles inline, `<main>` anidado y colores no tokenizados (A-8) | `M1_AUDITORIA_INTEGRAL` |
 | M-8 | Siguiente etapa: **M2 — base centralizada de contactos** (sin iniciar): ver `context/M2_HANDOFF_CONTACTOS.md` | handoff |
+
+### M.1 Marketing M1.1 — seguimiento (2026-12-02)
+
+Resueltos en M1.1 (`audits/M1_1_HARDENING_CIERRE.md`): hooks `me/*` de páginas públicas para MARKETING, uploads/geo, métricas de visitas y auditoría fuera de transacción (M-7 parcial). Pendientes:
+
+| # | Pendiente | Fuente |
+|---|---|---|
+| M-9 | **Autorizar o descartar M1.1-S4**: defensa en profundidad en `auth/` (login, refresh, Bearer) contra cuentas de staff revocadas; plan en `audits/M1_1_S4_AUTH_DEFENSA_PROFUNDIDAD_PLAN.md` | A-14 |
+| M-10 | **Requisitos bloqueantes del QA de staging (sección B del checklist):** checkout con Bearer, `refreshSession` con staff revocada, atomicidad real, pruebas reales de autenticación/aislamiento/revocación y concurrencia real | `M1_QA_STAGING_CHECKLIST` §B |
+| M-11 | Accesibilidad residual del portal y de la gestión de staff (foco en paneles inline, `<main>` anidado, colores no tokenizados), `RoleSchema` web desactualizado y flash de navbar: diferidos al QA visual | A-8, A-15 |

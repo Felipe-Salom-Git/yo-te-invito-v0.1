@@ -42,7 +42,7 @@ Pasarela de pagos: ver §5.
 | Liquidaciones / acuerdos por descuento / ledger (Etapa 9 + G10) | Sí | G10: DB integration PASS, ensayo de migración PASS; concurrencia de funding sin script | G10 + G11 + G12 desplegados según operador (2026-11-02) | QA manual G10; cargar contrato de 5 descuentos sin cobertura (dato operativo) |
 | Legales (admin, aceptación, footer) | Módulo sí | Smoke legal | Sí | **Contenido legal real por publicar**; hoy bootstrap temporal en prod (doc) |
 | Emails transaccionales (DonWeb SMTP) | Sí (catálogo parcial) | Smokes | Sí | Plantillas de pagos/facturación/reset pendientes |
-| **Marketing M1** — rol MARKETING (staff interno), `/admin/marketing-staff`, login `/marketing/login`, portal `/marketing`, separación staff/consumidor | Sí (local, commits `b97fc83`…`613c878`) | Unitarias (mocks / Prisma en memoria) PASS; **integración con PostgreSQL/HTTP/navegador NO EJECUTADA** | **No** (local; 2 migraciones sin aplicar) | QA de staging pendiente; contactos, campañas y métricas de Marketing «Próximamente» (M2+). Ver `audits/M1_CIERRE.md` |
+| **Marketing M1** — rol MARKETING (staff interno), `/admin/marketing-staff`, login `/marketing/login`, portal `/marketing`, separación staff/consumidor | Sí (local, commits `b97fc83`…`613c878`; hardening M1.1 `c8c9f02`…`4910fe8`) | Unitarias (mocks / Prisma en memoria) PASS; **integración con PostgreSQL/HTTP/navegador NO EJECUTADA** | **No** (local; 2 migraciones sin aplicar) | QA de staging pendiente; contactos, campañas y métricas de Marketing «Próximamente» (M2+). Ver `audits/M1_CIERRE.md` |
 | Reviews V2, referidos V2, portal usuario `/me/*`, notificaciones in-app/PUSH | Sí | Smokes | Sí | Ver BACKLOG |
 
 ## 4. Decisiones cerradas relevantes por etapa
@@ -60,7 +60,7 @@ Ver [`DECISIONS.md`](../decisions/DECISIONS.md) (arquitectura/tenancy, auth y se
 
 **Infraestructura Git/Claude (S4):** completa en local, pendiente de publicar en `staging` (`BACKLOG` L); la corrección F1 de permisos ya está instalada (settings de proyecto idéntico a `settings.project.s45.proposed.json`). Producción efectiva (`deployed_verified`) **no registrada**: solo la confirma el operador.
 
-**Marketing:** M1 **cerrada en desarrollo local — QA de integración pendiente** (`audits/M1_CIERRE.md`, checklist `audits/M1_QA_STAGING_CHECKLIST.md`); próxima etapa **M2 — base centralizada de contactos**, sin iniciar y a la espera de aprobación (`context/M2_HANDOFF_CONTACTOS.md`).
+**Marketing:** M1 y su hardening M1.1 (S1–S3; S4 en plan, a la espera de autorización) **cerrados en desarrollo local — QA de integración pendiente** (`audits/M1_CIERRE.md`, checklist `audits/M1_QA_STAGING_CHECKLIST.md`); próxima etapa **M2 — base centralizada de contactos**, sin iniciar y a la espera de aprobación (`context/M2_HANDOFF_CONTACTOS.md`).
 
 No definido por este documento (decisión del operador y ChatGPT). Líneas abiertas identificadas en las fuentes, sin priorizar: deploy de E3.1 + E3.2 con migración #116; QA manual acumulada (V3.2, V3.3, G7–G12, V3.4); habilitar Eventos al público; definir pasarela de pagos; publicar legales; deuda diferida de Etapas 6–9. Detalle: [`BACKLOG.md`](./BACKLOG.md).
 
