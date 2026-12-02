@@ -4,8 +4,18 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ProfilesAuthorizationService } from '../common/profiles-authorization.service';
 import { mergePublicEventVisibility } from '../common/utils/event-public-visibility.util';
 import { ErrorCode } from '@yo-te-invito/shared';
+import { isConsumerRestrictedStaffRole } from '../common/guards/not-staff-account.guard';
 
 type OptionalViewer = { id: string; tenantId: string; role: string } | undefined;
+
+/**
+ * Authenticated internal staff (MARKETING) is excluded from commercial visitor metrics (M1.1-S2). Anonymous
+ * visitors are never identified or fingerprinted here: they keep being counted exactly as before.
+ * El staff autenticado queda fuera de las métricas comerciales; los visitantes anónimos no se identifican.
+ */
+function isStaffViewer(viewer: OptionalViewer): boolean {
+  return !!viewer && isConsumerRestrictedStaffRole(viewer.role);
+}
 
 @Injectable()
 export class PublicEngagementService {
@@ -38,6 +48,10 @@ export class PublicEngagementService {
         code: ErrorCode.EVENT_NOT_FOUND,
         message: 'Event not found',
       });
+    }
+
+    if (isStaffViewer(viewer)) {
+      return { recorded: false };
     }
 
     if (await this.shouldSkipEventView(tenantId, event, viewer)) {
@@ -77,6 +91,10 @@ export class PublicEngagementService {
         code: ErrorCode.NOT_FOUND,
         message: 'Gastro location not found',
       });
+    }
+
+    if (isStaffViewer(viewer)) {
+      return { recorded: false };
     }
 
     if (viewer) {
@@ -129,6 +147,10 @@ export class PublicEngagementService {
         code: ErrorCode.NOT_FOUND,
         message: 'Producer not found',
       });
+    }
+
+    if (isStaffViewer(viewer)) {
+      return { recorded: false };
     }
 
     if (viewer) {

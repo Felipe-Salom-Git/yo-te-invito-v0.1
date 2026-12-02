@@ -18,6 +18,9 @@ import { Role, isEmailCampaignEligible } from '@yo-te-invito/shared';
 import { hashPassword } from '../src/common/password.util';
 import { CampaignAudienceService } from '../src/modules/admin-campaigns/campaign-audience.service';
 import { AdminGastroLocationsService } from '../src/modules/admin/admin-gastro-locations.service';
+import { GeoController } from '../src/modules/geo/geo.controller';
+import { UploadsAuthorizationService } from '../src/modules/uploads/uploads-authorization.service';
+import { PublicEngagementService } from '../src/public/public-engagement.service';
 import { AuthService } from '../src/auth/auth.service';
 import { NotStaffAccountGuard } from '../src/common/guards/not-staff-account.guard';
 import { TicketTransferOfferService } from '../src/modules/me/ticket-transfer-offer.service';
@@ -268,12 +271,75 @@ async function testAuditFindings() {
   try { await loginWith(staffRow()); } catch (e) { assert((e as Error).message === 'SESSION_ISSUED', 'login: ACTIVE staff reaches issuance and nothing else rejected it'); }
 }
 
+async function testUploadsGeoAndMetrics() {
+  // ── M1.1-S2 uploads: staff cannot use the consumer "user" scope; every other role/scope is unchanged.
+  const uploads = new UploadsAuthorizationService(
+    { hasProducerAccess: async () => false, hasGastroAccess: async () => false, hasHotelAccess: async () => false } as never,
+    {} as never,
+  );
+  const up = (role: string, fields: Record<string, unknown>) =>
+    uploads.assertCanUploadPublicImage({ id: 'u1', tenantId: 'tenant-a', role }, fields as never);
+  await rejects(() => up(Role.MARKETING, { scope: 'user', entityId: 'u1', purpose: 'profile' }), ForbiddenException, 'uploads: MARKETING cannot upload a personal profile image');
+  await rejects(() => up(Role.MARKETING, { scope: 'platform', entityId: 'x', purpose: 'banner' }), ForbiddenException, 'uploads: MARKETING cannot use the platform scope');
+  await rejects(() => up(Role.MARKETING, { scope: 'gastro', entityId: 'g1', purpose: 'banner' }), ForbiddenException, 'uploads: MARKETING has no commercial upload scope (no memberships)');
+  await rejects(() => up(Role.MARKETING, { scope: 'rental', entityId: 'r1', purpose: 'banner' }), ForbiddenException, 'uploads: MARKETING cannot use the rental scope');
+  assert((await up(Role.ADMIN, { scope: 'platform', entityId: 'x', purpose: 'banner' })) === undefined, 'uploads: ADMIN keeps full access (future campaign images stay possible via ADMIN or a dedicated scope)');
+  assert((await up(Role.USER, { scope: 'user', entityId: 'u1', purpose: 'profile' })) === undefined, 'uploads: a USER can still upload its own profile image');
+  await rejects(() => up(Role.USER, { scope: 'user', entityId: 'someone-else', purpose: 'profile' }), ForbiddenException, 'uploads: a USER still cannot upload for another user');
+  assert((await up(Role.SCANNER, { scope: 'user', entityId: 'u1', purpose: 'profile' })) === undefined, 'uploads: SCANNER behaviour unchanged');
+
+  // ── geo: the paid address geocoder rejects staff; public lookups stay open.
+  const geo = GeoController.prototype as unknown as Record<string, object>;
+  const geoGuards = (Reflect.getMetadata('__guards__', geo.resolveAddress) as unknown[]) ?? [];
+  assert(geoGuards.includes(NotStaffAccountGuard) && geoGuards.indexOf(NotStaffAccountGuard) > 0, 'geo: resolve-address rejects staff, after authentication');
+  assert(((Reflect.getMetadata('__guards__', geo.listProvinces) as unknown[]) ?? []).length === 0, 'geo: provinces lookup stays public');
+  assert(((Reflect.getMetadata('__guards__', geo.listLocalities) as unknown[]) ?? []).length === 0, 'geo: localities lookup stays public');
+
+  // ── commercial visitor metrics: authenticated staff is not counted; everyone else is counted as before.
+  const writes = { event: 0, gastro: 0, producer: 0 };
+  const prisma = {
+    event: { findFirst: async () => ({ id: 'e1', producerId: 'p', producerProfileId: null }), update: async () => { writes.event += 1; } },
+    gastroProfile: { findFirst: async () => ({ id: 'g1' }), update: async () => { writes.gastro += 1; } },
+    gastroProfileView: { create: async () => undefined },
+    producerProfile: { findFirst: async () => ({ id: 'pp1' }), update: async () => { writes.producer += 1; } },
+    $transaction: async (ops: Promise<unknown>[]) => Promise.all(ops),
+  };
+  const managers = new Set(['manager']);
+  const profilesAuth = {
+    canManageEvent: async (_t: string, id: string) => managers.has(id),
+    canManageGastroProfile: async (_t: string, id: string) => managers.has(id),
+    canManageProducerProfile: async (_t: string, id: string) => managers.has(id),
+  };
+  const engagement = new PublicEngagementService(prisma as never, profilesAuth as never);
+  const viewers: Array<[string, { id: string; tenantId: string; role: string } | undefined, boolean]> = [
+    ['anonymous visitor', undefined, true],
+    ['USER', { id: 'u1', tenantId: 'tenant-a', role: Role.USER }, true],
+    ['SCANNER', { id: 's1', tenantId: 'tenant-a', role: Role.SCANNER }, true],
+    ['commercial non-manager', { id: 'c1', tenantId: 'tenant-a', role: Role.PRODUCER_OWNER }, true],
+    ['ADMIN', { id: 'a1', tenantId: 'tenant-a', role: Role.ADMIN }, false],
+    ['profile manager', { id: 'manager', tenantId: 'tenant-a', role: Role.USER }, false],
+    ['MARKETING staff', { id: 'm1', tenantId: 'tenant-a', role: Role.MARKETING }, false],
+  ];
+  for (const [label, viewer, counted] of viewers) {
+    for (const [kind, call, key] of [
+      ['event', () => engagement.recordEventView('tenant-a', 'e1', viewer), 'event'],
+      ['gastro profile', () => engagement.recordGastroProfileView('tenant-a', 'g1', viewer), 'gastro'],
+      ['producer profile', () => engagement.recordProducerProfileView('tenant-a', 'pp1', viewer), 'producer'],
+    ] as const) {
+      const before = writes[key];
+      const result = await call();
+      assert(result.recorded === counted && writes[key] - before === (counted ? 1 : 0), `metrics: ${kind} view by ${label} ${counted ? 'is counted' : 'is not counted'}`);
+    }
+  }
+}
+
 async function main() {
   testGuardBehaviour();
   testGuardIsAppliedEverywhere();
   await testPublicOrders();
   await testApplyRoleAndTransfers();
   await testAuditFindings();
+  await testUploadsGeoAndMetrics();
   console.log('\nALL STAFF/CONSUMER SEPARATION UNIT TESTS PASSED (mocks only; no PostgreSQL/HTTP/Google integration executed)');
 }
 

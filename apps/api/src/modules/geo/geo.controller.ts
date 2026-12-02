@@ -7,6 +7,7 @@ import {
 } from '@yo-te-invito/shared';
 import { JwtOrDevAuthGuard } from '../../auth/jwt-or-dev-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { NotStaffAccountGuard } from '../../common/guards/not-staff-account.guard';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { GeoRefService } from './georef.service';
 import { GeoService } from './geo.service';
@@ -31,7 +32,7 @@ export class GeoController {
   }
 
   @Post('resolve-address')
-  @UseGuards(JwtOrDevAuthGuard)
+  @UseGuards(JwtOrDevAuthGuard, NotStaffAccountGuard)
   resolveAddress(
     @CurrentUser() user: { id: string; tenantId: string; role: string },
     @Body(new ZodValidationPipe(resolveAddressBodySchema)) body: ResolveAddressBody,

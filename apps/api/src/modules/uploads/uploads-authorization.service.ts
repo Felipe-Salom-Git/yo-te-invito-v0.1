@@ -8,6 +8,7 @@ import {
   Role,
   type PublicImageUploadFields,
 } from '@yo-te-invito/shared';
+import { isConsumerRestrictedStaffRole } from '../../common/guards/not-staff-account.guard';
 import { ProfilesAuthorizationService } from '../../common/profiles-authorization.service';
 import { PrismaService } from '../../prisma/prisma.service';
 
@@ -37,6 +38,11 @@ export class UploadsAuthorizationService {
     }
 
     if (fields.scope === 'user') {
+      // Personal profile images are a consumer feature: internal staff accounts have no consumer profile (D-MKT-8).
+      // Las imágenes de perfil personal son de consumidor: el staff interno no tiene perfil de consumidor.
+      if (isConsumerRestrictedStaffRole(user.role)) {
+        throw this.forbidden('Internal staff accounts have no personal profile image');
+      }
       if (!fields.entityId?.trim() || fields.entityId !== user.id) {
         throw this.forbidden('You can only upload images for your own user profile');
       }
