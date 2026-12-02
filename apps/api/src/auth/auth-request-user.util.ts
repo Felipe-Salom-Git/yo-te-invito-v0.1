@@ -3,6 +3,7 @@ import type { JwtService } from '@nestjs/jwt';
 import { ErrorCode, Role } from '@yo-te-invito/shared';
 import type { PrismaService } from '../prisma/prisma.service';
 import { resolveEffectiveUserRole } from './auth-role-resolution.util';
+import { isMarketingStaffAccessDenied } from './auth-staff-access.util';
 import { isLegacyJwtWithoutSidAllowed } from './auth-session.util';
 
 /**
@@ -68,6 +69,9 @@ export async function verifyBearerAndLoadActiveUser(
       scannerAccountAsScanner: {
         select: { isActive: true },
       },
+      marketingStaffAccount: {
+        select: { accessRevokedAt: true },
+      },
       authSessions: sessionId
         ? {
             where: { id: sessionId },
@@ -107,6 +111,11 @@ export async function verifyBearerAndLoadActiveUser(
     !user.scannerAccountAsScanner.isActive
   ) {
     throwInvalidToken('Scanner account is deactivated');
+  }
+
+  // Staff MARKETING with revoked access or without a staff record: token rejected (M1.1-S4).
+  if (isMarketingStaffAccessDenied(user)) {
+    throwInvalidToken('Account is suspended or inactive');
   }
 
   if (sessionId) {
@@ -182,6 +191,7 @@ export async function loadActiveDevHeaderUser(
       status: true,
       tenant: { select: { isActive: true, deletedAt: true } },
       scannerAccountAsScanner: { select: { isActive: true } },
+      marketingStaffAccount: { select: { accessRevokedAt: true } },
     },
   });
 
@@ -194,6 +204,11 @@ export async function loadActiveDevHeaderUser(
     user.scannerAccountAsScanner !== null &&
     !user.scannerAccountAsScanner.isActive
   ) {
+    return null;
+  }
+
+  // Staff MARKETING with revoked access or without a staff record: dev header refused (M1.1-S4).
+  if (isMarketingStaffAccessDenied(user)) {
     return null;
   }
 

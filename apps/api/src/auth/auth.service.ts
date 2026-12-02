@@ -38,6 +38,7 @@ import { LegalSignupService } from '../modules/legal/legal-signup.service';
 import { ProfileRegistrationService } from './profile-registration.service';
 import { verifyGoogleOAuthIdToken } from './auth-google-id-token.util';
 import { AuthSessionService, type SessionRequestMeta } from './auth-session.service';
+import { isMarketingStaffAccessDenied } from './auth-staff-access.util';
 import { getAppUrl } from '../email/templates/email-template.util';
 import {
   EMAIL_VERIFICATION_TTL_LABEL,
@@ -152,6 +153,7 @@ export class AuthService {
         sessionsRevokedAt: true,
         tenant: { select: { isActive: true, deletedAt: true } },
         scannerAccountAsScanner: { select: { isActive: true } },
+        marketingStaffAccount: { select: { accessRevokedAt: true } },
       },
     });
 
@@ -177,7 +179,9 @@ export class AuthService {
       user.status !== 'ACTIVE' ||
       !user.tenant.isActive ||
       user.tenant.deletedAt !== null ||
-      scannerBlocked
+      scannerBlocked ||
+      // Staff MARKETING with revoked access or without a staff record never obtains a session (M1.1-S4).
+      isMarketingStaffAccessDenied(user)
     ) {
       throw new UnauthorizedException({
         code: AUTH_LOGIN_ERROR_CODES.UNAUTHORIZED,

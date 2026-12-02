@@ -40,6 +40,7 @@ import {
   timingSafeHashListIncludes,
 } from './auth-session.util';
 import { SlidingWindowRateLimiter } from './auth-verify-email.util';
+import { isMarketingStaffAccessDenied } from './auth-staff-access.util';
 
 export type SessionRequestMeta = {
   ipAddress?: string | null;
@@ -300,6 +301,7 @@ export class AuthSessionService implements OnModuleInit {
           sessionsRevokedAt: true,
           tenant: { select: { isActive: true, deletedAt: true } },
           scannerAccountAsScanner: { select: { isActive: true } },
+          marketingStaffAccount: { select: { accessRevokedAt: true } },
         },
       });
 
@@ -315,7 +317,9 @@ export class AuthSessionService implements OnModuleInit {
         !user.tenant.isActive ||
         user.tenant.deletedAt !== null ||
         user.tenantId !== row.tenantId ||
-        scannerBlocked
+        scannerBlocked ||
+        // Staff MARKETING with revoked access or without a staff record cannot renew (M1.1-S4).
+        isMarketingStaffAccessDenied(user)
       ) {
         await tx.authSession.update({
           where: { id: row.id },

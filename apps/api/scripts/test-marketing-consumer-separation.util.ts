@@ -250,7 +250,8 @@ async function testAuditFindings() {
   const staffRow = (over: Record<string, unknown> = {}) => ({
     id: 'm1', tenantId: 'tenant-a', email: null, username: 'ana.mk', role: Role.MARKETING, status: 'ACTIVE', firstName: 'Ana', lastName: 'Mk',
     passwordHash: hashPassword(PASSWORD), emailVerified: new Date(), sessionsRevokedAt: null, deletedAt: null,
-    tenant: { isActive: true, deletedAt: null }, scannerAccountAsScanner: null, ...over,
+    tenant: { isActive: true, deletedAt: null }, scannerAccountAsScanner: null,
+    marketingStaffAccount: { accessRevokedAt: null }, ...over,
   });
   const loginWith = (row: Record<string, unknown> | null, password = PASSWORD) => {
     const svc = Object.create(AuthService.prototype) as unknown as {
