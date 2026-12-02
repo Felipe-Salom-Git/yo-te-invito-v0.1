@@ -1,5 +1,6 @@
 import { Injectable, UnauthorizedException, ConflictException, BadRequestException, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailQueueService } from '../email/email-queue.service';
 import {
@@ -36,6 +37,14 @@ import {
 } from '@yo-te-invito/shared';
 import { LegalSignupService } from '../modules/legal/legal-signup.service';
 import { ProfileRegistrationService } from './profile-registration.service';
+import { GoogleOnboardingService } from './auth-google-onboarding.service';
+import {
+  AUTH_DEFAULT_TENANT_ID,
+  buildConsumerPreferences,
+  resolveRegisterTenantId,
+  validateNewConsumerProfile,
+} from './auth-consumer-register.util';
+import { recordRegistrationIntent } from '../modules/consumer-profile/consent-intent.util';
 import { verifyGoogleOAuthIdToken } from './auth-google-id-token.util';
 import { AuthSessionService, type SessionRequestMeta } from './auth-session.service';
 import { isMarketingStaffAccessDenied } from './auth-staff-access.util';
@@ -58,7 +67,10 @@ export type RegisterRequestMeta = {
   userAgent?: string | null;
 };
 
-const DEFAULT_TENANT_ID = 'tenant-demo';
+const DEFAULT_TENANT_ID = AUTH_DEFAULT_TENANT_ID;
+const REGISTER_IP_MAX = 10;
+const REGISTER_EMAIL_MAX = 5;
+const REGISTER_WINDOW_MS = 60 * 60_000;
 const LOGIN_IP_MAX = 60;
 const LOGIN_IP_WINDOW_MS = 60_000;
 const LOGIN_IDENTIFIER_MAX = 15;
@@ -97,6 +109,8 @@ export class AuthService {
     LOGIN_IDENTIFIER_MAX,
     LOGIN_IDENTIFIER_WINDOW_MS,
   );
+  private readonly registerIpLimiter = new SlidingWindowRateLimiter(REGISTER_IP_MAX, REGISTER_WINDOW_MS);
+  private readonly registerEmailLimiter = new SlidingWindowRateLimiter(REGISTER_EMAIL_MAX, REGISTER_WINDOW_MS);
 
   constructor(
     private readonly prisma: PrismaService,
@@ -105,6 +119,7 @@ export class AuthService {
     private readonly profileRegistration: ProfileRegistrationService,
     private readonly legalSignup: LegalSignupService,
     private readonly authSessions: AuthSessionService,
+    private readonly googleOnboarding: GoogleOnboardingService,
   ) {}
 
   async login(
@@ -232,8 +247,33 @@ export class AuthService {
     body: AuthRegisterRequest,
     meta: RegisterRequestMeta = {},
   ): Promise<AuthRegisterResponse> {
-    const tenantId = body.tenantId ?? DEFAULT_TENANT_ID;
+    // The tenant of the public registration is the server's: a different value from the client is rejected (D-MKT-25).
+    const tenantId = resolveRegisterTenantId(body.tenantId);
     const email = body.email.trim().toLowerCase();
+    const registerIpKey = (meta.ipAddress ?? 'unknown').trim() || 'unknown';
+    if (
+      !this.registerIpLimiter.consume(`register-ip:${registerIpKey}`).ok ||
+      !this.registerEmailLimiter.consume(`register-email:${email.slice(0, 160)}`).ok
+    ) {
+      throw new HttpException(
+        {
+          code: AUTH_REGISTER_ERROR_CODES.TOO_MANY_REQUESTS,
+          message: 'Demasiados intentos de registro. Intentá de nuevo más tarde.',
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    // New consumers: mandatory personal data and minimum age, validated with the shared contract (D-MKT-25).
+    const consumerProfile =
+      (body.profileType ?? 'USER') === 'USER'
+        ? validateNewConsumerProfile({
+            firstName: body.firstName,
+            lastName: body.lastName,
+            phone: body.phone,
+            city: body.city,
+            dateOfBirth: body.dateOfBirth,
+          })
+        : null;
     const existing = await this.prisma.user.findFirst({
       where: { tenantId, email, deletedAt: null },
     });
@@ -283,17 +323,22 @@ export class AuthService {
 
     const cityTrimmed = body.city?.trim() || null;
     const signupRole = mapSignupProfileTypeToRole(profileType);
+    let intentStatus: 'RECORDED' | 'NOT_RECORDED' | null = null;
     const user = await this.prisma.$transaction(async (tx) => {
       const created = await tx.user.create({
         data: {
           tenantId,
           email,
           passwordHash,
-          firstName: body.firstName.trim(),
-          lastName: body.lastName.trim(),
+          firstName: consumerProfile?.firstName ?? body.firstName.trim(),
+          lastName: consumerProfile?.lastName ?? body.lastName.trim(),
+          ...(consumerProfile ? { phone: consumerProfile.phone } : {}),
           role: signupRole,
           status: 'ACTIVE',
-          ...(cityTrimmed
+          ...(consumerProfile
+            ? { preferences: buildConsumerPreferences(consumerProfile) as Prisma.InputJsonValue }
+            : {}),
+          ...(!consumerProfile && cityTrimmed
             ? {
                 preferences: {
                   city: cityTrimmed,
@@ -326,6 +371,17 @@ export class AuthService {
         );
       }
 
+      // Commercial consent: only an INTENT, confirmed later from an authenticated session (D-MKT-26).
+      if (consumerProfile && body.commercialConsent?.email) {
+        intentStatus = await recordRegistrationIntent(tx, {
+          tenantId,
+          userId: created.id,
+          textVersionId: body.commercialConsent.email.textVersionId,
+          sourceChannel: 'REGISTER_PASSWORD',
+          now: new Date(),
+        });
+      }
+
       return created;
     });
 
@@ -354,6 +410,7 @@ export class AuthService {
 
     return {
       emailVerificationRequired: true as const,
+      ...(intentStatus ? { commercialConsentIntent: intentStatus } : {}),
       user: {
         id: user.id,
         tenantId: user.tenantId,
@@ -550,14 +607,10 @@ export class AuthService {
       );
     }
 
-    await verifyGoogleOAuthIdToken({
+    const verifiedGoogle = await verifyGoogleOAuthIdToken({
       idToken: body.idToken,
       expectedEmail: email,
     });
-
-    const parts = (body.name ?? '').trim().split(/\s+/);
-    const firstName = parts[0] ?? email.split('@')[0];
-    const lastName = parts.slice(1).join(' ') || firstName;
 
     let user = await this.prisma.user.findFirst({
       where: { tenantId, email, deletedAt: null },
@@ -576,22 +629,14 @@ export class AuthService {
           message: 'Tu cuenta se encuentra suspendida o inactiva.',
         });
       }
-      const created = await this.prisma.user.create({
-        data: {
-          tenantId,
-          email,
-          passwordHash: null,
-          firstName,
-          lastName,
-          role: 'USER',
-          status: 'ACTIVE',
-          emailVerified: new Date(),
-        },
-        include: {
-          tenant: { select: { isActive: true, deletedAt: true } },
-        },
-      });
-      user = created;
+      // D-MKT-27: a NEW Google consumer must complete the mandatory registration (18+) before any account or session exists.
+      // The ticket is bound to the identity verified by Google, never to data sent by the client.
+      const ticket = await this.googleOnboarding.issueTicket(tenantId, verifiedGoogle.email);
+      return {
+        onboardingRequired: true as const,
+        ticket,
+        email: verifiedGoogle.email.trim().toLowerCase(),
+      };
     }
 
     if (

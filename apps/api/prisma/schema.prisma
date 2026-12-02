@@ -269,6 +269,8 @@ model Tenant {
   marketingStaffAccounts        MarketingStaffAccount[]
   contacts                      Contact[]
   consentTextVersions           ConsentTextVersion[]
+  pendingConsentIntents         PendingConsentIntent[]
+  googleOnboardingTickets       GoogleOnboardingTicket[]
   eventOccurrences              EventOccurrence[]
   ticketDateChangeRequests      TicketDateChangeRequest[]
   activityCoupons               ActivityCoupon[]
@@ -868,6 +870,7 @@ model User {
   contactInteractionsActed      ContactInteraction[]  @relation("ContactInteractionActor")
   consentEventsAsSubject        CommercialConsentEvent[] @relation("ConsentEventUser")
   consentEventsActed            CommercialConsentEvent[] @relation("ConsentEventActor")
+  pendingConsentIntents         PendingConsentIntent[]
   ticketDateChangeRequests      TicketDateChangeRequest[] @relation("TicketDateChangeRequester")
   ticketDateChangeReviews       TicketDateChangeRequest[] @relation("TicketDateChangeReviewer")
   marketingPreference           UserMarketingPreference?
@@ -2588,6 +2591,10 @@ enum AuditAction {
   MARKETING_USER_DEACTIVATED
   MARKETING_USER_ACTIVATED
   MARKETING_ACCESS_REVOKED
+  CONSENT_TEXT_PUBLISHED
+  CONSENT_SUPPRESSED
+  CONSENT_SUPPRESSION_LIFTED
+  CONSENT_REVOCATION_RECORDED
 }
 
 /// Scanner user bound to one parent commercial account (tenant-scoped).
@@ -3250,6 +3257,7 @@ model ConsentTextVersion {
 
   tenant Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   events CommercialConsentEvent[]
+  pendingIntents PendingConsentIntent[]
 
   @@unique([tenantId, channel, purpose, version])
   @@unique([id, tenantId, channel, purpose])
@@ -3294,4 +3302,56 @@ model CommercialConsentEvent {
   @@index([identityId])
   @@index([userId])
   @@index([actorUserId])
+}
+
+enum ConsentIntentStatus {
+  PENDING
+  CONFIRMED
+  EXPIRED
+  INVALIDATED
+}
+
+/// M3 (D-MKT-26): intención de consentimiento comercial capturada en el registro. NUNCA es un consentimiento: se confirma
+/// (consumo + GRANTED en la misma transacción) desde una sesión autenticada con email verificado. Máximo 30 días.
+/// `activeKey` (userId:channel:purpose) es único y solo existe mientras la intención está PENDING (CHECK en SQL). Los CHECK y el
+/// trigger de estados terminales viven en la migración.
+model PendingConsentIntent {
+  id             String              @id @default(cuid())
+  tenantId       String
+  userId         String
+  channel        ConsentChannel
+  purpose        String
+  textVersionId  String
+  sourceChannel  String
+  status         ConsentIntentStatus @default(PENDING)
+  resolutionCode String?
+  activeKey      String?             @unique
+  createdAt      DateTime            @default(now())
+  expiresAt      DateTime
+  resolvedAt     DateTime?
+
+  tenant      Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  textVersion ConsentTextVersion  @relation(fields: [textVersionId, tenantId, channel, purpose], references: [id, tenantId, channel, purpose], onDelete: Restrict)
+
+  @@index([tenantId, userId])
+  @@index([status, expiresAt])
+}
+
+/// M3 (D-MKT-27): ticket de un solo uso para completar el alta de una cuenta Google NUEVA. Solo el hash del token (256 bits),
+/// vigencia máxima de 15 minutos, ligado al tenant y al email verificado por Google. `activeKey` (tenantId:email) es único
+/// mientras el ticket está abierto: emitir otro invalida el anterior. Sin nombres, IP ni otros datos personales.
+model GoogleOnboardingTicket {
+  id         String    @id @default(cuid())
+  tenantId   String
+  email      String
+  tokenHash  String    @unique
+  activeKey  String?   @unique
+  createdAt  DateTime  @default(now())
+  expiresAt  DateTime
+  consumedAt DateTime?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@index([expiresAt])
 }

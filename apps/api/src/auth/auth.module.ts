@@ -7,6 +7,7 @@ import { LegalModule } from '../modules/legal/legal.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { AuthSessionService } from './auth-session.service';
+import { GoogleOnboardingService } from './auth-google-onboarding.service';
 import { ProfileRegistrationService } from './profile-registration.service';
 import { JwtOrDevAuthGuard } from './jwt-or-dev-auth.guard';
 import { OptionalJwtOrDevAuthGuard } from './optional-jwt-or-dev-auth.guard';
@@ -41,6 +42,7 @@ export function resolveValidatedJwtSecret(env: NodeJS.ProcessEnv = process.env):
   providers: [
     AuthService,
     AuthSessionService,
+    GoogleOnboardingService,
     ProfileRegistrationService,
     JwtOrDevAuthGuard,
     OptionalJwtOrDevAuthGuard,

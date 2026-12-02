@@ -21,6 +21,7 @@ import {
   producersKeys,
   publicGastroKeys,
   publicLegalDocumentsKeys,
+  publicConsentKeys,
   reviewsKeys,
   subcategoriesKeys,
   ticketTypesKeys,
@@ -68,6 +69,7 @@ async function main() {
     ['public reviews', reviewsKeys.publicV2('gastro', 'loc-1', T, 1)],
     ['producer public profile', producersKeys.detail('prod-1')],
     ['public legal document', publicLegalDocumentsKeys.all],
+    ['public consent text', publicConsentKeys.text()],
     ['related rail on fichas', ['events', 'related', T, 'gastro']],
     ['public ticket types', ticketTypesKeys.byEvent('evt-1')],
   ];

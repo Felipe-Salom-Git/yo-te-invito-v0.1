@@ -146,6 +146,12 @@ export const authOptions: NextAuthOptions = {
           });
           if (!res.ok) return false;
           const data = await res.json();
+          // D-MKT-27: a NEW Google consumer must complete the mandatory sign-up first: no account and no session exist yet.
+          // The one-use ticket travels in the URL fragment (never sent to servers or logs) and is read once by the page.
+          if (data?.onboardingRequired === true && typeof data.ticket === 'string') {
+            const params = new URLSearchParams({ t: data.ticket, e: String(data.email ?? '') });
+            return `/register/google#${params.toString()}`;
+          }
           const mutableUser = user as Partial<AuthorizedWebUser>;
           mutableUser.id = data.user?.id;
           mutableUser.role = data.user?.role;

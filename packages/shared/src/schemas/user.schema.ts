@@ -153,6 +153,7 @@ export {
 } from './profile-onboarding';
 
 import { signupLegalAcceptanceSchema } from './me-legal';
+import { commercialConsentIntentSchema } from './consumer-consent-intent';
 import {
   registrationProfileTypeSchema,
   validateAuthRegisterProfilePayload,
@@ -166,6 +167,11 @@ export const authRegisterRequestSchema = z
     firstName: z.string().min(1, 'Nombre requerido'),
     lastName: z.string().min(1, 'Apellido requerido'),
     city: z.string().max(120).optional(),
+    /** Consumer sign-up (`profileType = USER`): validated again on the server (age >= 18, E.164). */
+    phone: z.string().max(40).optional(),
+    dateOfBirth: z.string().max(10).optional(),
+    /** Commercial consent INTENT (never a consent): confirmed later from an authenticated session (D-MKT-26). */
+    commercialConsent: commercialConsentIntentSchema.optional(),
     tenantId: z.string().optional(),
     profileType: registrationProfileTypeSchema.optional().default('USER'),
     profileData: z.unknown().optional(),
@@ -173,6 +179,16 @@ export const authRegisterRequestSchema = z
     signupLegalAcceptance: signupLegalAcceptanceSchema.optional(),
   })
   .superRefine((data, ctx) => {
+    if (data.profileType !== 'USER' && data.commercialConsent) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'commercialConsent solo aplica al registro de consumidores', path: ['commercialConsent'] });
+    }
+    if (data.profileType === 'USER') {
+      for (const field of ['phone', 'dateOfBirth', 'city'] as const) {
+        if (!data[field]?.trim()) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Dato obligatorio para el registro de consumidores', path: [field] });
+        }
+      }
+    }
     const result = validateAuthRegisterProfilePayload(data.profileType, data.profileData);
     if (!result.success) {
       for (const issue of result.error.issues) {
@@ -201,6 +217,8 @@ export type AuthRegisterRequest = z.infer<typeof authRegisterRequestSchema>;
 export const authRegisterResponseSchema = z.object({
   user: authLoginUserSchema,
   emailVerificationRequired: z.literal(true),
+  /** Present only when the form carried a commercial consent intent: it was stored or not (never a consent). */
+  commercialConsentIntent: z.enum(['RECORDED', 'NOT_RECORDED']).optional(),
 });
 export type AuthRegisterResponse = z.infer<typeof authRegisterResponseSchema>;
 

@@ -42,6 +42,8 @@ export * from './schemas/getnet-webhook';
 export * from './schemas/checkout-payment-status';
 export * from './schemas/profile-onboarding';
 export * from './schemas/user.schema';
+export * from './schemas/consumer-consent-intent';
+export * from './schemas/consumer-onboarding';
 export * from './schemas/auth-session';
 export * from './types';
 export * from './contracts';

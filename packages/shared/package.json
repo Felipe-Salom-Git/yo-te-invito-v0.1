@@ -12,6 +12,10 @@
     "./phone": {
       "types": "./dist/contacts/phone.d.ts",
       "default": "./dist/contacts/phone.js"
+    },
+    "./consumer-profile": {
+      "types": "./dist/contacts/consumer-profile.d.ts",
+      "default": "./dist/contacts/consumer-profile.js"
     }
   },
   "scripts": {
@@ -28,6 +32,9 @@
     "*": {
       "phone": [
         "dist/contacts/phone.d.ts"
+      ],
+      "consumer-profile": [
+        "dist/contacts/consumer-profile.d.ts"
       ]
     }
   }

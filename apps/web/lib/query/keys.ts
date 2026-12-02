@@ -437,6 +437,11 @@ export const publicLegalDocumentsKeys = {
 /** @alias publicLegalDocumentsKeys */
 export const publicLegalKeys = publicLegalDocumentsKeys;
 
+/** M3: public commercial consent text shown in the sign-up forms (refreshes like any public content). */
+export const publicConsentKeys = {
+  text: () => ['public', 'consent', 'text'] as const,
+};
+
 export const meLegalKeys = {
   all: ['me', 'legal'] as const,
   requirements: (context: string, profileType?: string) =>

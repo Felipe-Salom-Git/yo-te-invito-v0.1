@@ -31,7 +31,10 @@ import {
   type ReferrerProfileSignupInput,
 } from '@yo-te-invito/shared';
 import type { AuthRegisterRequest, RegistrationProfileType } from '@yo-te-invito/shared';
+import { validateConsumerStep, profileErrorsFromApi } from '@/lib/auth/register-consumer';
+import { usePublicConsentText } from '@/lib/query/public-consent-text';
 import { RegisterBuyerStep } from './register/RegisterBuyerStep';
+import { RegisterCommercialConsent } from './register/RegisterCommercialConsent';
 import { RegisterHotelStep, type HotelSignupFormValues } from './register/RegisterHotelStep';
 import { RegisterProducerStep } from './register/RegisterProducerStep';
 import { RegisterReferrerStep } from './register/RegisterReferrerStep';
@@ -65,7 +68,13 @@ const accountSchema = z
     path: ['confirmPassword'],
   });
 
-type AccountData = z.infer<typeof accountSchema> & { city: string };
+type AccountData = z.infer<typeof accountSchema> & {
+  city: string;
+  phone?: string;
+  dateOfBirth?: string;
+  /** Optional commercial consent intent (text version shown); never a consent (D-MKT-26). */
+  consentTextVersionId?: string;
+};
 
 type SubmitPhase = 'idle' | 'register' | 'retry';
 
@@ -87,6 +96,10 @@ function buildRegisterPayload(
     tenantId: 'tenant-demo',
     profileType,
     profileData: profileType === 'USER' ? undefined : profileData,
+    ...(profileType === 'USER' ? { phone: account.phone, dateOfBirth: account.dateOfBirth } : {}),
+    ...(profileType === 'USER' && account.consentTextVersionId
+      ? { commercialConsent: { email: { textVersionId: account.consentTextVersionId } } }
+      : {}),
   };
   if (signupRequiredCount > 0 && selectedLegalVersionIds.length > 0) {
     payload.signupLegalAcceptance = {
@@ -127,6 +140,12 @@ export function RegisterWizard() {
     null,
   );
   const [regCity, setRegCity] = useState('Bariloche');
+  const [regPhone, setRegPhone] = useState('');
+  const [regBirthDate, setRegBirthDate] = useState('');
+  const [consentEmailChecked, setConsentEmailChecked] = useState(false);
+  const [consumerErrors, setConsumerErrors] = useState<{ phone?: string; dateOfBirth?: string }>({});
+  const consentTextQuery = usePublicConsentText(step === 'buyer');
+  const consentEmailText = consentTextQuery.data?.email ?? null;
   const [selectedLegalVersionIds, setSelectedLegalVersionIds] = useState<string[]>([]);
 
   const submitting = submitPhase !== 'idle';
@@ -221,9 +240,24 @@ export function RegisterWizard() {
       scheduleFocusRegisterError(contentRef.current);
       return;
     }
+    // Same shared contract as the API (phone E.164, valid date, age >= 18); the server validates again.
+    const checked = validateConsumerStep({ phone: regPhone, dateOfBirth: regBirthDate, city });
+    if (!checked.ok) {
+      setBuyerCityError(checked.errors.city ?? null);
+      setConsumerErrors({ phone: checked.errors.phone, dateOfBirth: checked.errors.dateOfBirth });
+      scheduleFocusRegisterError(contentRef.current);
+      return;
+    }
     setBuyerCityError(null);
+    setConsumerErrors({});
     if (account) {
-      setAccount({ ...account, city });
+      setAccount({
+        ...account,
+        city,
+        phone: checked.phone,
+        dateOfBirth: checked.dateOfBirth,
+        consentTextVersionId: consentEmailChecked && consentEmailText ? consentEmailText.textVersionId : undefined,
+      });
     }
     setStep('legal');
   };
@@ -276,6 +310,15 @@ export function RegisterWizard() {
       setStep('account');
       setError(null);
       setFieldErrors({ email: REGISTER_ERROR_MESSAGES.emailDuplicate });
+      scheduleFocusRegisterError(contentRef.current);
+      return;
+    }
+    const serverFieldErrors = profileErrorsFromApi(err);
+    if (serverFieldErrors) {
+      setStep('buyer');
+      setError(null);
+      setConsumerErrors({ phone: serverFieldErrors.phone, dateOfBirth: serverFieldErrors.dateOfBirth });
+      setBuyerCityError(serverFieldErrors.city ?? null);
       scheduleFocusRegisterError(contentRef.current);
       return;
     }
@@ -561,6 +604,27 @@ export function RegisterWizard() {
               if (buyerCityError) setBuyerCityError(null);
             }}
             cityError={buyerCityError ?? undefined}
+            phone={regPhone}
+            onPhoneChange={(value) => {
+              setRegPhone(value);
+              if (consumerErrors.phone) setConsumerErrors((prev) => ({ ...prev, phone: undefined }));
+            }}
+            phoneError={consumerErrors.phone}
+            dateOfBirth={regBirthDate}
+            onDateOfBirthChange={(value) => {
+              setRegBirthDate(value);
+              if (consumerErrors.dateOfBirth) setConsumerErrors((prev) => ({ ...prev, dateOfBirth: undefined }));
+            }}
+            dateOfBirthError={consumerErrors.dateOfBirth}
+            consentSlot={
+              <RegisterCommercialConsent
+                emailText={consentEmailText}
+                loading={consentTextQuery.isLoading}
+                emailChecked={consentEmailChecked}
+                onEmailChange={setConsentEmailChecked}
+                disabled={submitting}
+              />
+            }
             email={account.email}
             firstName={account.firstName}
             lastName={account.lastName}

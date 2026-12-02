@@ -17,6 +17,7 @@ import {
 } from '@yo-te-invito/shared';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { AuthService } from './auth.service';
+import { GoogleOnboardingService } from './auth-google-onboarding.service';
 import { extractTrustedClientIp } from './auth-refresh-binding.util';
 import { AuthSessionService } from './auth-session.service';
 
@@ -39,6 +40,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly authSessionService: AuthSessionService,
+    private readonly googleOnboarding: GoogleOnboardingService,
   ) {}
 
   @Post('login')
@@ -112,5 +114,12 @@ export class AuthController {
     @Req() req: AuthHttpRequest,
   ) {
     return this.authService.findOrCreateFromGoogle(body, extractRequestMeta(req));
+  }
+
+  /** D-MKT-27: completes the sign-up of a NEW Google consumer; it issues no session (the web signs in again). */
+  @Post('google/onboarding/complete')
+  @HttpCode(HttpStatus.OK)
+  async completeGoogleOnboarding(@Body() body: unknown, @Req() req: AuthHttpRequest) {
+    return this.googleOnboarding.complete(body, extractRequestMeta(req));
   }
 }

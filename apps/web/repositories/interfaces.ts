@@ -1934,6 +1934,17 @@ export interface AuthRepo {
   resendVerificationEmail(
     body: import('@yo-te-invito/shared').AuthResendVerificationEmailRequest,
   ): Promise<import('@yo-te-invito/shared').AuthResendVerificationEmailResponse>;
+  /** M3: current commercial consent text shown next to the sign-up checkbox (`email: null` = none published). */
+  getPublicConsentText(): Promise<PublicConsentText>;
+  /** M3 (D-MKT-27): completes the sign-up of a NEW Google consumer (no session is issued). */
+  completeGoogleOnboarding(
+    body: import('@yo-te-invito/shared').GoogleOnboardingCompleteRequest,
+  ): Promise<import('@yo-te-invito/shared').GoogleOnboardingCompleteResponse>;
+}
+
+export interface PublicConsentText {
+  email: { textVersionId: string; version: number; text: string } | null;
+  whatsapp: { available: false };
 }
 
 export interface ProfilesRepo {

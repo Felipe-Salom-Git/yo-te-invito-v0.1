@@ -9,21 +9,28 @@
  * M2.1 adds the consent ledger tables: the CHECK constraints, the composite FKs, the insert trigger (tenant of the users,
  * ADMIN actor, monotonic streamSeq, no GRANTED under a suppression) and the append-only guard of migration
  * 20261202150000_commercial_consent_ledger are re-implemented here.
+ * M3 adds `PendingConsentIntent`, `GoogleOnboardingTicket` and `AuditLog`: the CHECK constraints, the tenant FKs, the triggers and
+ * the unique keys of migration 20261202160000_m3_consumer_onboarding are re-implemented here (plus `updateMany` / `deleteMany` / `count`).
  * It does NOT prove the real SQL: that is the integration QA (NO EJECUTADO).
  */
 import { createHash } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 
 type Row = Record<string, any>;
-export type Table = 'tenant' | 'user' | 'marketingStaffAccount' | 'scannerAccount' | 'contact' | 'contactIdentity' | 'contactInteraction' | 'consentTextVersion' | 'commercialConsentEvent' | 'userMarketingPreference';
+export type Table = 'tenant' | 'user' | 'marketingStaffAccount' | 'scannerAccount' | 'contact' | 'contactIdentity' | 'contactInteraction' | 'consentTextVersion' | 'commercialConsentEvent' | 'userMarketingPreference' | 'pendingConsentIntent' | 'googleOnboardingTicket' | 'auditLog';
 
-const TABLES: Table[] = ['tenant', 'user', 'marketingStaffAccount', 'scannerAccount', 'contact', 'contactIdentity', 'contactInteraction', 'consentTextVersion', 'commercialConsentEvent', 'userMarketingPreference'];
+const TABLES: Table[] = ['tenant', 'user', 'marketingStaffAccount', 'scannerAccount', 'contact', 'contactIdentity', 'contactInteraction', 'consentTextVersion', 'commercialConsentEvent', 'userMarketingPreference', 'pendingConsentIntent', 'googleOnboardingTicket', 'auditLog'];
 
 function matchValue(actual: unknown, cond: unknown): boolean {
   if (cond !== null && typeof cond === 'object' && !(cond instanceof Date)) {
     const c = cond as Row;
     if ('in' in c) return (c.in as unknown[]).includes(actual);
     if ('not' in c) return actual !== c.not;
+    const cmp = (x: unknown) => (x instanceof Date ? x.getTime() : (x as number));
+    if ('gt' in c) return actual != null && cmp(actual) > cmp(c.gt);
+    if ('gte' in c) return actual != null && cmp(actual) >= cmp(c.gte);
+    if ('lt' in c) return actual != null && cmp(actual) < cmp(c.lt);
+    if ('lte' in c) return actual != null && cmp(actual) <= cmp(c.lte);
     throw new Error(`fake prisma: unsupported condition ${JSON.stringify(cond)}`);
   }
   return (actual ?? null) === (cond ?? null);
@@ -52,6 +59,12 @@ function uniqueKeys(table: Table, r: Row): Array<[string, string[]]> {
     if (fields.some((f) => r[f] === null || r[f] === undefined)) return;
     out.push([`${table}|${name}|${fields.map((f) => String(r[f])).join('\u0001')}`, fields]);
   };
+  if (table === 'user') add('tenantEmail', ['tenantId', 'email']);
+  if (table === 'pendingConsentIntent') add('activeKey', ['activeKey']);
+  if (table === 'googleOnboardingTicket') {
+    add('tokenHash', ['tokenHash']);
+    add('activeKey', ['activeKey']);
+  }
   if (table === 'contact') add('linkedUserId', ['linkedUserId']);
   if (table === 'contactIdentity') {
     add('email', ['tenantId', 'emailUniqueKey']);
@@ -104,6 +117,7 @@ function checkRow(table: Table, r: Row) {
     if (r.anonymizedAt !== null && r.retiredAt === null) fail('ContactIdentity_anonymized_check');
   }
   checkConsent(table, r);
+  checkOnboarding(table, r);
   if (table === 'contactInteraction') {
     const code = /^[A-Z][A-Z0-9_]{1,63}$/;
     if (r.requestKey.length < 8 || r.requestKey.length > 128) fail('ContactInteraction_structured_check');
@@ -147,6 +161,34 @@ function checkConsent(table: Table, r: Row) {
   }
 }
 
+const DAY = 24 * 60 * 60 * 1000;
+
+/** CHECK constraints of PendingConsentIntent and GoogleOnboardingTicket (names match the migration SQL). */
+function checkOnboarding(table: Table, r: Row) {
+  const fail = (name: string): never => {
+    throw new Error(`CHECK violation: ${name}`);
+  };
+  if (table === 'pendingConsentIntent') {
+    if (r.channel !== 'EMAIL') fail('PendingConsentIntent_channel_check');
+    if (!['REGISTER_PASSWORD', 'REGISTER_GOOGLE'].includes(r.sourceChannel)) fail('PendingConsentIntent_source_check');
+    if (!(r.expiresAt > r.createdAt && r.expiresAt.getTime() <= r.createdAt.getTime() + 30 * DAY)) fail('PendingConsentIntent_window_check');
+    const pending = r.status === 'PENDING';
+    const okState = pending
+      ? r.resolvedAt === null && r.resolutionCode === null && r.activeKey !== null
+      : r.resolvedAt !== null && r.resolutionCode !== null && r.activeKey === null;
+    if (!okState) fail('PendingConsentIntent_state_check');
+    if (r.resolutionCode !== null && !CODE.test(r.resolutionCode)) fail('PendingConsentIntent_resolution_check');
+    if (r.activeKey !== null && r.activeKey !== `${r.userId}:${r.channel}:${r.purpose}`) fail('PendingConsentIntent_activeKey_check');
+  }
+  if (table === 'googleOnboardingTicket') {
+    if (!/^[0-9a-f]{64}$/.test(r.tokenHash)) fail('GoogleOnboardingTicket_hash_check');
+    if (!(r.email === r.email.trim().toLowerCase() && r.email.indexOf('@') > 0)) fail('GoogleOnboardingTicket_email_check');
+    if (!(r.expiresAt > r.createdAt && r.expiresAt.getTime() <= r.createdAt.getTime() + 15 * 60 * 1000)) fail('GoogleOnboardingTicket_window_check');
+    if ((r.consumedAt === null) !== (r.activeKey !== null)) fail('GoogleOnboardingTicket_open_check');
+    if (r.activeKey !== null && r.activeKey !== `${r.tenantId}:${r.email}`) fail('GoogleOnboardingTicket_activeKey_check');
+  }
+}
+
 const DEFAULTS: Record<string, () => Row> = {
   tenant: () => ({ isActive: true, deletedAt: null }),
   user: () => ({
@@ -168,6 +210,9 @@ const DEFAULTS: Record<string, () => Row> = {
     emailOptIn: false, emailOptInAt: null, emailOptOutAt: null, emailUnsubscribeToken: null,
     whatsappOptIn: false, whatsappOptInAt: null, whatsappOptOutAt: null, source: 'ACCOUNT',
   }),
+  pendingConsentIntent: () => ({ status: 'PENDING', resolutionCode: null, resolvedAt: null, activeKey: null }),
+  googleOnboardingTicket: () => ({ consumedAt: null, activeKey: null }),
+  auditLog: () => ({ before: null, after: null, metadata: null }),
   commercialConsentEvent: () => ({
     actorUserId: null, userId: null, subjectProof: null, reasonCode: null, sourceEntityType: null, sourceEntityId: null,
     textVersionId: null, occurredAt: new Date(), anonymizedAt: null,
@@ -265,6 +310,16 @@ export function createContactsFakePrisma(options: FakeOptions = {}) {
     }
     if (table === 'contact' && !ctx.find('tenant', r.tenantId)) throw new Error('FK violation: Contact -> Tenant');
     if (table === 'consentTextVersion' && !ctx.find('tenant', r.tenantId)) throw new Error('FK violation: ConsentTextVersion -> Tenant');
+    if (table === 'pendingConsentIntent' || table === 'googleOnboardingTicket') {
+      if (!ctx.find('tenant', r.tenantId)) throw new Error(`FK violation: ${table} -> Tenant`);
+    }
+    if (table === 'pendingConsentIntent') {
+      if (!ctx.find('user', r.userId)) throw new Error('FK violation: PendingConsentIntent -> User');
+      const v = ctx.find('consentTextVersion', r.textVersionId);
+      if (!v || v.tenantId !== r.tenantId || v.channel !== r.channel || v.purpose !== r.purpose) {
+        throw new Error('FK violation: PendingConsentIntent -> ConsentTextVersion');
+      }
+    }
     if (table === 'commercialConsentEvent') {
       const c = ctx.find('contact', r.contactId);
       if (!c || c.tenantId !== r.tenantId) throw new Error('FK violation: event -> Contact (contactId, tenantId)');
@@ -283,6 +338,13 @@ export function createContactsFakePrisma(options: FakeOptions = {}) {
 
   /** BEFORE INSERT trigger of the ledger (commercial_consent_event_before_insert). */
   function insertTrigger(ctx: Ctx, table: Table, r: Row) {
+    if (table === 'pendingConsentIntent') {
+      // pending_consent_intent_guard (INSERT): born PENDING and the user belongs to the tenant.
+      if (r.status !== 'PENDING') throw new Error('TRIGGER violation: PendingConsentIntent must be created PENDING');
+      const u = ctx.view('user').find((x) => x.id === r.userId);
+      if (!u || u.tenantId !== r.tenantId) throw new Error('TRIGGER violation: PendingConsentIntent user does not belong to the tenant');
+      return;
+    }
     if (table !== 'commercialConsentEvent') return;
     const fail = (m: string): never => {
       throw new Error(`TRIGGER violation: ${m}`);
@@ -317,6 +379,18 @@ export function createContactsFakePrisma(options: FakeOptions = {}) {
   /** BEFORE UPDATE/DELETE triggers: text versions are immutable; the ledger only admits authorized anonymization. */
   function updateGuard(table: Table, before: Row, after: Row) {
     if (table === 'consentTextVersion') throw new Error('TRIGGER violation: ConsentTextVersion is immutable (UPDATE not allowed)');
+    if (table === 'pendingConsentIntent') {
+      if (before.status !== 'PENDING') throw new Error('TRIGGER violation: PendingConsentIntent is already resolved (immutable)');
+      for (const k of ['tenantId', 'userId', 'channel', 'purpose', 'textVersionId', 'sourceChannel', 'createdAt', 'expiresAt']) {
+        if (String(before[k]) !== String(after[k])) throw new Error('TRIGGER violation: PendingConsentIntent: only the resolution may change');
+      }
+    }
+    if (table === 'googleOnboardingTicket') {
+      if (before.consumedAt !== null) throw new Error('TRIGGER violation: GoogleOnboardingTicket is already consumed (immutable)');
+      for (const k of ['tenantId', 'email', 'tokenHash', 'createdAt', 'expiresAt']) {
+        if (String(before[k]) !== String(after[k])) throw new Error('TRIGGER violation: GoogleOnboardingTicket: only consumption may change');
+      }
+    }
     if (table !== 'commercialConsentEvent') return;
     const strip = (r: Row) => {
       const { anonymizedAt, userId, actorUserId, ...rest } = r;
@@ -376,6 +450,28 @@ export function createContactsFakePrisma(options: FakeOptions = {}) {
         (ctx.writes.get(table) as Map<string, Row | null>).set(next.id, next);
         return clone(next);
       },
+      updateMany: async ({ where, data }: Row) => {
+        await jitter();
+        let count = 0;
+        for (const current of ctx.view(table).filter((r) => matches(r, where))) {
+          const next: Row = { ...current, ...data, updatedAt: current.updatedAt };
+          updateGuard(table, current, next);
+          next.updatedAt = new Date();
+          fkCheck(ctx, table, next);
+          checkRow(table, next);
+          await ctx.claim(table, next, current.id);
+          (ctx.writes.get(table) as Map<string, Row | null>).set(next.id, next);
+          count += 1;
+        }
+        return { count };
+      },
+      deleteMany: async ({ where }: Row = {}) => {
+        if (table !== 'googleOnboardingTicket') throw new Error('fake prisma: deleteMany only for the transient ticket table');
+        const rows = ctx.view(table).filter((r) => matches(r, where));
+        for (const r of rows) (ctx.writes.get(table) as Map<string, Row | null>).set(r.id, null);
+        return { count: rows.length };
+      },
+      count: async ({ where }: Row = {}) => ctx.view(table).filter((r) => matches(r, where)).length,
       delete: async () => {
         if (table === 'consentTextVersion' || table === 'commercialConsentEvent') {
           throw new Error(`TRIGGER violation: ${table} is append-only (DELETE not allowed)`);
@@ -418,7 +514,7 @@ export function createContactsFakePrisma(options: FakeOptions = {}) {
   };
   // Non-transactional calls autocommit.
   for (const t of TABLES) {
-    for (const op of ['create', 'update', 'delete'] as const) {
+    for (const op of ['create', 'update', 'delete', 'updateMany', 'deleteMany'] as const) {
       const direct = prisma[t][op];
       prisma[t][op] = async (args: Row) => {
         const ctx = new Ctx();

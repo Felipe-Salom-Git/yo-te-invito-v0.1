@@ -782,6 +782,9 @@ export class ApiRepository implements Repositories {
     register: async (body) => this.client.post('/auth/register', body),
     resendVerificationEmail: async (body) =>
       this.client.post('/auth/resend-verification-email', body),
+    getPublicConsentText: async () => this.client.get('/public/consent/text'),
+    completeGoogleOnboarding: async (body) =>
+      this.client.post('/auth/google/onboarding/complete', body),
   };
 
   applications: ApplicationsRepo = {
