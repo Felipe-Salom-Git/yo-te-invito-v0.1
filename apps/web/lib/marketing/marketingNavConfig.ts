@@ -2,7 +2,7 @@
  * M1-S4 — Navigation of the internal Marketing portal.
  * Navegación del portal interno de Marketing.
  *
- * The dashboard and (M4) the contacts base are available. Every other section is «Próximamente»: it has NO `href`, so it can
+ * The dashboard and (M4) the contacts base, segments and recipients lists are available. Every other section is «Próximamente»: it has NO `href`, so it can
  * never be navigated to, and no placeholder data or metrics exist for it (M2+).
  * Solo el dashboard está disponible; el resto es «Próximamente», sin `href` ni datos inventados.
  */
@@ -24,6 +24,8 @@ export interface MarketingNavGroup {
 
 export const MARKETING_PORTAL_HOME_HREF = '/marketing';
 export const MARKETING_CONTACTS_HREF = '/marketing/contactos';
+export const MARKETING_SEGMENTS_HREF = '/marketing/segmentos';
+export const MARKETING_RECIPIENTS_HREF = '/marketing/destinatarios';
 export const MARKETING_LOGIN_HREF = '/marketing/login';
 export const MARKETING_LOGOUT_HREF = '/marketing/logout';
 export const MARKETING_SOON_LABEL = 'Próximamente';
@@ -39,8 +41,8 @@ export const MARKETING_NAV_GROUPS: MarketingNavGroup[] = [
     label: 'Contactos',
     items: [
       { id: 'contacts-base', label: 'Base de contactos', href: MARKETING_CONTACTS_HREF, soon: false },
-      { id: 'segmentation', label: 'Segmentación', soon: true },
-      { id: 'lists', label: 'Listados', soon: true },
+      { id: 'segmentation', label: 'Segmentación', href: MARKETING_SEGMENTS_HREF, soon: false },
+      { id: 'lists', label: 'Listados', href: MARKETING_RECIPIENTS_HREF, soon: false },
     ],
   },
   {

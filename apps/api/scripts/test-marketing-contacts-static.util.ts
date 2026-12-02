@@ -40,6 +40,9 @@ assert(guards[0] === JwtOrDevAuthGuard && guards[1] === MarketingGuard, 'runtime
   const src = read('marketing-contacts.controller.ts');
   assert(!/@(Post|Put|Patch|Delete)\(/.test(src), 'the contacts controller exposes only GET (no write verb)');
   assert(!/@Req\(|@Body\(/.test(src), 'it does not read the raw request or a body');
+  const seg = read('marketing-segments.controller.ts');
+  assert(/@Post\(\)/.test(seg) && /@Patch\(/.test(seg) && /@Delete\(/.test(seg) && !/@Put\(/.test(seg), 'only the segments controller writes (create, patch, logical delete)');
+  assert(/ZodValidationPipe\(createSegmentBodySchema\)/.test(seg) && /ZodValidationPipe\(updateSegmentBodySchema\)/.test(seg), 'segment bodies are validated with the strict shared schemas');
   assert(!/tenantId\s*[:=]\s*(query|body|params)/i.test(src) && /ctx\.tenantId|CurrentMarketingContext/.test(src), 'the tenant only comes from the guard context');
 }
 
@@ -60,10 +63,10 @@ assert(guards[0] === JwtOrDevAuthGuard && guards[1] === MarketingGuard, 'runtime
 
 // ---- audit payloads never carry personal data
 {
-  const src = read('marketing-contacts.service.ts');
+  const src = ['marketing-contacts.service.ts', 'marketing-segments.service.ts', 'marketing-recipients.service.ts'].map(read).join(' ');
   const metadataCalls = [...src.matchAll(/metadata:\s*\{([^}]*)\}/g)].map((m) => m[1]);
-  assert(metadataCalls.length >= 2, `found ${metadataCalls.length} audit metadata literals`);
-  for (const m of metadataCalls) assert(!/email|phone|birth|fullName|name\b|search|query|filters:/i.test(m), `audit metadata «${m.trim()}» holds references only`);
+  assert(metadataCalls.length >= 6, `found ${metadataCalls.length} audit metadata literals`);
+  for (const m of metadataCalls) assert(!/email|phone|birth|fullName|name\b|search|query|filters:|description/i.test(m.replace(/'[A-Z_]+'/g, '')), `audit metadata «${m.trim()}» holds references only`);
 }
 
 // ---- migration shape

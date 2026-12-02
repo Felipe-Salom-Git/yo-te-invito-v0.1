@@ -5,15 +5,30 @@ import { ContactEligibilityBatchService } from './contact-eligibility-batch.serv
 import { MarketingAudit } from './marketing-audit';
 import { MarketingContactsController } from './marketing-contacts.controller';
 import { MarketingContactsService } from './marketing-contacts.service';
+import { MarketingQuota } from './marketing-quota';
+import { MarketingRecipientsService } from './marketing-recipients.service';
+import { MarketingSegmentsController } from './marketing-segments.controller';
+import { MarketingSegmentsService } from './marketing-segments.service';
+import { MarketingStatsService } from './marketing-stats.service';
 
 /**
- * M4 (D-MKT-32…38) — READ-ONLY CRM of contacts for the Marketing area (MARKETING + ADMIN). It reads contacts, identities,
- * interactions and the consent ledger; it never writes them. The only writes of M4 are the saved segments and the audit log.
+ * M4 (D-MKT-32…38) — CRM of contacts for the Marketing area (MARKETING + ADMIN). It reads contacts, identities, interactions and
+ * the consent ledger and NEVER writes them. The only writes of M4 are the shared saved segments and the audit log.
+ * There is no export: the recipients view is paginated, masked, quota-limited and audited (D-MKT-34).
  */
 @Module({
   imports: [AuthModule],
-  controllers: [MarketingContactsController],
-  providers: [MarketingGuard, ContactEligibilityBatchService, MarketingAudit, MarketingContactsService],
+  controllers: [MarketingContactsController, MarketingSegmentsController],
+  providers: [
+    MarketingGuard,
+    ContactEligibilityBatchService,
+    MarketingAudit,
+    MarketingQuota,
+    MarketingContactsService,
+    MarketingSegmentsService,
+    MarketingRecipientsService,
+    MarketingStatsService,
+  ],
   exports: [MarketingContactsService, ContactEligibilityBatchService, MarketingAudit],
 })
 export class MarketingContactsModule {}

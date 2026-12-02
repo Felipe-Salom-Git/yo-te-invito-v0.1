@@ -1,6 +1,6 @@
 import { HttpException, HttpStatus, NotFoundException } from '@nestjs/common';
 
-export type MarketingContactsErrorCode = 'NOT_FOUND' | 'SEGMENT_NOT_FOUND' | 'SEGMENT_NAME_TAKEN' | 'SEGMENT_FORBIDDEN' | 'SEGMENT_LIMIT' | 'QUOTA_EXCEEDED';
+export type MarketingContactsErrorCode = 'NOT_FOUND' | 'SEGMENT_NOT_FOUND' | 'SEGMENT_NAME_TAKEN' | 'SEGMENT_FORBIDDEN' | 'SEGMENT_LIMIT' | 'SEGMENT_INVALID' | 'QUOTA_EXCEEDED';
 
 /** Domain error of the Marketing contacts module. Mapped to HTTP with fixed messages: never ids, values or other tenants' state. */
 export class MarketingContactsError extends Error {
@@ -21,6 +21,8 @@ export function marketingContactsErrorToHttp(error: unknown): unknown {
       return new HttpException({ code: error.code, message: 'Solo quien creó el segmento o un administrador puede modificarlo.' }, HttpStatus.FORBIDDEN);
     case 'SEGMENT_NAME_TAKEN':
       return new HttpException({ code: error.code, message: 'Ya existe un segmento activo con ese nombre.' }, HttpStatus.CONFLICT);
+    case 'SEGMENT_INVALID':
+      return new HttpException({ code: error.code, message: 'Los filtros guardados del segmento ya no son válidos: editalo para poder usarlo.' }, HttpStatus.CONFLICT);
     case 'SEGMENT_LIMIT':
       return new HttpException({ code: error.code, message: 'Se alcanzó el máximo de segmentos.' }, HttpStatus.CONFLICT);
     case 'QUOTA_EXCEEDED':

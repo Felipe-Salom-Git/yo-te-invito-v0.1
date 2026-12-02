@@ -104,10 +104,12 @@ function testNavigation() {
   assert(new Set(items.map((i) => i.id)).size === items.length, 'navigation ids are unique');
   const available = items.filter((i) => !i.soon);
   assert(
-    available.length === 2 &&
+    available.length === 4 &&
       available[0].id === 'dashboard' && available[0].href === '/marketing' &&
-      available[1].id === 'contacts-base' && available[1].href === '/marketing/contactos',
-    'only the dashboard and the contacts base (M4) are available',
+      available[1].id === 'contacts-base' && available[1].href === '/marketing/contactos' &&
+      available[2].id === 'segmentation' && available[2].href === '/marketing/segmentos' &&
+      available[3].id === 'lists' && available[3].href === '/marketing/destinatarios',
+    'only the dashboard and the M4 sections (contacts, segments, recipients) are available',
   );
   assert(isMarketingNavItemActive('/marketing/contactos/abc', available[1]) && !isMarketingNavItemActive('/marketing/contactos', available[0]), 'the contact detail keeps its section active; the dashboard only matches exactly');
   assert(items.filter((i) => i.soon).every((i) => i.href === undefined), '«Próximamente» sections have no href (cannot be opened)');

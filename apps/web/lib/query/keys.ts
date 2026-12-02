@@ -387,6 +387,10 @@ export const marketingKeys = {
   me: (userId: string) => [...marketingKeys.all, 'me', userId] as const,
   contacts: (userId: string, queryKey: string) => [...marketingKeys.all, 'contacts', userId, queryKey] as const,
   contact: (userId: string, contactId: string) => [...marketingKeys.all, 'contact', userId, contactId] as const,
+  recipients: (userId: string, queryKey: string) => [...marketingKeys.all, 'recipients', userId, queryKey] as const,
+  stats: (userId: string) => [...marketingKeys.all, 'stats', userId] as const,
+  segments: (userId: string) => [...marketingKeys.all, 'segments', userId] as const,
+  segmentPreview: (userId: string, id: string) => [...marketingKeys.all, 'segment-preview', userId, id] as const,
 };
 
 export const adminMarketingStaffKeys = {

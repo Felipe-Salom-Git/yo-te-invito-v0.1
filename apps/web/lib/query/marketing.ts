@@ -1,4 +1,5 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { CreateSegmentBody, UpdateSegmentBody } from '@yo-te-invito/shared';
 import { useRepositories } from '@/repositories/context';
 import { marketingKeys } from '@/lib/query/keys';
 
@@ -63,4 +64,79 @@ export function useMarketingContactHistory(userId: string, contactId: string, pa
     staleTime: 60_000,
     refetchOnWindowFocus: false,
   });
+}
+
+// ───────────────────────────── M4-S4: dashboard, recipients, segments ─────────────────────────────
+
+/** Real indicators (computed by the server from stored data). Not refetched on focus: the endpoint is rate limited. */
+export function useMarketingStats(userId: string) {
+  const repos = useRepositories();
+  return useQuery({
+    queryKey: marketingKeys.stats(userId),
+    queryFn: () => repos.marketing.contacts.stats(),
+    retry: false,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/**
+ * Eligible recipients: each read is audited and charged to a per-user quota, so it is NEVER refetched automatically, kept only
+ * briefly in memory and keyed by user. / Cada lectura se audita y consume cuota: sin refetch automático.
+ */
+export function useMarketingRecipients(userId: string, query: Record<string, string | number | boolean | undefined>, enabled: boolean) {
+  const repos = useRepositories();
+  const key = JSON.stringify(Object.entries(query).sort(([a], [b]) => a.localeCompare(b)));
+  return useQuery({
+    queryKey: marketingKeys.recipients(userId, key),
+    queryFn: () => repos.marketing.contacts.recipients(query),
+    enabled,
+    retry: false,
+    staleTime: 5 * 60_000,
+    gcTime: 60_000,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    refetchOnMount: false,
+  });
+}
+
+export function useMarketingSegments(userId: string) {
+  const repos = useRepositories();
+  return useQuery({
+    queryKey: marketingKeys.segments(userId),
+    queryFn: () => repos.marketing.segments.list(),
+    retry: false,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** Counts of ONE segment, computed on demand (dynamic: they are never stored). */
+export function useSegmentPreview(userId: string, segmentId: string, enabled: boolean) {
+  const repos = useRepositories();
+  return useQuery({
+    queryKey: marketingKeys.segmentPreview(userId, segmentId),
+    queryFn: () => repos.marketing.segments.preview(segmentId),
+    enabled,
+    retry: false,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useSegmentMutations(userId: string) {
+  const repos = useRepositories();
+  const qc = useQueryClient();
+  const refresh = () => qc.invalidateQueries({ queryKey: marketingKeys.segments(userId) });
+  return {
+    create: useMutation({ mutationFn: (body: CreateSegmentBody) => repos.marketing.segments.create(body), onSuccess: refresh }),
+    update: useMutation({
+      mutationFn: (v: { id: string; body: UpdateSegmentBody }) => repos.marketing.segments.update(v.id, v.body),
+      onSuccess: (_d, v) => {
+        void qc.invalidateQueries({ queryKey: marketingKeys.segmentPreview(userId, v.id) });
+        return refresh();
+      },
+    }),
+    remove: useMutation({ mutationFn: (id: string) => repos.marketing.segments.remove(id), onSuccess: refresh }),
+  };
 }

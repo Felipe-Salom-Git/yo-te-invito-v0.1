@@ -1692,6 +1692,15 @@ export class ApiRepository implements Repositories {
       detail: async (contactId) => this.client.get(`/marketing/contacts/${encodeURIComponent(contactId)}`),
       history: async (contactId, query) =>
         this.client.get(`/marketing/contacts/${encodeURIComponent(contactId)}/interactions`, query),
+      recipients: async (query) => this.client.get('/marketing/contacts/recipients', query),
+      stats: async () => this.client.get('/marketing/contacts/stats'),
+    },
+    segments: {
+      list: async () => this.client.get('/marketing/segments'),
+      create: async (body) => this.client.post('/marketing/segments', body),
+      update: async (id, body) => this.client.patch(`/marketing/segments/${encodeURIComponent(id)}`, body),
+      remove: async (id) => this.client.delete(`/marketing/segments/${encodeURIComponent(id)}`),
+      preview: async (id) => this.client.get(`/marketing/segments/${encodeURIComponent(id)}/preview`),
     },
   };
 

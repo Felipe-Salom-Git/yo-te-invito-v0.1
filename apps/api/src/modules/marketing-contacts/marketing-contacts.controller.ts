@@ -6,6 +6,8 @@ import {
   type ContactDetail,
   type ContactHistoryResponse,
   type ContactListResponse,
+  type MarketingContactStats,
+  type RecipientsResponse,
 } from '@yo-te-invito/shared';
 import { z } from 'zod';
 import { SlidingWindowRateLimiter } from '../../auth/auth-verify-email.util';
@@ -16,6 +18,8 @@ import { CurrentMarketingContext } from '../marketing/marketing-context.decorato
 import { MarketingGuard } from '../marketing/marketing.guard';
 import { marketingContactsErrorToHttp } from './marketing-contacts.errors';
 import { MarketingContactsService } from './marketing-contacts.service';
+import { MarketingRecipientsService } from './marketing-recipients.service';
+import { MarketingStatsService } from './marketing-stats.service';
 
 const idParam = z.string().min(1).max(64);
 const historyQuery = z
@@ -36,8 +40,22 @@ export class MarketingContactsController {
   /** In-memory per instance (same model as the other limiters of the project); a persistent limiter is a known pending item. */
   private readonly listLimiter = new SlidingWindowRateLimiter(90, 60_000);
   private readonly detailLimiter = new SlidingWindowRateLimiter(40, 60_000);
+  private readonly statsLimiter = new SlidingWindowRateLimiter(20, 60_000);
 
-  constructor(private readonly contacts: MarketingContactsService) {}
+  constructor(
+    private readonly contacts: MarketingContactsService,
+    private readonly recipients: MarketingRecipientsService,
+    private readonly stats: MarketingStatsService,
+  ) {}
+
+  private parseQuery(query: Record<string, unknown> | undefined) {
+    const { filters, paging } = splitContactQuery(query ?? {});
+    const meta = { type: 'query' } as const;
+    return {
+      filters: new ZodValidationPipe(contactFiltersSchema).transform(filters, meta) as z.infer<typeof contactFiltersSchema>,
+      paging: new ZodValidationPipe(contactPagingSchema).transform(paging, meta) as z.infer<typeof contactPagingSchema>,
+    };
+  }
 
   private throttle(limiter: SlidingWindowRateLimiter, scope: string, ctx: MarketingContext): void {
     if (!limiter.consume(`${scope}:${ctx.tenantId}:${ctx.userId}`).ok) {
@@ -48,12 +66,32 @@ export class MarketingContactsController {
   @Get()
   async list(@CurrentMarketingContext() ctx: MarketingContext, @Query() query: Record<string, unknown>): Promise<ContactListResponse> {
     this.throttle(this.listLimiter, 'mkt-list', ctx);
-    const { filters, paging } = splitContactQuery(query ?? {});
-    const meta = { type: 'query' } as const;
-    const parsedFilters = new ZodValidationPipe(contactFiltersSchema).transform(filters, meta) as z.infer<typeof contactFiltersSchema>;
-    const parsedPaging = new ZodValidationPipe(contactPagingSchema).transform(paging, meta) as z.infer<typeof contactPagingSchema>;
+    const { filters, paging } = this.parseQuery(query);
     try {
-      return await this.contacts.list(ctx, parsedFilters, parsedPaging);
+      return await this.contacts.list(ctx, filters, paging);
+    } catch (error) {
+      throw marketingContactsErrorToHttp(error);
+    }
+  }
+
+  /** Eligible recipients (Email) of ad-hoc filters or of a saved segment (`segmentId`). A VIEW: no download, quota and audit. */
+  @Get('recipients')
+  async recipientsView(@CurrentMarketingContext() ctx: MarketingContext, @Query() query: Record<string, unknown>): Promise<RecipientsResponse> {
+    this.throttle(this.listLimiter, 'mkt-list', ctx);
+    const { filters, paging } = this.parseQuery(query);
+    try {
+      return await this.recipients.recipients(ctx, filters, paging);
+    } catch (error) {
+      throw marketingContactsErrorToHttp(error);
+    }
+  }
+
+  /** Real indicators for the dashboard (nothing invented; incomplete calculations are reported as such). */
+  @Get('stats')
+  async statsView(@CurrentMarketingContext() ctx: MarketingContext): Promise<MarketingContactStats> {
+    this.throttle(this.statsLimiter, 'mkt-stats', ctx);
+    try {
+      return await this.stats.stats(ctx);
     } catch (error) {
       throw marketingContactsErrorToHttp(error);
     }

@@ -56,6 +56,7 @@
     "test:marketing-eligibility-batch": "tsx scripts/test-marketing-eligibility-batch.util.ts",
     "test:marketing-contacts": "tsx scripts/test-marketing-contacts.util.ts",
     "test:marketing-contacts-static": "tsx scripts/test-marketing-contacts-static.util.ts",
+    "test:marketing-segments": "tsx scripts/test-marketing-segments.util.ts",
     "test:contact-normalization": "tsx scripts/test-contact-normalization.util.ts",
     "test:contacts-capture": "tsx scripts/test-contacts-capture.util.ts",
     "test:contacts-link": "tsx scripts/test-contacts-link.util.ts",

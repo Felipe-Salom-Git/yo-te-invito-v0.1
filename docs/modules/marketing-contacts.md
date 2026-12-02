@@ -1,6 +1,6 @@
 # Módulo `marketing-contacts` — CRM de solo lectura para Marketing (M4)
 
-Estado: **S2 implementado en local** (listado, ficha e historial); segmentos, destinatarios e indicadores llegan en S4. Decisiones: D-MKT-32…38 ([`DECISIONS.md`](../decisions/DECISIONS.md)). Plan: [`M4_S1_PLAN`](../audits/M4_S1_PLAN.md). Migración `20261202170000_marketing_segments` **sin aplicar**. Todo lo que requiere PostgreSQL/HTTP/navegador es **NO EJECUTADO**.
+Estado: **S2–S4 implementados en local** (listado, ficha e historial; segmentos compartidos, destinatarios elegibles e indicadores). Decisiones: D-MKT-32…38 ([`DECISIONS.md`](../decisions/DECISIONS.md)). Plan: [`M4_S1_PLAN`](../audits/M4_S1_PLAN.md). Migración `20261202170000_marketing_segments` **sin aplicar**. Todo lo que requiere PostgreSQL/HTTP/navegador es **NO EJECUTADO**.
 
 ## 1. Piezas
 | Pieza | Ubicación | Función |
@@ -30,3 +30,20 @@ Estado: **S2 implementado en local** (listado, ficha e historial); segmentos, de
 - `ContactsPageClient`: tarjetas responsivas, estados de carga, vacío, error (nunca «vacío» ante un error) y «cálculo no completado» (más de 5.000 candidatos: sin lista ni total).
 - `ContactDetailClient`: datos personales, identidades, consentimiento y motivos por canal, intención pendiente y preferencia heredada informativas, últimas 20 interacciones y «Ver historial completo» (auditado, bajo demanda). La ficha no se refresca al enfocar la pestaña (cada apertura se audita).
 - La UI solo traduce códigos del backend (`lib/marketing/contactsView.ts`); no contiene reglas de elegibilidad, consentimiento ni edad. Prueba: `test:web-marketing-contacts` (lógica pura + escaneo de fuentes; **sin renderizado ni navegador**: NO EJECUTADO).
+
+## 5. Segmentos, destinatarios e indicadores (M4-S4)
+| Endpoint | Función |
+|---|---|
+| `GET/POST /marketing/segments`, `GET/PATCH/DELETE /marketing/segments/:id` | Segmentos **compartidos** y **dinámicos** (solo filtros JSON versionados; sin cantidades persistidas) |
+| `GET /marketing/segments/:id/preview` | Cantidades de hoy: coincidentes y elegibles para Email (`null` si el cálculo no se completa) |
+| `GET /marketing/contacts/recipients` | **Vista** paginada (≤ 50) de destinatarios elegibles por filtros o `segmentId`; enmascarada; sin descarga |
+| `GET /marketing/contacts/stats` | Indicadores del dashboard; los no calculables lo dicen (`NOT_COMPUTABLE`), nunca un cero |
+
+- **Permisos (D-MKT-33):** todo el equipo lee y usa cualquier segmento del tenant; ADMIN edita/elimina cualquiera; MARKETING solo los suyos (`SEGMENT_FORBIDDEN` en el servidor). Un segmento de otro tenant responde `SEGMENT_NOT_FOUND`, igual que un id inexistente.
+- **Ciclo de vida de la cuenta creadora:** `createdByUserId` es `ON DELETE SET NULL` con instantánea de rol y nombre; suspender/revocar/eliminar a la persona no afecta al segmento ni bloquea su baja.
+- **Eliminación lógica:** `deletedAt/deletedByUserId`, `activeNameKey = NULL` (libera el nombre); una edición nunca resucita un segmento eliminado (`updateMany ... deletedAt: null`).
+- **Auditoría transaccional:** alta, edición y baja escriben su `AuditLog` en la misma transacción; si falla, se revierte. Metadatos: ids, rol y nombres de campos/filtros, nunca valores.
+- **Destinatarios (D-MKT-34):** auditoría `MARKETING_RECIPIENTS_VIEWED` **antes** de entregar las filas; cuota por persona (30 consultas/10 min y 1.000 filas/hora, en memoria por instancia: limitador persistente pendiente); el intento fallido no consume cuota. `matchingTotal` (coinciden) y `total` (elegibles) van separados. Sin CSV, Excel, portapapeles ni envío.
+- **Indicadores:** totales y vinculados/sin cuenta (conteos exactos), nuevos en 30 días, elegibles, sin consentimiento (= total − otorgado − revocado − suprimido), revocados, cumpleaños elegibles próximos (30 días) y origen. «Contactos capturados» **no** es el total de usuarios. WhatsApp: no disponible.
+- **Interfaz:** dashboard con indicadores reales y enlaces filtrados; `/marketing/segmentos` (crear desde la base de contactos con «Guardar como segmento», calcular cantidades a pedido, editar, eliminar con confirmación) y `/marketing/destinatarios` (carga explícita; cada lectura se audita).
+- **Pruebas:** `test:marketing-segments` (permisos, tenant, auditoría transaccional, eliminación lógica, ciclo de vida del creador, vista previa dinámica, cuota, indicadores, tope de 5.000), `test:web-marketing-contacts` y `test:web-marketing-portal`. Build web y `tsc` de `api` PASS. PostgreSQL/HTTP/navegador **NO EJECUTADOS**.

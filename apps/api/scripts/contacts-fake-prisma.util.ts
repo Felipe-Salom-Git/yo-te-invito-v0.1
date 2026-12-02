@@ -17,9 +17,9 @@ import { createHash } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 
 type Row = Record<string, any>;
-export type Table = 'tenant' | 'user' | 'marketingStaffAccount' | 'scannerAccount' | 'contact' | 'contactIdentity' | 'contactInteraction' | 'consentTextVersion' | 'commercialConsentEvent' | 'userMarketingPreference' | 'pendingConsentIntent' | 'googleOnboardingTicket' | 'auditLog';
+export type Table = 'tenant' | 'user' | 'marketingStaffAccount' | 'scannerAccount' | 'contact' | 'contactIdentity' | 'contactInteraction' | 'consentTextVersion' | 'commercialConsentEvent' | 'userMarketingPreference' | 'pendingConsentIntent' | 'googleOnboardingTicket' | 'auditLog' | 'marketingSegment';
 
-const TABLES: Table[] = ['tenant', 'user', 'marketingStaffAccount', 'scannerAccount', 'contact', 'contactIdentity', 'contactInteraction', 'consentTextVersion', 'commercialConsentEvent', 'userMarketingPreference', 'pendingConsentIntent', 'googleOnboardingTicket', 'auditLog'];
+const TABLES: Table[] = ['tenant', 'user', 'marketingStaffAccount', 'scannerAccount', 'contact', 'contactIdentity', 'contactInteraction', 'consentTextVersion', 'commercialConsentEvent', 'userMarketingPreference', 'pendingConsentIntent', 'googleOnboardingTicket', 'auditLog', 'marketingSegment'];
 
 function matchValue(actual: unknown, cond: unknown): boolean {
   if (cond !== null && typeof cond === 'object' && !(cond instanceof Date)) {
@@ -72,6 +72,7 @@ function uniqueKeys(table: Table, r: Row): Array<[string, string[]]> {
     add('value', ['contactId', 'type', 'valueNormalized']);
   }
   if (table === 'contactInteraction') add('request', ['tenantId', 'sourceChannel', 'requestKey']);
+  if (table === 'marketingSegment') add('activeName', ['tenantId', 'activeNameKey']);
   if (table === 'consentTextVersion') add('version', ['tenantId', 'channel', 'purpose', 'version']);
   if (table === 'commercialConsentEvent') {
     add('request', ['tenantId', 'sourceChannel', 'requestKey']);
@@ -87,6 +88,16 @@ function checkRow(table: Table, r: Row) {
   const fail = (name: string): never => {
     throw new Error(`CHECK violation: ${name}`);
   };
+  if (table === 'marketingSegment') {
+    // MarketingSegment_rules_check
+    if (r.name.trim().length < 1 || r.name.length > 120 || r.filtersVersion < 1) fail('MarketingSegment_rules_check');
+    if (typeof r.filters !== 'object' || r.filters === null || Array.isArray(r.filters)) fail('MarketingSegment_rules_check');
+    if (!['ADMIN', 'MARKETING'].includes(r.createdByRole)) fail('MarketingSegment_rules_check');
+    if (r.description !== null && r.description.length > 500) fail('MarketingSegment_rules_check');
+    const live = r.deletedAt === null;
+    if (live !== (r.activeNameKey !== null)) fail('MarketingSegment_rules_check');
+    if (r.deletedByUserId !== null && live) fail('MarketingSegment_rules_check');
+  }
   if (table === 'contact') {
     if (r.birthDate && r.birthDate < new Date('1900-01-01T00:00:00Z')) fail('Contact_birthDate_min_check');
     if (r.fullName !== null && (r.fullName.trim() === '' || r.fullName.length > 200)) fail('Contact_text_check');
@@ -213,6 +224,10 @@ const DEFAULTS: Record<string, () => Row> = {
   pendingConsentIntent: () => ({ status: 'PENDING', resolutionCode: null, resolvedAt: null, activeKey: null }),
   googleOnboardingTicket: () => ({ consumedAt: null, activeKey: null }),
   auditLog: () => ({ before: null, after: null, metadata: null }),
+  marketingSegment: () => ({
+    activeNameKey: null, description: null, filtersVersion: 1, visibility: 'TENANT', createdByUserId: null, createdByName: null,
+    updatedByUserId: null, deletedByUserId: null, deletedAt: null,
+  }),
   commercialConsentEvent: () => ({
     actorUserId: null, userId: null, subjectProof: null, reasonCode: null, sourceEntityType: null, sourceEntityId: null,
     textVersionId: null, occurredAt: new Date(), anonymizedAt: null,
@@ -304,6 +319,15 @@ export function createContactsFakePrisma(options: FakeOptions = {}) {
   }
 
   function fkCheck(ctx: Ctx, table: Table, r: Row) {
+    if (table === 'marketingSegment') {
+      if (!ctx.find('tenant', r.tenantId)) throw new Error('FK violation: MarketingSegment -> Tenant');
+      // marketing_segment_guard trigger: the referenced users must belong to the tenant of the segment.
+      for (const col of ['createdByUserId', 'updatedByUserId', 'deletedByUserId']) {
+        if (r[col] === null) continue;
+        const u = ctx.find('user', r[col]);
+        if (!u || u.tenantId !== r.tenantId) throw new Error(`TRIGGER violation: MarketingSegment.${col} must belong to the tenant`);
+      }
+    }
     if (table === 'contactIdentity' || table === 'contactInteraction') {
       const c = ctx.find('contact', r.contactId);
       if (!c || c.tenantId !== r.tenantId) throw new Error(`FK violation: ${table} -> Contact (contactId, tenantId)`);

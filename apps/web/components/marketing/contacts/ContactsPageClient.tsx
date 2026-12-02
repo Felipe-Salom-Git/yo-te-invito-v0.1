@@ -14,9 +14,11 @@ import {
   parseContactsSearchParams,
   sourceLabel,
 } from '@/lib/marketing/contactsView';
+import { recipientsHrefForFilters } from '@/lib/marketing/segmentsView';
 import { useMarketingContacts } from '@/lib/query/marketing';
 import { useMarketingIdentity } from '../MarketingIdentityContext';
 import { AccountBadge, ChannelBadges, VerificationBadge } from './ContactStatusBadges';
+import { SaveSegmentForm } from '../segments/SaveSegmentForm';
 import { ContactsFilterBar } from './ContactsFilterBar';
 
 const SORT_OPTIONS = [
@@ -89,6 +91,15 @@ export function ContactsPageClient() {
       </header>
 
       <ContactsFilterBar key={search.toString()} value={state.filters} onApply={(filters) => go({ filters, paging: { page: 1 } })} busy={busy} />
+
+      {hasActiveFilters(state.filters) ? (
+        <div className="flex flex-wrap items-start gap-3">
+          <SaveSegmentForm filters={state.filters} />
+          <Link href={recipientsHrefForFilters(state.filters)} className="rounded border border-border px-3 py-1.5 text-sm hover:bg-bg-muted">
+            Ver destinatarios elegibles
+          </Link>
+        </div>
+      ) : null}
 
       <div className="flex flex-wrap items-end gap-3 text-sm">
         <label className="flex items-center gap-2 text-text-muted">

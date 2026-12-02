@@ -21,6 +21,7 @@ import {
 } from './contactsView';
 import { draftToFilters } from '../../components/marketing/contacts/ContactsFilterBar';
 import { MARKETING_NAV_GROUPS } from './marketingNavConfig';
+import { calendarDaysBefore, contactsHrefForFilters, creatorLabel, describeFilters, indicatorText, recipientsHrefForSegment } from './segmentsView';
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(`FAIL: ${msg}`);
@@ -90,6 +91,51 @@ assert(formatCalendarDate('1990-05-10') === '10/05/1990' && formatCalendarDate(n
   }
   const detail = strip(fs.readFileSync(path.join(dir, 'ContactDetailClient.tsx'), 'utf8'));
   assert(/refetchOnWindowFocus: false/.test(strip(fs.readFileSync(path.join(root, 'lib', 'query', 'marketing.ts'), 'utf8'))) && /useMarketingContact\(/.test(detail), 'the audited detail is not refetched on focus');
+}
+
+// ---- M4-S4: segments, recipients and dashboard (pure logic)
+{
+  assert(describeFilters({ account: 'REGISTERED', eligibleEmail: true, ageMin: 18 }).join('|') === 'Edad 18–120|Usuarios registrados|Elegible para Email', 'filters are described in Spanish');
+  assert(indicatorText({ status: 'OK', value: 0 }).text === '0' && indicatorText({ status: 'OK', value: 0 }).ok, 'a real zero is shown as 0');
+  const nc = indicatorText({ status: 'NOT_COMPUTABLE', reason: 'CANDIDATE_LIMIT_EXCEEDED', limit: 5000 });
+  assert(!nc.ok && !/^\d/.test(nc.text) && nc.text.includes('No calculable'), 'a calculation that could not be completed is NEVER shown as a number');
+  assert(!indicatorText({ status: 'UNAVAILABLE', reason: 'x' }).ok, 'unavailable indicators are shown as unavailable');
+  assert(recipientsHrefForSegment('a b') === '/marketing/destinatarios?segmentId=a%20b', 'the recipients link of a segment carries only its id (never its filters or any contact data)');
+  assert(contactsHrefForFilters({ account: 'REGISTERED' }) === '/marketing/contactos?account=REGISTERED' && contactsHrefForFilters(null) === '/marketing/contactos', 'segment filters open the contacts base');
+  assert(calendarDaysBefore('2026-12-02T15:00:00Z', 30) === '2026-11-02', 'the «last 30 days» link uses the Argentina calendar');
+  assert(creatorLabel({ role: 'MARKETING', name: null, isYou: false }).includes('ya no existe') && creatorLabel({ role: 'ADMIN', name: 'Ana', isYou: false }) === 'Ana (administrador)', 'the creator label survives a deleted account');
+  const items = MARKETING_NAV_GROUPS.flatMap((g) => g.items);
+  assert(items.find((i) => i.id === 'segmentation')?.href === '/marketing/segmentos' && items.find((i) => i.id === 'lists')?.href === '/marketing/destinatarios', 'segments and recipients are linked from the navigation');
+}
+
+// ---- M4-S4: source scan of the segments, recipients and dashboard UI
+{
+  const root = path.join(__dirname, '..', '..');
+  const dir = path.join(root, 'components', 'marketing');
+  const files = [
+    ...fs.readdirSync(path.join(dir, 'segments')).map((f) => path.join(dir, 'segments', f)),
+    path.join(dir, 'MarketingDashboard.tsx'),
+    path.join(root, 'lib', 'marketing', 'segmentsView.ts'),
+    path.join(root, 'app', '(marketing)', 'marketing', 'segmentos', 'page.tsx'),
+    path.join(root, 'app', '(marketing)', 'marketing', 'destinatarios', 'page.tsx'),
+  ];
+  const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  for (const f of files) {
+    const src = strip(fs.readFileSync(f, 'utf8'));
+    const name = path.relative(root, f).split(path.sep).join('/');
+    assert(!/\bfetch\(|localStorage|sessionStorage|XMLHttpRequest/.test(src), `${name}: no direct network or browser storage`);
+    assert(!/evaluateCommercialEligibility|deriveEffectiveConsent|deriveConsentDisplayStatus|calculateAge|MIN_COMMERCIAL_AGE|birthDateBoundsForAgeRange/.test(src), `${name}: no eligibility, consent or age rule in the frontend`);
+    assert(!/createObjectURL|new Blob\(|text\/csv|\.csv|\.xlsx|download=|navigator\.clipboard|window\.print|mailto:/.test(src), `${name}: no download, export, copy, print or mail mechanism`);
+    assert(!/dangerouslySetInnerHTML/.test(src), `${name}: no raw HTML injection`);
+  }
+  const rec = strip(fs.readFileSync(path.join(dir, 'segments', 'RecipientsPageClient.tsx'), 'utf8'));
+  assert(/requested && hasSource/.test(rec) && /setRequested\(true\)/.test(rec), 'recipients are loaded only after an explicit click (every read is audited and charged to the quota)');
+  assert(!/Enviar|Exportar|Descargar|Copiar/.test(rec.replace(/no se puede descargar ni exportar/gi, '')), 'the recipients view offers no send, export, download or copy action');
+  const q = strip(fs.readFileSync(path.join(root, 'lib', 'query', 'marketing.ts'), 'utf8'));
+  const recipientsHook = q.slice(q.indexOf('export function useMarketingRecipients'), q.indexOf('export function useMarketingSegments'));
+  assert(/refetchOnWindowFocus: false/.test(recipientsHook) && /refetchOnMount: false/.test(recipientsHook) && /refetchOnReconnect: false/.test(recipientsHook), 'the recipients query is never refetched automatically');
+  const keys = fs.readFileSync(path.join(root, 'lib', 'query', 'keys.ts'), 'utf8');
+  assert(/recipients: \(userId: string/.test(keys) && /segments: \(userId: string/.test(keys) && /stats: \(userId: string/.test(keys), 'cached Marketing data is keyed by user (never shown to another account)');
 }
 
 console.log('\nALL MARKETING CONTACTS UI ASSERTIONS PASSED (pure logic + source scan; no browser/session/PostgreSQL/HTTP executed)');

@@ -3638,9 +3638,22 @@ export interface MarketingContactsRepo {
     contactId: string,
     query?: { page?: number; limit?: number },
   ): Promise<import('@yo-te-invito/shared').ContactHistoryResponse>;
+  /** Eligible recipients (Email): a paginated VIEW, never a download (D-MKT-34). */
+  recipients(query: MarketingContactsQuery): Promise<import('@yo-te-invito/shared').RecipientsResponse>;
+  stats(): Promise<import('@yo-te-invito/shared').MarketingContactStats>;
+}
+
+/** M4-S4 — shared dynamic segments (D-MKT-33). Tenant, creator and role are derived by the server. */
+export interface MarketingSegmentsRepo {
+  list(): Promise<import('@yo-te-invito/shared').SegmentListResponse>;
+  create(body: import('@yo-te-invito/shared').CreateSegmentBody): Promise<import('@yo-te-invito/shared').SegmentView>;
+  update(id: string, body: import('@yo-te-invito/shared').UpdateSegmentBody): Promise<import('@yo-te-invito/shared').SegmentView>;
+  remove(id: string): Promise<{ deleted: true }>;
+  preview(id: string): Promise<import('@yo-te-invito/shared').SegmentPreview>;
 }
 
 export interface MarketingRepo {
   me(): Promise<import('@yo-te-invito/shared').MarketingMeResponse>;
   contacts: MarketingContactsRepo;
+  segments: MarketingSegmentsRepo;
 }

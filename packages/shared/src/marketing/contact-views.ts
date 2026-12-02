@@ -126,10 +126,48 @@ export interface MarketingContactStats {
   linkedToAccount: number;
   withoutAccount: number;
   /** `source: null` groups contacts without interactions («sin dato»). */
-  sources: Array<{ source: string | null; count: number }>;
+  sources: Indicator<Array<{ source: string | null; count: number }>>;
   eligibleEmail: Indicator<number>;
   withoutConsentEmail: Indicator<number>;
   revokedEmail: Indicator<number>;
   upcomingBirthdaysEligibleEmail: Indicator<number>;
   whatsapp: { status: 'UNAVAILABLE'; reason: string };
+}
+
+/** Segment as shown to the team. Counts are NOT part of it: they are computed on demand (`SegmentPreview`). */
+export interface SegmentView {
+  id: string;
+  name: string;
+  description: string | null;
+  filtersVersion: number;
+  /** `null` when the stored filters no longer satisfy the current contract (the segment cannot be used until edited). */
+  filters: import('./contact-filters').ContactFilters | null;
+  createdAt: string;
+  updatedAt: string;
+  /** Snapshot taken at creation: it survives the suspension or deletion of the creator account. */
+  createdBy: { role: 'ADMIN' | 'MARKETING'; name: string | null; isYou: boolean };
+  /** ADMIN edits any segment; MARKETING only the ones it created (D-MKT-33). Enforced again by the server. */
+  canEdit: boolean;
+}
+
+export interface SegmentListResponse {
+  items: SegmentView[];
+}
+
+/** Counts of a dynamic segment, computed now. `null` = the calculation could not be completed (never `0` as a stand-in). */
+export interface SegmentPreview {
+  segmentId: string;
+  generatedAt: string;
+  calculation: CalculationState;
+  /** Contacts that match the filters. */
+  matching: number | null;
+  /** Contacts that match AND are commercially eligible for Email today. */
+  eligibleEmail: number | null;
+}
+
+/** Eligible recipients (Email). `total` = eligible; `matchingTotal` = contacts matching the filters, eligible or not. */
+export interface RecipientsResponse extends ContactListResponse {
+  channel: 'EMAIL';
+  segmentId: string | null;
+  matchingTotal: number | null;
 }

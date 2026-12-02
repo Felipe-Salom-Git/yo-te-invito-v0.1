@@ -32,3 +32,9 @@ export type UpdateSegmentBody = z.infer<typeof updateSegmentBodySchema>;
 export function segmentNameKey(name: string): string {
   return name.trim().replace(/\s+/g, ' ').toLowerCase();
 }
+
+/** Recipients / preview of a segment: either the saved segment or ad-hoc filters (never both ambiguous). */
+export const RECIPIENTS_REQUESTS_PER_WINDOW = 30;
+export const RECIPIENTS_WINDOW_MS = 10 * 60_000;
+/** Cumulative rows of recipient pages a single user can read per hour (anti-extraction, D-MKT-34). */
+export const RECIPIENTS_ROWS_PER_HOUR = 1000;

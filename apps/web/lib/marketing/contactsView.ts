@@ -135,6 +135,7 @@ export function contactsStateToParams(state: { filters: Partial<ContactFilters>;
   if (p.limit && p.limit !== 25) out.set('limit', String(p.limit));
   if (p.sort && p.sort !== 'createdAt') out.set('sort', p.sort);
   if (p.direction && p.direction !== 'desc') out.set('direction', p.direction);
+  if (p.segmentId) out.set('segmentId', p.segmentId);
   return out;
 }
 

@@ -60,6 +60,8 @@
 | `pnpm --filter api run test:marketing-eligibility-batch` | No | Unitaria con Prisma en memoria (M4-S2): equivalencia del evaluador por lotes con `CommercialEligibilityService` y presupuesto de consultas sin N+1. PostgreSQL NO ejecutado. |
 | `pnpm --filter api run test:marketing-contacts` | No | Unitaria con Prisma en memoria (M4-S2): listado enmascarado, aislamiento por tenant, filtros (incl. negativos), tope de 5.000 candidatos, ficha/historial auditados, solo lectura. PostgreSQL NO ejecutado. |
 | `pnpm --filter api run test:marketing-contacts-static` | No | Estática (M4): guards, solo lectura, sin exportación/SQL crudo y forma de la migración `20261202170000_marketing_segments`. |
+| `pnpm --filter api run test:marketing-segments` | No | Unitaria con Prisma en memoria (M4-S4): segmentos compartidos (permisos, tenant, auditoría transaccional, eliminación lógica), vista previa dinámica, cuota de destinatarios e indicadores. PostgreSQL NO ejecutado. |
+| `pnpm --filter api run test:web-marketing-contacts` | No | Aserciones de lógica pura y escaneo de fuentes (M4-S3/S4): URL de filtros, etiquetas, indicadores, sin descargas ni reglas de negocio en la UI. Sin navegador. |
 | `pnpm --filter api run test:web-marketing-portal` | No | Lógica pura del portal `/marketing`: matriz del gate (sin bucles), navegación «Próximamente», menú y navbar de staff |
 | `pnpm --filter api run test:referral-*` | No | Util % / propuestas / solicitudes pago |
 | `pnpm --filter api run smoke:cleanup` | Medio | Artefactos smoke |
