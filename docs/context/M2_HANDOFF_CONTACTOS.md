@@ -1,5 +1,7 @@
 # Handoff autosuficiente — M2: Base centralizada de contactos (Yo Te Invito)
 
+> **ACTUALIZACIÓN (2026-12-02): M2 se ejecutó y está cerrada en desarrollo local** ([`../audits/M2_CIERRE.md`](../audits/M2_CIERRE.md)); las decisiones abiertas de §6 quedaron resueltas en D-MKT-13..18. Este documento se conserva como antecedente; la continuación es [`M2_1_HANDOFF.md`](./M2_1_HANDOFF.md).
+
 Pensado para abrir una **conversación nueva de Claude Code** sin el contexto de la conversación que produjo M1/M1.1. Remite a archivos; no copia conversaciones. **M2 NO se inició y no se definió ninguna migración nueva.** M2 requiere aprobación expresa del usuario.
 
 > Estado de las afirmaciones: **[código]** verificado en el repositorio · **[doc]** declarado por documentación · **[NV]** no verificado / no ejecutado. Todas las pruebas de M1/M1.1 son **unitarias** (mocks o Prisma en memoria): ninguna es de integración con PostgreSQL, HTTP real o navegador.

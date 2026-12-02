@@ -315,6 +315,24 @@ async function main() {
     assertInvariants(db, `link-vs-capture[${seed}]`);
   }
 
+  // Email change racing with an anonymous capture of the OLD address: state read before the lock may be stale
+  for (let seed = 1; seed <= 25; seed += 1) {
+    const { db, link, capture } = setup(seed);
+    addUser(db, { id: 'u1', email: 'old@example.com' });
+    await link.syncFromAccount(sync('u1'));
+    const u = db.rows('user').find((x) => x.id === 'u1')!;
+    db.seed('user', { ...u, email: 'new@example.com' });
+    const [s, c] = await Promise.all([
+      link.syncFromAccount(sync('u1')),
+      capture.capture(capIn('old@example.com', { fullName: 'Tardío', phone: '+5491155550003' })),
+    ]);
+    assert(s.status === 'OK' && c.status === 'OK', `email-change-race[${seed}]: both succeed`);
+    const linked = db.rows('contact').filter((x) => x.linkedUserId === 'u1');
+    assert(linked.length === 1 && db.rows('contact').length <= 2, `email-change-race[${seed}]: the account stays linked to one contact`);
+    assert(linked[0].fullName === 'Ana Pérez', `email-change-race[${seed}]: the account name is never overwritten`);
+    assertInvariants(db, `email-change-race[${seed}]`);
+  }
+
   // ---- 11. Static guarantees ----
   const srcDir = join(__dirname, '..', 'src');
   const files = (dir: string): string[] =>

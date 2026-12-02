@@ -94,6 +94,19 @@ export function computePayloadHash(parts: Array<string | null | undefined>): str
     .digest('hex');
 }
 
+/** Thrown inside a transaction when a row read before taking the lock changed meanwhile: the whole attempt is redone. */
+export class ContactRetrySignal extends Error {
+  constructor() {
+    super('Contact state changed concurrently; retrying');
+    this.name = 'ContactRetrySignal';
+  }
+}
+
+/** A concurrent writer won a unique key, or the state read before locking is stale: safe to re-evaluate from scratch. */
+export function isRetryable(error: unknown): boolean {
+  return error instanceof ContactRetrySignal || isUniqueViolation(error);
+}
+
 export function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }

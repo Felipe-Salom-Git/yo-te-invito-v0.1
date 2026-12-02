@@ -20,7 +20,8 @@ import {
   accountFullName,
   computePayloadHash,
   evaluateAccountEligibility,
-  isUniqueViolation,
+  ContactRetrySignal,
+  isRetryable,
   readAccountPreferences,
 } from './contacts.util';
 
@@ -63,8 +64,8 @@ export class ContactsLinkService {
       try {
         return await this.prisma.$transaction((tx) => this.syncInTransaction(tx, input));
       } catch (error) {
-        if (isUniqueViolation(error) && attempt < MAX_ATTEMPTS) continue;
-        if (isUniqueViolation(error)) {
+        if (isRetryable(error) && attempt < MAX_ATTEMPTS) continue;
+        if (isRetryable(error)) {
           throw new ContactDomainError('CONCURRENCY_EXHAUSTED', 'Concurrent sync did not settle');
         }
         throw error;
@@ -139,6 +140,7 @@ export class ContactsLinkService {
       }
       const applied: ContactPersonField[] = [];
       const own = locked.identities.find((i) => i.id === emailIdentity?.id);
+      if (emailIdentity && (!own || own.retiredAt !== null || own.emailUniqueKey !== eligibility.email)) throw new ContactRetrySignal();
       if (!own) await this.replaceVerifiedEmail(tx, locked.contact, locked.identities, eligibility.email, eligibility.verifiedAt, applied);
       else if (!own.verifiedAt) await this.verifyEmail(tx, own, eligibility.verifiedAt, applied);
       await this.applyAccountData(tx, locked.contact, locked.identities, account, applied);
@@ -148,7 +150,8 @@ export class ContactsLinkService {
     if (emailIdentity) {
       const locked = await this.lockAndLoad(tx, tenantId, emailIdentity.contactId);
       if (!locked || locked.contact.deletedAt || locked.contact.anonymizedAt) return { status: 'BLOCKED_CONTACT_UNAVAILABLE' };
-      const own = locked.identities.find((i) => i.id === emailIdentity.id) as IdentityRow;
+      const own = locked.identities.find((i) => i.id === emailIdentity.id);
+      if (!own || own.retiredAt !== null || own.emailUniqueKey !== eligibility.email) throw new ContactRetrySignal();
       if (locked.contact.linkedUserId === userId) {
         // A concurrent sync of the same user linked it first: continue as a plain sync of the already-linked contact.
         const applied: ContactPersonField[] = [];

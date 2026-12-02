@@ -11,7 +11,14 @@ import {
   type ContactPersonField,
 } from '@yo-te-invito/shared';
 import { PrismaService } from '../../prisma/prisma.service';
-import { ContactDomainError, computePayloadHash, isUniqueViolation, normalizePerson, type NormalizedPerson } from './contacts.util';
+import {
+  ContactDomainError,
+  ContactRetrySignal,
+  computePayloadHash,
+  isRetryable,
+  normalizePerson,
+  type NormalizedPerson,
+} from './contacts.util';
 
 const MAX_ATTEMPTS = 3;
 
@@ -62,8 +69,8 @@ export class ContactsCaptureService {
         return await this.prisma.$transaction((tx) => this.captureInTransaction(tx, input, person, payloadHash));
       } catch (error) {
         // A concurrent request won a unique key (same requestKey or same active email): re-evaluate from scratch.
-        if (isUniqueViolation(error) && attempt < MAX_ATTEMPTS) continue;
-        if (isUniqueViolation(error)) {
+        if (isRetryable(error) && attempt < MAX_ATTEMPTS) continue;
+        if (isRetryable(error)) {
           throw new ContactDomainError('CONCURRENCY_EXHAUSTED', 'Concurrent capture did not settle');
         }
         throw error;
@@ -118,6 +125,9 @@ export class ContactsCaptureService {
       if (!matched || matched.contact.deletedAt || matched.contact.anonymizedAt) {
         return { status: 'BLOCKED_CONTACT_UNAVAILABLE' };
       }
+      // The identity was read before the lock: if it was retired or re-keyed meanwhile, redo the attempt.
+      const fresh = matched.identities.find((i) => i.id === matchedIdentity.id);
+      if (!fresh || fresh.retiredAt !== null || fresh.emailUniqueKey !== person.email) throw new ContactRetrySignal();
       const merged = await this.mergeIntoExisting(tx, matched.contact, matched.identities, matchedIdentity, person);
       contactId = matched.contact.id;
       outcome = merged.restricted ? 'CONTACT_MATCHED_RESTRICTED' : 'CONTACT_MATCHED';

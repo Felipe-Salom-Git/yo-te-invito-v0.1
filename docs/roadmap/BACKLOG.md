@@ -143,3 +143,17 @@ Resueltos en M1.1 (`audits/M1_1_HARDENING_CIERRE.md`): hooks `me/*` de páginas 
 | M-9 | ~~Autorizar o descartar M1.1-S4~~ **HECHO** (`145469e`): defensa en profundidad en `auth/` implementada y probada con pruebas unitarias; falta verificarla en staging (checklist §B, B2 y B8) | A-14 |
 | M-10 | **Requisitos bloqueantes del QA de staging (sección B del checklist):** checkout con Bearer, `refreshSession` con staff revocada, atomicidad real, pruebas reales de autenticación/aislamiento/revocación y concurrencia real | `M1_QA_STAGING_CHECKLIST` §B |
 | M-11 | Accesibilidad residual del portal y de la gestión de staff (foco en paneles inline, `<main>` anidado, colores no tokenizados), `RoleSchema` web desactualizado y flash de navbar: diferidos al QA visual | A-8, A-15 |
+
+## N. Marketing M2 — pendientes tras el cierre local (2026-12-02)
+
+M2 (base de contactos, solo servicios internos) está **CERRADA EN DESARROLLO LOCAL — QA DE INTEGRACIÓN PENDIENTE** ([`audits/M2_CIERRE.md`](../audits/M2_CIERRE.md)).
+
+| # | Pendiente | Fuente |
+|---|---|---|
+| N-1 | **QA de integración de M2 en VPS staging:** aplicar `20261202140000_contact_base` con `migrate deploy` (el SQL y los `CHECK` nunca se ejecutaron), concurrencia real, vinculación y consultas de integridad. Bloqueante: A1 | `audits/M2_QA_STAGING_CHECKLIST.md` |
+| N-2 | **M2.1 — consentimientos centralizados** (libro único con evidencia, base legal para contactos sin cuenta, supresión comercial, compatibilidad con `UserMarketingPreference`). Sin iniciar; requiere aprobación | `context/M2_1_HANDOFF.md` |
+| N-3 | **Política de retención, anonimización y supresión** (D-MKT-17): aprobarla antes de captar datos reales; el esquema ya la admite, la lógica no existe | D-MKT-17 |
+| N-4 | **Edad mínima y elegibilidad comercial de menores** (D-MKT-16): resolver antes del registro público y los consentimientos | D-MKT-16 |
+| N-5 | M3: registro con nombre, email, teléfono, ciudad y fecha de nacimiento obligatorios + «Completá tu perfil» (invocará `syncFromAccount`; sin backfill de cuentas existentes) | `audits/M2_CIERRE.md` |
+| N-6 | M4: lectura/listados/fichas de contactos y permisos de MARKETING (hoy denegado por defecto); formularios de Actividades/Rentals (D-ACT-2) | D-MKT-17 |
+| N-7 | Requisitos de seguridad para cualquier endpoint futuro que use los servicios de contactos: respuesta uniforme anti-enumeración, `requestKey` atada al servidor, rate limit/captcha, `tenantId` desde el servidor | `modules/contacts.md`, hallazgos H-3/H-4 |
