@@ -1,6 +1,6 @@
 # Módulo de contactos (M2) — base centralizada
 
-Estado: **implementado en desarrollo local, SOLO servicios internos** (sin endpoints, sin formularios, sin invocación desde flujos existentes). Migración `20261202140000_contact_base` **sin aplicar**. Decisiones: `DECISIONS.md` D-MKT-13…18. Plan: [`../audits/M2_S1_PLAN_CONTACTOS.md`](../audits/M2_S1_PLAN_CONTACTOS.md). Cierre: [`../audits/M2_CIERRE.md`](../audits/M2_CIERRE.md).
+Estado: **implementado en desarrollo local**; desde M3 `syncFromAccount` se invoca de forma **perezosa** desde peticiones autenticadas de cuentas con email verificado (`ConsumerContactSyncService`, [`consumer-profile.md`](./consumer-profile.md)); sin endpoints propios de contactos y sin backfill. `ContactsCaptureService` sigue sin consumidores. Migración `20261202140000_contact_base` **sin aplicar**. Decisiones: `DECISIONS.md` D-MKT-13…18. Plan: [`../audits/M2_S1_PLAN_CONTACTOS.md`](../audits/M2_S1_PLAN_CONTACTOS.md). Cierre: [`../audits/M2_CIERRE.md`](../audits/M2_CIERRE.md).
 
 ## Piezas
 | Pieza | Ubicación |
@@ -33,6 +33,9 @@ Estado: **implementado en desarrollo local, SOLO servicios internos** (sin endpo
 5. **País del teléfono explícito** (`defaultPhoneCountry`); un número nacional sin país se rechaza.
 6. Validar el formulario con los mismos contratos Zod (`contactCaptureInputSchema`) antes de llamar; los valores inválidos se **rechazan**, no se descartan en silencio.
 7. El registro (M3) invocará `syncFromAccount` solo para cuentas nuevas; **no hay backfill** de cuentas existentes en M2.
+
+## M3 — vinculación perezosa y sincronización
+`syncFromAccount` relee `User` **después** de bloquear el contacto y reintenta si cambió (una sincronización con datos viejos no pisa una más nueva). La clave de idempotencia de M3 incluye cuenta + huella de datos + `updatedAt`, de modo que A → B → A se procesa por completo y una repetición exacta es un replay. Limitación: el contacto conserva teléfonos anteriores como identidades históricas (máx. 5).
 
 ## Pruebas
 `test:contact-schema` (estática), `test:contact-normalization`, `test:contacts-capture`, `test:contacts-link` (Prisma en memoria con lecturas confirmadas, bloqueos, unicidad y `CHECK` reimplementados; 25 intercalados de concurrencia por escenario; mutaciones de control). **Ninguna ejecuta SQL real.** Integración: [`../audits/M2_QA_STAGING_CHECKLIST.md`](../audits/M2_QA_STAGING_CHECKLIST.md).
