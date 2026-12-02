@@ -72,6 +72,7 @@
     "test:web-marketing-editor": "tsx --tsconfig ../web/tsconfig.json ../web/lib/marketing/blockEditor.assert.ts",
     "test:web-marketing-preview": "tsx --tsconfig ../web/tsconfig.json ../web/lib/marketing/previewFrame.assert.ts",
     "test:web-marketing-planning": "tsx --tsconfig ../web/tsconfig.json ../web/lib/marketing/planning.assert.ts",
+    "test:web-marketing-static": "tsx --tsconfig ../web/tsconfig.json ../web/lib/marketing/portalStatic.assert.ts",
     "test:web-marketing-portal": "tsx --tsconfig ../web/tsconfig.json ../web/lib/marketing/marketingPortal.assert.ts",
     "test:admin-campaign-domain": "tsx scripts/test-admin-campaign-domain.util.ts",
     "test:admin-campaign-delivery": "tsx scripts/test-admin-campaign-delivery.util.ts",

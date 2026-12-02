@@ -281,8 +281,11 @@ async function main() {
     const out = await s.prefs.patchMine(T1, 'ana', { emailOptIn: false } as never);
     assert(out.emailOptIn === false && events(s).at(-1)?.action === 'REVOKED', 'prefs: opting out in the legacy preferences also revokes the ledger');
     const n = events(s).length;
-    await s.prefs.patchMine(T1, 'bob', { emailOptIn: true } as never);
+    const refused = await s.prefs.patchMine(T1, 'bob', { emailOptIn: true } as never).then(() => null, (e: any) => e);
+    assert(refused?.getStatus?.() === 409 && refused?.getResponse?.()?.code === 'LEGACY_OPT_IN_DISABLED' && !legacyRow(s, 'bob'), 'prefs (D-MKT-51): a legacy opt-IN is refused with a structured code and writes nothing');
     assert(events(s).length === n && intentOf(s, 'bob')?.status === 'PENDING', 'prefs: opting IN in the legacy preferences writes nothing in the ledger and does not confirm intents');
+    const repeat = await s.prefs.patchMine(T1, 'ana2', { emailOptIn: true } as never).then(() => null, (e: any) => e);
+    assert(repeat?.getResponse?.()?.code === 'LEGACY_OPT_IN_DISABLED', 'prefs: an account with no legacy opt-in cannot activate it either');
     const ev = events(s).filter((e) => e.userId === 'bob');
     assert(ev.length === 0, 'prefs: a legacy opt-in is never converted into a consent');
     await s.prefs.patchMine(T1, 'bob', { emailOptIn: false } as never);

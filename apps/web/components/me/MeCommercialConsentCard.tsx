@@ -84,9 +84,15 @@ export function MeCommercialConsentCard({ variant }: Props) {
         {!data.pendingIntent && !(data.status === 'GRANTED' && data.grantedCurrentText) ? (
           <div className="mt-3 space-y-3">
             {data.legacyOptIn ? (
-              <p className="text-sm text-text-muted">
-                Tenías una suscripción anterior. Para seguir recibiendo novedades necesitamos que reconfirmes tu preferencia con el texto actual.
-              </p>
+              <div className="space-y-2">
+                <p className="text-sm text-text-muted">
+                  Tenías una suscripción anterior. Para seguir recibiendo novedades necesitamos que reconfirmes tu preferencia con el texto actual.
+                </p>
+                {/* M5.1 (D-MKT-51): the legacy toggle was retired; this is the accessible way to cancel the old subscription. */}
+                <Button type="button" variant="outline" disabled={busy} onClick={() => setEmailConsent.mutate({ action: 'REVOKE' }, { onSuccess: onResult, onError })}>
+                  Dar de baja la suscripción anterior
+                </Button>
+              </div>
             ) : null}
             {data.status === 'GRANTED' ? <p className="text-sm text-text-muted">Hay una nueva versión del texto: reconfirmá tu preferencia.</p> : null}
             {data.canGrant ? (

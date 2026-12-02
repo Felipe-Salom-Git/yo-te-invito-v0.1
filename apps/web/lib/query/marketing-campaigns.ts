@@ -5,10 +5,12 @@ import type {
   CancelCampaignBody,
   ConfirmCampaignBody,
   CreateCampaignBody,
+  CreateSenderBody,
   CreateTemplateBody,
   MarketingPublicationType,
   ResendBody,
   UpdateCampaignBody,
+  UpdateSenderBody,
   UpdateTemplateBody,
 } from '@yo-te-invito/shared';
 import { useRepositories } from '@/repositories/context';
@@ -162,4 +164,16 @@ export function usePublicationSnapshot(userId: string, contentType: MarketingPub
     staleTime: 60_000,
     ...READ,
   });
+}
+
+/** Authorised senders (ADMIN manages; the server only accepts addresses of its own list). */
+export function useSenderMutations(userId: string) {
+  const repos = useRepositories();
+  const qc = useQueryClient();
+  const refresh = () => qc.invalidateQueries({ queryKey: marketingKeys.senders(userId) });
+  const s = repos.marketing.senders;
+  return {
+    create: useMutation({ mutationFn: (body: CreateSenderBody) => s.create(body), onSuccess: refresh, retry: false }),
+    update: useMutation({ mutationFn: (v: { id: string; body: UpdateSenderBody }) => s.update(v.id, v.body), onSuccess: refresh, retry: false }),
+  };
 }

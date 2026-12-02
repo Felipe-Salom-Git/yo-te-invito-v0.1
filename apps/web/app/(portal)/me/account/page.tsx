@@ -16,7 +16,6 @@ import {
 import { PreferredCitySelect } from '@/components/me/PreferredCitySelect';
 import { MeAccountProfiles } from '@/components/me/MeAccountProfiles';
 import { MeAccountAvatarSection } from '@/components/me/MeAccountAvatarSection';
-import { MeAccountCommunicationsSection } from '@/components/me/MeAccountCommunicationsSection';
 import { MeCommercialConsentCard } from '@/components/me/MeCommercialConsentCard';
 import { profileErrorsFromApi, type ProfileFieldErrors } from '@/lib/auth/profile-api-errors';
 import { calculateAge } from '@yo-te-invito/shared';
@@ -186,8 +185,6 @@ export default function MeAccountPage() {
       <div className="max-w-md">
         <MeCommercialConsentCard variant="account" />
       </div>
-
-      <MeAccountCommunicationsSection />
 
       <MeAccountProfiles profiles={meUser?.availableProfiles} />
     </PageContainer>

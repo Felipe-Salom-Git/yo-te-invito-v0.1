@@ -94,7 +94,7 @@ function testNavigation() {
       JSON.stringify([
         ['General', ['Dashboard']],
         ['Contactos', ['Base de contactos', 'Segmentación', 'Listados']],
-        ['Comunicación', ['Campañas Email', 'Plantillas', 'Resultados', 'Campañas WhatsApp']],
+        ['Comunicación', ['Campañas Email', 'Plantillas', 'Resultados', 'Remitentes', 'Campañas WhatsApp']],
         ['Planificación', ['Calendario de Marketing']],
         ['Análisis', ['Métricas', 'Historial de comunicaciones']],
       ]),
@@ -104,7 +104,7 @@ function testNavigation() {
   assert(new Set(items.map((i) => i.id)).size === items.length, 'navigation ids are unique');
   const available = items.filter((i) => !i.soon);
   assert(
-    available.length === 8 &&
+    available.length === 9 &&
       available[0].id === 'dashboard' && available[0].href === '/marketing' &&
       available[1].id === 'contacts-base' && available[1].href === '/marketing/contactos' &&
       available[2].id === 'segmentation' && available[2].href === '/marketing/segmentos' &&
@@ -112,9 +112,10 @@ function testNavigation() {
       available[4].id === 'campaigns-email' && available[4].href === '/marketing/campanas' &&
       available[5].id === 'templates' && available[5].href === '/marketing/plantillas' &&
       available[6].id === 'results' && available[6].href === '/marketing/resultados' &&
-      available[7].id === 'calendar' && available[7].href === '/marketing/calendario' &&
+      available[7].id === 'senders' && available[7].href === '/marketing/remitentes' &&
+      available[8].id === 'calendar' && available[8].href === '/marketing/calendario' &&
       items.filter((i) => i.soon).map((i) => i.id).join(',') === 'campaigns-whatsapp,metrics,history',
-    'available: dashboard, M4 sections and the M5.1 campaigns, templates, results and calendar; WhatsApp, metrics and history stay «Próximamente»',
+    'available: dashboard, M4 sections and the M5.1 campaigns, templates, results, senders and calendar; WhatsApp, metrics and history stay «Próximamente»',
   );
   assert(isMarketingNavItemActive('/marketing/contactos/abc', available[1]) && !isMarketingNavItemActive('/marketing/contactos', available[0]), 'the contact detail keeps its section active; the dashboard only matches exactly');
   assert(items.filter((i) => i.soon).every((i) => i.href === undefined), '«Próximamente» sections have no href (cannot be opened)');

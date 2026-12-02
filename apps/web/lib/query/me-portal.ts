@@ -228,18 +228,6 @@ export function useMeMarketingPreferences(enabled = true) {
   });
 }
 
-export function usePatchMeMarketingPreferences() {
-  const repos = useRepositories();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (body: PatchMeMarketingPreferencesBody) =>
-      repos.mePortal.patchMarketingPreferences(body),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: mePortalKeys.marketingPreferences() });
-    },
-  });
-}
-
 /** M3: "Completá tu perfil" (pending personal fields, percentage, age, reminder). */
 export function useProfileCompletion(enabled = true) {
   const repos = useRepositories();

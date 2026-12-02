@@ -16,9 +16,9 @@ const LINKS: OperationalLink[] = [
   },
   {
     href: '/admin/campanas',
-    label: 'Campañas',
-    description: 'Promos por email a usuarios con opt-in. WhatsApp pendiente de proveedor.',
-    highlight: true,
+    label: 'Historial de campañas',
+    description: 'Consulta del sistema anterior. Las campañas nuevas se supervisan en el portal Marketing.',
+    highlight: false,
   },
   {
     href: '/admin/eventos',

@@ -30,6 +30,7 @@ export const MARKETING_RECIPIENTS_HREF = '/marketing/destinatarios';
 export const MARKETING_CAMPAIGNS_HREF = '/marketing/campanas';
 export const MARKETING_TEMPLATES_HREF = '/marketing/plantillas';
 export const MARKETING_RESULTS_HREF = '/marketing/resultados';
+export const MARKETING_SENDERS_HREF = '/marketing/remitentes';
 export const MARKETING_CALENDAR_HREF = '/marketing/calendario';
 export const MARKETING_LOGIN_HREF = '/marketing/login';
 export const MARKETING_LOGOUT_HREF = '/marketing/logout';
@@ -57,6 +58,7 @@ export const MARKETING_NAV_GROUPS: MarketingNavGroup[] = [
       { id: 'campaigns-email', label: 'Campañas Email', href: MARKETING_CAMPAIGNS_HREF, soon: false },
       { id: 'templates', label: 'Plantillas', href: MARKETING_TEMPLATES_HREF, soon: false },
       { id: 'results', label: 'Resultados', href: MARKETING_RESULTS_HREF, soon: false },
+      { id: 'senders', label: 'Remitentes', href: MARKETING_SENDERS_HREF, soon: false },
       { id: 'campaigns-whatsapp', label: 'Campañas WhatsApp', soon: true },
     ],
   },

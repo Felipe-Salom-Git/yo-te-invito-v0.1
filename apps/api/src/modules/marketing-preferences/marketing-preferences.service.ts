@@ -1,6 +1,7 @@
 import { randomBytes } from 'crypto';
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
   Optional,
@@ -57,6 +58,19 @@ export class MarketingPreferencesService {
         code: ErrorCode.WHATSAPP_PROVIDER_NOT_CONFIGURED,
         message: 'WhatsApp promotions are not available yet',
       });
+    }
+
+    // M5.1 (D-MKT-51): the legacy e-mail OPT-IN is retired. A new consent is given ONLY through the central ledger
+    // (`MeCommercialConsentCard` → ConsentService); this endpoint keeps serving the opt-OUT (and a no-op repeat of a state that already
+    // holds). A legacy request is never converted into a GRANTED event and nothing is written.
+    if (body.emailOptIn === true) {
+      const current = await this.prisma.userMarketingPreference.findFirst({ where: { tenantId, userId } });
+      if (!current?.emailOptIn) {
+        throw new ConflictException({
+          code: ErrorCode.LEGACY_OPT_IN_DISABLED,
+          message: 'Las preferencias heredadas ya no permiten activar novedades. Gestioná tu consentimiento desde «Consentimiento comercial» en tu cuenta.',
+        });
+      }
     }
 
     // M3 (D-MKT-28): an e-mail OPT-OUT is also recorded in the commercial ledger and invalidates pending consent intents, all in
