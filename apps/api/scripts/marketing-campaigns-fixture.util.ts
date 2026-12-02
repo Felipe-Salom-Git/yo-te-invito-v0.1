@@ -135,7 +135,7 @@ export async function campaignFixture(opts: { env?: Record<string, string>; stor
   const eligibility = new CommercialEligibilityService(prisma);
   const guard = new CampaignRecipientGuardService(prisma, eligibility);
   const optOut = new ConsentOptOutService(s.db.prisma as never, s.consent);
-  const unsub = new RecipientUnsubscribeService(s.db.prisma as never, optOut);
+  const unsub = new RecipientUnsubscribeService(s.db.prisma as never, optOut, s.consent);
   const prefs = new MarketingPreferencesService(s.db.prisma as never, optOut, unsub);
   const mail = new FakeMail();
   const queue = new FakeQueue();

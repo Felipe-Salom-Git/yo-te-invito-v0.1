@@ -24,9 +24,25 @@ export class CampaignRecipientGuardService {
   async check(recipient: Pick<MarketingCampaignRecipient, 'tenantId' | 'contactId' | 'identityId' | 'identityFingerprint' | 'unsubscribedAt'>): Promise<RecipientCheck> {
     const { tenantId, contactId } = recipient;
     if (recipient.unsubscribedAt) return { ok: false, skipReason: 'UNSUBSCRIBED_LINK' };
-    // The link may have been used through ANOTHER campaign of the same contact (e.g. when the contact has no linked account to revoke).
-    const other = await this.prisma.marketingCampaignRecipient.findFirst({ where: { tenantId, contactId, unsubscribedAt: { not: null } } });
-    if (other) return { ok: false, skipReason: 'UNSUBSCRIBED_LINK' };
+    // Defence in depth (kept after H-12): the link may have been used through ANOTHER campaign of the same contact while the ledger could
+    // not record it. The mark only blocks while it is NOT older than the holder's latest grant: a legitimate NEW consent given after the
+    // unsubscribe (decisions D-MKT-68/80) is not shadowed forever by an old mark. The ledger decides everything else (a recorded
+    // revocation already makes the contact ineligible below).
+    const [latestUnsub] = await this.prisma.marketingCampaignRecipient.findMany({
+      where: { tenantId, contactId, unsubscribedAt: { not: null } },
+      select: { unsubscribedAt: true },
+      orderBy: [{ unsubscribedAt: 'desc' }],
+      take: 1,
+    });
+    if (latestUnsub?.unsubscribedAt) {
+      const [latestGrant] = await this.prisma.commercialConsentEvent.findMany({
+        where: { tenantId, contactId, channel: 'EMAIL', action: 'GRANTED' },
+        select: { occurredAt: true },
+        orderBy: [{ streamSeq: 'desc' }],
+        take: 1,
+      });
+      if (!latestGrant || latestUnsub.unsubscribedAt >= latestGrant.occurredAt) return { ok: false, skipReason: 'UNSUBSCRIBED_LINK' };
+    }
 
     const identity = await this.prisma.contactIdentity.findFirst({ where: { id: recipient.identityId, tenantId, contactId, type: 'EMAIL' } });
     if (!identity || identity.retiredAt || identity.anonymizedAt || sha256(identity.valueNormalized) !== recipient.identityFingerprint) {

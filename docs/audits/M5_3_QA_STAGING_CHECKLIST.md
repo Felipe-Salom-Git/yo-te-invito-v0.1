@@ -24,7 +24,7 @@ Todo lo de M5.3 se probó con Prisma en memoria, limitador en memoria, cola y co
 ## D. Campañas de captación (SMTP en buzón de pruebas, solo con interruptores abiertos por el operador)
 - [ ] Destinatarios externos por `contactId`/`identityId`; no se crean cuentas; sin duplicados; máximo 5.000.
 - [ ] `{{firstName}}` con y sin nombre; enlaces públicos, registro y bloques `PUBLICATION` (evento, local gastronómico, descuento, cupón de actividad); encabezado y pie; vista previa.
-- [ ] Baja por enlace sin sesión (**H-12**: verificar que el contacto no recibe nada más y revisar el libro) y `List-Unsubscribe`.
+- [ ] Baja por enlace sin sesión: ver la sección G (H-12) y verificar `List-Unsubscribe`.
 - [ ] Revocación entre la materialización y el envío ⇒ omitido; reintentos, cancelación y presupuesto con Redis; reenvío manual de un fallido.
 - [ ] «Aceptado por SMTP» nunca se presenta como entregado; sin aperturas, clics ni conversiones.
 
@@ -37,3 +37,16 @@ Todo lo de M5.3 se probó con Prisma en memoria, limitador en memoria, cola y co
 ## F. Seguridad operativa
 - [ ] Con `MARKETING_EMAIL_SENDING_ENABLED` apagado y presupuestos en 0: nada se envía; preparar borradores, segmentos y previsualizaciones sigue funcionando.
 - [ ] ADMIN no crea ni ejecuta campañas; MARKETING no otorga consentimiento, no levanta supresiones y no exporta.
+
+## G. H-12 — baja de contactos externos en el libro (PostgreSQL, Redis y navegador reales; datos ficticios)
+- [ ] Contacto externo confirmado y elegible: abrir el enlace de baja del correo ⇒ el libro recibe un `REVOKED` con `actorType=SUBJECT`, `actorUserId` y `userId` nulos, sin prueba, canal EMAIL, identidad del destinatario, origen `UNSUBSCRIBE_TOKEN` y `sourceEntityId` = destinatario (verificar con SQL que **el CHECK `actor_rules` y el trigger `before_insert` aceptan el evento sin usuario**).
+- [ ] Mismo enlace dos veces (y en dos pestañas a la vez): un solo `REVOKED`; sin errores.
+- [ ] El CRM, las estimaciones, las campañas nuevas, las ya materializadas, los reintentos y el reenvío manual excluyen al contacto; evaluador individual y por lotes coinciden (comparar con SQL).
+- [ ] Carrera real: baja vs confirmación de doble opt-in vs intento de envío (el bloqueo de fila del contacto serializa; una confirmación posterior a la baja falla); medir la ventana con un correo ya aceptado por SMTP.
+- [ ] Solicitud de confirmación pendiente al darse de baja: queda `INVALIDATED` y su enlace ya no confirma.
+- [ ] Contacto suprimido o ya revocado: sin evento duplicado; la supresión sigue en vigor.
+- [ ] Otro tenant con la misma dirección: intacto.
+- [ ] Vinculación posterior con una cuenta: no reactiva; un nuevo doble opt-in legítimo sí vuelve a habilitarlo y la siguiente campaña lo alcanza (la marca `UNSUBSCRIBED_LINK` antigua no lo bloquea).
+- [ ] Redis caído: la baja válida se registra igual; un token inválido sigue rechazándose.
+- [ ] Fallo del libro (simular un contacto eliminado): la baja se honra (no se envía más), el consentimiento no se muestra como actualizado, solo se registra un código en el log y `reconcile` lo recupera (script explícito, nunca automático).
+- [ ] Regresión: usuarios registrados (flag heredado apagado, evento con usuario) y enlaces heredados siguen funcionando; WhatsApp y correos transaccionales no se ven afectados.

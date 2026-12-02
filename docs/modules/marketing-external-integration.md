@@ -34,7 +34,7 @@ Integrar los contactos externos de M5.2 (captados por carga manual, importación
 ## Campañas de captación sobre el motor existente (S3)
 Sin motor paralelo. Verificado con `test:marketing-external-campaigns`: audiencias de externos, registrados y mixta; destinatarios por `contactId`/`identityId` sin `userId` ni cuentas nuevas; sin duplicados; saludo con nombre y respaldo sin nombre; baja por enlace propia; reevaluación antes de cada intento; reenvío manual; el objetivo no cambia la audiencia; sin tracking.
 
-**Limitación conocida H-12:** para un contacto externo sin cuenta, la baja por enlace marca al destinatario pero **no escribe `REVOKED` en el libro** (`RecipientUnsubscribeService` solo revoca con cuenta vinculada). La guarda previa a cada intento lo protege (`UNSUBSCRIBED_LINK`), pero el libro y las estimaciones lo siguen contando como elegible. Corrección propuesta (requiere aprobación: toca consentimiento): registrar la revocación con `ConsentService.revokeConsent` (actor titular, origen enlace de baja) cuando no hay cuenta.
+**H-12 (resuelto en local, D-MKT-80):** la baja por enlace de un contacto externo sin cuenta se registra en el libro con `ConsentService.revokeConsent` (`SUBJECT` sin usuario) en la misma transacción que marca al destinatario; ver `consent.md` §8. `UNSUBSCRIBED_LINK` se conserva como defensa adicional. Verificación real pendiente (QA sección G).
 
 ## Pruebas
 `test:marketing-population`, `test:marketing-external-campaigns` (backend, doble de Prisma), `test:web-marketing-campaigns`, `test:web-marketing-contacts`, `test:web-marketing-editor`, `test:web-marketing-captation`. Unitarias: **NO EJECUTADO** contra PostgreSQL, Redis, BullMQ, SMTP, HTTP ni navegador.

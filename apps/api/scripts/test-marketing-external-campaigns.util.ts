@@ -116,15 +116,14 @@ async function main() {
     const token = deriveUnsubscribeToken(SECRET, rcp(f, 'e-lucia').id);
     const res = await f.unsub.unsubscribe(token);
     assert(res !== null && rcp(f, 'e-lucia').unsubscribedAt !== null, 'the public unsubscribe link works for an external recipient (no session)');
-    // FINDING H-12 (documented, not changed: it touches consent): without a linked account the unsubscribe marks the recipient but does
-    // NOT write a REVOKED event in the ledger, so the ledger still reports the contact as eligible. The send guard is what protects it.
-    assert((await f.eligibility.evaluate('t1', 'e-lucia', 'EMAIL')).eligible === true, 'KNOWN LIMITATION H-12: the ledger of an external contact is not revoked by the campaign unsubscribe link');
+    // H-12 RESOLVED (D-MKT-80): the unsubscribe of an external contact is recorded in the ledger (SUBJECT, no user).
+    assert((await f.eligibility.evaluate('t1', 'e-lucia', 'EMAIL')).eligible === false, 'the ledger of an external contact IS revoked by the campaign unsubscribe link (H-12 resolved)');
     const before = f.mail.calls.length;
     const id2 = await captationCampaign(f, sender.id, { population: 'EXTERNAL', eligibleEmail: true }, { name: 'Segunda' });
     await runAll(f, new Date(Date.now() + 5000));
     const second = f.s.db.rows('marketingCampaignRecipient').filter((r) => r.campaignId === id2);
     assert(f.mail.calls.length === before + 1 && f.mail.calls.slice(before).every((c) => c.to === 'sinnombre@example.com'), 'a later campaign NEVER sends to the contact that used the unsubscribe link');
-    assert(second.find((r) => r.contactId === 'e-lucia')?.status === 'SKIPPED' && second.find((r) => r.contactId === 'e-lucia')?.skipReason === 'UNSUBSCRIBED_LINK', 'the send guard skips it with the reason UNSUBSCRIBED_LINK');
+    assert(!second.some((r) => r.contactId === 'e-lucia'), 'the revoked contact is not even materialised in the next campaign (the ledger excludes it)');
     assert(camp(f, id2).status !== undefined, 'the second campaign ran');
     assert(camp(f, id).status === 'COMPLETED', 'the first campaign finished normally');
   }
