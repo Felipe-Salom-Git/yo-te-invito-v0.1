@@ -1694,6 +1694,28 @@ export class ApiRepository implements Repositories {
 
   marketing: import('./interfaces').MarketingRepo = {
     me: async () => this.client.get('/marketing/me'),
+    captation: {
+      createContact: async (body) => this.client.post('/marketing/external-contacts', body),
+      correctContact: async (contactId, body) => this.client.patch(`/marketing/external-contacts/${encodeURIComponent(contactId)}`, body),
+      changeIdentity: async (contactId, body) => this.client.post(`/marketing/external-contacts/${encodeURIComponent(contactId)}/identity-change`, body),
+      validateImport: async (file, options) => {
+        const form = new FormData();
+        form.append('file', file);
+        form.append('options', JSON.stringify(options));
+        return this.client.postFormData('/marketing/contact-imports/validate', form);
+      },
+      confirmImport: async (file, options) => {
+        const form = new FormData();
+        form.append('file', file);
+        form.append('options', JSON.stringify(options));
+        return this.client.postFormData('/marketing/contact-imports/confirm', form);
+      },
+      listImports: async (query) => this.client.get('/marketing/contact-imports', query),
+      getImport: async (id) => this.client.get(`/marketing/contact-imports/${encodeURIComponent(id)}`),
+      reviewImport: async (id, body) => this.client.post(`/marketing/contact-imports/${encodeURIComponent(id)}/review`, body),
+      requestConfirmations: async (body) => this.client.post('/marketing/confirmation-requests', body),
+      confirmationSummary: async (importId) => this.client.get('/marketing/confirmation-requests/summary', { importId }),
+    },
     contacts: {
       list: async (query) => this.client.get('/marketing/contacts', query),
       detail: async (contactId) => this.client.get(`/marketing/contacts/${encodeURIComponent(contactId)}`),

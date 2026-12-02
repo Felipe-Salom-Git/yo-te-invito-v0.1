@@ -84,10 +84,14 @@ export function ContactsPageClient() {
       <header>
         <SectionTitle>Base de contactos</SectionTitle>
         <p className="mt-1 max-w-3xl text-sm text-text-muted">
-          Contactos capturados de Yo Te Invito. <strong>No equivale al total de usuarios registrados</strong>: un contacto aparece cuando
-          una cuenta con email verificado se vincula. Consulta de solo lectura; email y teléfono se muestran enmascarados (el dato completo está
-          en la ficha, y cada apertura queda registrada).
+          Contactos de Yo Te Invito: cuentas con email verificado vinculadas y contactos externos cargados por el equipo, importados o suscriptos desde la página pública.{' '}
+          <strong>No equivale al total de usuarios registrados</strong>, y un contacto cargado o importado <strong>no tiene consentimiento</strong> hasta que su titular lo confirma.
+          El listado muestra email y teléfono enmascarados (el dato completo está en la ficha, y cada apertura queda registrada).
         </p>
+        <div className="mt-2 flex flex-wrap gap-3 text-sm">
+          <Link href="/marketing/nuevo-contacto" className="rounded border border-border px-3 py-1.5 hover:bg-bg-muted">Nuevo contacto</Link>
+          <Link href="/marketing/importaciones" className="rounded border border-border px-3 py-1.5 hover:bg-bg-muted">Importaciones</Link>
+        </div>
       </header>
 
       <ContactsFilterBar key={search.toString()} value={state.filters} onApply={(filters) => go({ filters, paging: { page: 1 } })} busy={busy} />

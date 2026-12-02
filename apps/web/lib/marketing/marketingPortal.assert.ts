@@ -93,7 +93,7 @@ function testNavigation() {
     JSON.stringify(labels) ===
       JSON.stringify([
         ['General', ['Dashboard']],
-        ['Contactos', ['Base de contactos', 'Segmentación', 'Listados']],
+        ['Contactos', ['Base de contactos', 'Nuevo contacto', 'Importaciones', 'Segmentación', 'Listados']],
         ['Comunicación', ['Campañas Email', 'Plantillas', 'Resultados', 'Remitentes', 'Campañas WhatsApp']],
         ['Planificación', ['Calendario de Marketing']],
         ['Análisis', ['Métricas', 'Historial de comunicaciones']],
@@ -104,18 +104,20 @@ function testNavigation() {
   assert(new Set(items.map((i) => i.id)).size === items.length, 'navigation ids are unique');
   const available = items.filter((i) => !i.soon);
   assert(
-    available.length === 9 &&
+    available.length === 11 &&
       available[0].id === 'dashboard' && available[0].href === '/marketing' &&
       available[1].id === 'contacts-base' && available[1].href === '/marketing/contactos' &&
-      available[2].id === 'segmentation' && available[2].href === '/marketing/segmentos' &&
-      available[3].id === 'lists' && available[3].href === '/marketing/destinatarios' &&
-      available[4].id === 'campaigns-email' && available[4].href === '/marketing/campanas' &&
-      available[5].id === 'templates' && available[5].href === '/marketing/plantillas' &&
-      available[6].id === 'results' && available[6].href === '/marketing/resultados' &&
-      available[7].id === 'senders' && available[7].href === '/marketing/remitentes' &&
-      available[8].id === 'calendar' && available[8].href === '/marketing/calendario' &&
+      available[2].id === 'new-contact' && available[2].href === '/marketing/nuevo-contacto' &&
+      available[3].id === 'imports' && available[3].href === '/marketing/importaciones' &&
+      available[4].id === 'segmentation' && available[4].href === '/marketing/segmentos' &&
+      available[5].id === 'lists' && available[5].href === '/marketing/destinatarios' &&
+      available[6].id === 'campaigns-email' && available[6].href === '/marketing/campanas' &&
+      available[7].id === 'templates' && available[7].href === '/marketing/plantillas' &&
+      available[8].id === 'results' && available[8].href === '/marketing/resultados' &&
+      available[9].id === 'senders' && available[9].href === '/marketing/remitentes' &&
+      available[10].id === 'calendar' && available[10].href === '/marketing/calendario' &&
       items.filter((i) => i.soon).map((i) => i.id).join(',') === 'campaigns-whatsapp,metrics,history',
-    'available: dashboard, M4 sections and the M5.1 campaigns, templates, results, senders and calendar; WhatsApp, metrics and history stay «Próximamente»',
+    'available: dashboard, M4 sections, M5.2 captation (new contact, imports) and the M5.1 campaigns, templates, results, senders and calendar; WhatsApp, metrics and history stay «Próximamente»',
   );
   assert(isMarketingNavItemActive('/marketing/contactos/abc', available[1]) && !isMarketingNavItemActive('/marketing/contactos', available[0]), 'the contact detail keeps its section active; the dashboard only matches exactly');
   assert(items.filter((i) => i.soon).every((i) => i.href === undefined), '«Próximamente» sections have no href (cannot be opened)');

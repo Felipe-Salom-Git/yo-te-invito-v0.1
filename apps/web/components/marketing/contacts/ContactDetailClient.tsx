@@ -9,6 +9,7 @@ import { getErrorMessage } from '@/lib/errors';
 import { CHANNEL_LABELS, formatCalendarDate, formatDate, formatDateTime, sourceLabel } from '@/lib/marketing/contactsView';
 import { useMarketingContact, useMarketingContactHistory } from '@/lib/query/marketing';
 import { useMarketingIdentity } from '../MarketingIdentityContext';
+import { ContactCorrectionPanel } from '../captation/ContactCorrectionPanel';
 import { AccountBadge, ChannelBadges, ReasonList, VerificationBadge } from './ContactStatusBadges';
 
 const card = 'rounded-xl border border-border p-4';
@@ -178,6 +179,7 @@ export function ContactDetailClient({ contactId }: { contactId: string }) {
             <h3 className="text-sm font-semibold text-text">Últimas interacciones</h3>
             <InteractionList items={d.interactions} />
           </section>
+          <ContactCorrectionPanel userId={identity.id} detail={d} />
           <History contactId={contactId} userId={identity.id} />
         </>
       )}

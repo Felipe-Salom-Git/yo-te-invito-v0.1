@@ -65,6 +65,7 @@
     "test:external-contacts-di": "tsx scripts/test-external-contacts-di.util.ts",
     "test:double-opt-in": "tsx scripts/test-double-opt-in.util.ts",
     "test:double-opt-in-static": "tsx scripts/test-double-opt-in-static.util.ts",
+    "test:web-marketing-captation": "tsx --tsconfig ../web/tsconfig.json ../web/lib/marketing/captation.assert.ts",
     "test:web-subscriptions": "tsx --tsconfig ../web/tsconfig.json ../web/lib/subscriptions/subscriptionFlow.assert.ts",
     "test:external-contacts-static": "tsx scripts/test-external-contacts-static.util.ts",
     "test:legacy-campaign-engine-retired": "tsx scripts/test-legacy-campaign-engine-retired.util.ts",

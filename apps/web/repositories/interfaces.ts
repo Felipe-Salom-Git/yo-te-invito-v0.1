@@ -3703,8 +3703,25 @@ export interface MarketingPublicationsRepo {
   snapshot(query: { contentType: import('@yo-te-invito/shared').MarketingPublicationType; contentId: string }): Promise<import('@yo-te-invito/shared').PublicationSnapshot>;
 }
 
+/** M5.2-S4: captation of external contacts (manual capture, controlled correction, imports, evidence, confirmation requests). */
+export interface MarketingCaptationRepo {
+  createContact(body: import('@yo-te-invito/shared').ManualContactBody): Promise<import('@yo-te-invito/shared').ExternalContactResult>;
+  correctContact(contactId: string, body: import('@yo-te-invito/shared').ContactCorrectionBody): Promise<{ contactId: string; appliedFields: string[]; replayed: boolean }>;
+  changeIdentity(contactId: string, body: import('@yo-te-invito/shared').IdentityChangeBody): Promise<{ contactId: string; identityType: 'EMAIL' | 'PHONE'; replayed: boolean }>;
+  /** The file is read by the server in memory; nothing is stored. Without a mapping the answer is the headers and a suggested mapping. */
+  validateImport(file: File, options: import('@yo-te-invito/shared').ImportValidateOptions): Promise<import('@yo-te-invito/shared').ImportPreviewView>;
+  /** The file is sent AGAIN and everything is re-validated by the server. */
+  confirmImport(file: File, options: import('@yo-te-invito/shared').ImportConfirmOptions): Promise<import('@yo-te-invito/shared').ImportDetailView>;
+  listImports(query: Record<string, string | number | boolean | undefined>): Promise<{ items: import('@yo-te-invito/shared').ImportSummaryView[]; page: number; limit: number; total: number }>;
+  getImport(id: string): Promise<import('@yo-te-invito/shared').ImportDetailView>;
+  reviewImport(id: string, body: import('@yo-te-invito/shared').ImportReviewBody): Promise<import('@yo-te-invito/shared').ImportDetailView>;
+  requestConfirmations(body: import('@yo-te-invito/shared').RequestConfirmationsBody): Promise<import('@yo-te-invito/shared').RequestConfirmationsResult>;
+  confirmationSummary(importId: string): Promise<import('@yo-te-invito/shared').ConfirmationSummaryView>;
+}
+
 export interface MarketingRepo {
   me(): Promise<import('@yo-te-invito/shared').MarketingMeResponse>;
+  captation: MarketingCaptationRepo;
   contacts: MarketingContactsRepo;
   segments: MarketingSegmentsRepo;
   campaigns: MarketingCampaignsRepo;

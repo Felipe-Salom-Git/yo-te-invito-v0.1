@@ -389,6 +389,11 @@ export const marketingKeys = {
   contact: (userId: string, contactId: string) => [...marketingKeys.all, 'contact', userId, contactId] as const,
   recipients: (userId: string, queryKey: string) => [...marketingKeys.all, 'recipients', userId, queryKey] as const,
   stats: (userId: string) => [...marketingKeys.all, 'stats', userId] as const,
+  // M5.2-S4: captation (imports and confirmation requests); keyed by user like every Marketing cache.
+  imports: (userId: string, queryKey: string) => [...marketingKeys.all, 'imports', userId, 'list', queryKey] as const,
+  importsAll: (userId: string) => [...marketingKeys.all, 'imports', userId] as const,
+  importDetail: (userId: string, id: string) => [...marketingKeys.all, 'imports', userId, 'detail', id] as const,
+  confirmationSummary: (userId: string, importId: string) => [...marketingKeys.all, 'imports', userId, 'confirmations', importId] as const,
   segments: (userId: string) => [...marketingKeys.all, 'segments', userId] as const,
   segmentPreview: (userId: string, id: string) => [...marketingKeys.all, 'segment-preview', userId, id] as const,
   // M5.1: every key carries the user id so cached campaign data is never shown to another account on the same browser.

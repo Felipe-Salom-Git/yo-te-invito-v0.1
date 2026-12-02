@@ -59,6 +59,10 @@ export const CHANNEL_LABELS = { EMAIL: 'Email', WHATSAPP: 'WhatsApp' } as const;
 /** Known capture channels of the contact history (`ContactInteraction.sourceChannel`). Unknown codes are shown prettified. */
 export const SOURCE_LABELS: Record<string, string> = {
   ACCOUNT: 'Cuenta de usuario (vinculación)',
+  MARKETING_MANUAL: 'Carga manual (Marketing)',
+  MARKETING_IMPORT: 'Importación (Marketing)',
+  PUBLIC_SIGNUP: 'Suscripción pública',
+  DOI_CONFIRM: 'Confirmación de suscripción (titular)',
 };
 
 /** `null` = the contact has no recorded interaction: «Sin dato» (a source is never invented). */

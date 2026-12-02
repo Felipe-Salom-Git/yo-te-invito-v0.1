@@ -340,6 +340,9 @@ export class ConfirmationRequestService {
                 requestedByRole: a.actor?.role ?? null,
                 tokenHash,
                 activeKey: requestActiveKey(a.contactId, a.identityId),
+                // The SAME instant that the expiry was computed from: the database CHECK caps expiresAt at createdAt + 48 h, so a default
+                // createdAt (database clock) could reject a request when the application clock runs a little ahead.
+                createdAt: now,
                 expiresAt,
                 emailQueuedAt: now,
               },

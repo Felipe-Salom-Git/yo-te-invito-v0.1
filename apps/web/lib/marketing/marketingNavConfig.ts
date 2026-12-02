@@ -25,6 +25,8 @@ export interface MarketingNavGroup {
 
 export const MARKETING_PORTAL_HOME_HREF = '/marketing';
 export const MARKETING_CONTACTS_HREF = '/marketing/contactos';
+export const MARKETING_NEW_CONTACT_HREF = '/marketing/nuevo-contacto';
+export const MARKETING_IMPORTS_HREF = '/marketing/importaciones';
 export const MARKETING_SEGMENTS_HREF = '/marketing/segmentos';
 export const MARKETING_RECIPIENTS_HREF = '/marketing/destinatarios';
 export const MARKETING_CAMPAIGNS_HREF = '/marketing/campanas';
@@ -47,6 +49,8 @@ export const MARKETING_NAV_GROUPS: MarketingNavGroup[] = [
     label: 'Contactos',
     items: [
       { id: 'contacts-base', label: 'Base de contactos', href: MARKETING_CONTACTS_HREF, soon: false },
+      { id: 'new-contact', label: 'Nuevo contacto', href: MARKETING_NEW_CONTACT_HREF, soon: false },
+      { id: 'imports', label: 'Importaciones', href: MARKETING_IMPORTS_HREF, soon: false },
       { id: 'segmentation', label: 'Segmentación', href: MARKETING_SEGMENTS_HREF, soon: false },
       { id: 'lists', label: 'Listados', href: MARKETING_RECIPIENTS_HREF, soon: false },
     ],
