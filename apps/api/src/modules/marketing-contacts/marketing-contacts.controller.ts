@@ -1,4 +1,4 @@
-import { Controller, Get, Header, HttpException, HttpStatus, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Header, Param, Query, UseGuards } from '@nestjs/common';
 import {
   contactFiltersSchema,
   contactPagingSchema,
@@ -10,8 +10,10 @@ import {
   type RecipientsResponse,
 } from '@yo-te-invito/shared';
 import { z } from 'zod';
-import { SlidingWindowRateLimiter } from '../../auth/auth-verify-email.util';
 import { JwtOrDevAuthGuard } from '../../auth/jwt-or-dev-auth.guard';
+import { RATE_RULES } from '../../common/rate-limit/rate-limit.rules';
+import type { RateRule } from '../../common/rate-limit/rate-limit.types';
+import { RateLimiterService } from '../../common/rate-limit/rate-limiter.service';
 import { ValidationException } from '../../common/exceptions/validation.exception';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import type { MarketingContext } from '../marketing/marketing-access.util';
@@ -41,15 +43,11 @@ const historyQuery = z
 @Controller('marketing/contacts')
 @UseGuards(JwtOrDevAuthGuard, MarketingGuard)
 export class MarketingContactsController {
-  /** In-memory per instance (same model as the other limiters of the project); a persistent limiter is a known pending item. */
-  private readonly listLimiter = new SlidingWindowRateLimiter(90, 60_000);
-  private readonly detailLimiter = new SlidingWindowRateLimiter(40, 60_000);
-  private readonly statsLimiter = new SlidingWindowRateLimiter(20, 60_000);
-
   constructor(
     private readonly contacts: MarketingContactsService,
     private readonly recipients: MarketingRecipientsService,
     private readonly stats: MarketingStatsService,
+    private readonly limiter: RateLimiterService,
   ) {}
 
   private parseQuery(query: Record<string, unknown> | undefined) {
@@ -61,16 +59,15 @@ export class MarketingContactsController {
     };
   }
 
-  private throttle(limiter: SlidingWindowRateLimiter, scope: string, ctx: MarketingContext): void {
-    if (!limiter.consume(`${scope}:${ctx.tenantId}:${ctx.userId}`).ok) {
-      throw new HttpException({ code: 'TOO_MANY_REQUESTS', message: 'Demasiadas consultas. Intentá de nuevo en un minuto.' }, HttpStatus.TOO_MANY_REQUESTS);
-    }
+  /** Distributed limit (Redis), per tenant + user + operation. Without Redis the read is blocked (503), never allowed (D-MKT-46). */
+  private async throttle(rule: RateRule, ctx: MarketingContext): Promise<void> {
+    await this.limiter.enforce(rule, { tenantId: ctx.tenantId, subject: ctx.userId });
   }
 
   @Get()
   @Header('Cache-Control', NO_STORE)
   async list(@CurrentMarketingContext() ctx: MarketingContext, @Query() query: Record<string, unknown>): Promise<ContactListResponse> {
-    this.throttle(this.listLimiter, 'mkt-list', ctx);
+    await this.throttle(RATE_RULES.CONTACTS_LIST, ctx);
     const { filters, paging } = this.parseQuery(query);
     // A saved segment is applied by the recipients view; silently ignoring it here would show «everybody» as if it were the segment.
     if (paging.segmentId) throw new ValidationException([{ path: ['segmentId'], message: 'segmentId solo se admite en /marketing/contacts/recipients' }]);
@@ -85,7 +82,7 @@ export class MarketingContactsController {
   @Get('recipients')
   @Header('Cache-Control', NO_STORE)
   async recipientsView(@CurrentMarketingContext() ctx: MarketingContext, @Query() query: Record<string, unknown>): Promise<RecipientsResponse> {
-    this.throttle(this.listLimiter, 'mkt-list', ctx);
+    await this.throttle(RATE_RULES.CONTACTS_LIST, ctx);
     const { filters, paging } = this.parseQuery(query);
     try {
       return await this.recipients.recipients(ctx, filters, paging);
@@ -98,7 +95,7 @@ export class MarketingContactsController {
   @Get('stats')
   @Header('Cache-Control', NO_STORE)
   async statsView(@CurrentMarketingContext() ctx: MarketingContext): Promise<MarketingContactStats> {
-    this.throttle(this.statsLimiter, 'mkt-stats', ctx);
+    await this.throttle(RATE_RULES.CONTACTS_STATS, ctx);
     try {
       return await this.stats.stats(ctx);
     } catch (error) {
@@ -113,7 +110,7 @@ export class MarketingContactsController {
     @Param('id', new ZodValidationPipe(idParam)) id: string,
     @Query(new ZodValidationPipe(historyQuery)) query: z.infer<typeof historyQuery>,
   ): Promise<ContactHistoryResponse> {
-    this.throttle(this.detailLimiter, 'mkt-detail', ctx);
+    await this.throttle(RATE_RULES.CONTACT_DETAIL, ctx);
     try {
       return await this.contacts.history(ctx, id, query.page, query.limit);
     } catch (error) {
@@ -124,7 +121,7 @@ export class MarketingContactsController {
   @Get(':id')
   @Header('Cache-Control', NO_STORE)
   async detail(@CurrentMarketingContext() ctx: MarketingContext, @Param('id', new ZodValidationPipe(idParam)) id: string): Promise<ContactDetail> {
-    this.throttle(this.detailLimiter, 'mkt-detail', ctx);
+    await this.throttle(RATE_RULES.CONTACT_DETAIL, ctx);
     try {
       return await this.contacts.detail(ctx, id);
     } catch (error) {

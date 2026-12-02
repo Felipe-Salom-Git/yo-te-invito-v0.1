@@ -7,9 +7,8 @@ import {
 } from '@yo-te-invito/shared';
 import type { MarketingContext } from '../marketing/marketing-access.util';
 import { MarketingAudit } from './marketing-audit';
-import { MarketingContactsError } from './marketing-contacts.errors';
 import { MarketingContactsService, type ResolvedContacts } from './marketing-contacts.service';
-import { MarketingQuota } from './marketing-quota';
+import { MarketingQuota, type QuotaReservation } from './marketing-quota';
 import { MarketingSegmentsService } from './marketing-segments.service';
 
 /**
@@ -39,10 +38,23 @@ export class MarketingRecipientsService {
     // A saved segment replaces ad-hoc filters (no silent mixing of two filter sets).
     const filters = segmentId ? await this.segments.filtersOf(ctx, segmentId) : adHocFilters;
 
-    const quotaKey = `${ctx.tenantId}:${ctx.userId}`;
-    const decision = this.quota.check(quotaKey, paging.limit);
-    if (!decision.ok) throw new MarketingContactsError('QUOTA_EXCEEDED', decision.retryAfterSeconds);
+    const reservation = await this.quota.reserve(ctx, paging.limit);
+    try {
+      return await this.deliver(ctx, filters, paging, segmentId, reservation, referenceDate);
+    } catch (error) {
+      await this.quota.release(reservation);
+      throw error;
+    }
+  }
 
+  private async deliver(
+    ctx: MarketingContext,
+    filters: ContactFilters,
+    paging: ContactPaging,
+    segmentId: string | null,
+    reservation: QuotaReservation,
+    referenceDate?: Date,
+  ): Promise<RecipientsResponse> {
     const skip = (paging.page - 1) * paging.limit;
     const matching = await this.contacts.resolve(ctx.tenantId, filters, paging, 0, 0, referenceDate);
     // Contradictory filter («not eligible» + recipients) → no recipient by definition (exact, not partial).
@@ -75,7 +87,7 @@ export class MarketingRecipientsService {
         filterKeys: activeFilterKeys(filters),
       },
     });
-    this.quota.commit(quotaKey, response.items.length);
+    await this.quota.commit(reservation, response.items.length);
     return response;
   }
 }

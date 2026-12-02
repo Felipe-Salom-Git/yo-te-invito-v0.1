@@ -42,8 +42,11 @@ import { BenefitAgreementsModule } from './modules/benefit-agreements/benefit-ag
 import { BenefitSettlementsModule } from './modules/benefit-settlements/benefit-settlements.module';
 import { CourtesyCreditLedgerModule } from './modules/courtesy-credit-ledger/courtesy-credit-ledger.module';
 
+import { RateLimitModule } from './common/rate-limit/rate-limit.module';
+
 @Module({
   imports: [
+    RateLimitModule,
     AuthModule,
     EmailModule,
     NotificationsModule,

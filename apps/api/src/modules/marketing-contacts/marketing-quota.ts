@@ -1,50 +1,53 @@
 import { Injectable } from '@nestjs/common';
-import { RECIPIENTS_REQUESTS_PER_WINDOW, RECIPIENTS_ROWS_PER_HOUR, RECIPIENTS_WINDOW_MS } from '@yo-te-invito/shared';
+import { RATE_RULES } from '../../common/rate-limit/rate-limit.rules';
+import type { RateRule, Reservation } from '../../common/rate-limit/rate-limit.types';
+import { RateLimiterService } from '../../common/rate-limit/rate-limiter.service';
+import { MarketingContactsError } from './marketing-contacts.errors';
 
-export type QuotaDecision = { ok: true } | { ok: false; retryAfterSeconds: number };
+export interface QuotaReservation {
+  readonly request: Reservation;
+  readonly rows: Reservation;
+}
 
 /**
- * M4-S4 (D-MKT-34) — Cumulative per-user quota for the recipients view: a number of requests per window AND a number of rows
- * per hour, so that paging through a big audience cannot become a mass extraction. In memory, per instance (the same model as the
- * other limiters of the project); a persistent/distributed limiter is a known pending item and must be revisited before real data.
- * Cuota acumulativa por usuario: peticiones por ventana y filas por hora.
+ * M4-S4 (D-MKT-34) + M5-S2 (D-MKT-46) — Cumulative per-user quota for the recipients view: a number of requests per window AND a
+ * number of rows per hour, so that paging through a big audience cannot become a mass extraction. It now lives in the DISTRIBUTED
+ * limiter (Redis): it survives restarts and is shared by every instance. If the limiter is unavailable the view is BLOCKED (fail closed).
+ * Cuota acumulativa por usuario sobre el limitador distribuido; sin Redis la vista se bloquea.
  */
 @Injectable()
 export class MarketingQuota {
-  private readonly requests = new Map<string, number[]>();
-  private readonly rows = new Map<string, Array<{ at: number; n: number }>>();
-
   constructor(
-    private readonly maxRequests = RECIPIENTS_REQUESTS_PER_WINDOW,
-    private readonly requestWindowMs = RECIPIENTS_WINDOW_MS,
-    private readonly maxRows = RECIPIENTS_ROWS_PER_HOUR,
-    private readonly rowsWindowMs = 3_600_000,
-    private readonly now: () => number = () => Date.now(),
+    private readonly limiter: RateLimiterService,
+    private readonly requestRule: RateRule = RATE_RULES.RECIPIENTS_REQUESTS,
+    private readonly rowsRule: RateRule = RATE_RULES.RECIPIENTS_ROWS,
   ) {}
 
-  /** Checks (without consuming rows) whether `wantedRows` more rows may be delivered to `key`; consumes one request. */
-  check(key: string, wantedRows: number): QuotaDecision {
-    const t = this.now();
-    const reqs = (this.requests.get(key) ?? []).filter((at) => t - at < this.requestWindowMs);
-    if (reqs.length >= this.maxRequests) {
-      return { ok: false, retryAfterSeconds: Math.max(1, Math.ceil((reqs[0] + this.requestWindowMs - t) / 1000)) };
+  /** Reserves one request and `wantedRows` rows. A failed attempt (here or later) charges nothing once released. */
+  async reserve(ctx: { tenantId: string; userId: string }, wantedRows: number): Promise<QuotaReservation> {
+    const who = { tenantId: ctx.tenantId, subject: ctx.userId };
+    const request = await this.limiter.consume(this.requestRule, who, 1);
+    if (!request.ok) throw this.fail(request);
+    const rows = await this.limiter.consume(this.rowsRule, who, wantedRows);
+    if (!rows.ok) {
+      await this.limiter.release(request.reservation);
+      throw this.fail(rows);
     }
-    const rows = (this.rows.get(key) ?? []).filter((r) => t - r.at < this.rowsWindowMs);
-    const used = rows.reduce((sum, r) => sum + r.n, 0);
-    if (used + wantedRows > this.maxRows) {
-      return { ok: false, retryAfterSeconds: Math.max(1, Math.ceil(((rows[0]?.at ?? t) + this.rowsWindowMs - t) / 1000)) };
-    }
-    reqs.push(t);
-    this.requests.set(key, reqs);
-    this.rows.set(key, rows);
-    return { ok: true };
+    return { request: request.reservation, rows: rows.reservation };
   }
 
-  /** Records the rows actually delivered (after the audit succeeded). */
-  commit(key: string, delivered: number): void {
-    if (delivered <= 0) return;
-    const list = this.rows.get(key) ?? [];
-    list.push({ at: this.now(), n: delivered });
-    this.rows.set(key, list);
+  /** Charges the rows actually delivered (after the audit succeeded): the unused part of the reservation is given back. */
+  async commit(reservation: QuotaReservation, delivered: number): Promise<void> {
+    await this.limiter.settle(reservation.rows, delivered);
+  }
+
+  /** The attempt failed before delivering anything: nothing is charged. */
+  async release(reservation: QuotaReservation): Promise<void> {
+    await this.limiter.release(reservation.request);
+    await this.limiter.release(reservation.rows);
+  }
+
+  private fail(decision: { ok: false; reason: 'LIMITED'; retryAfterSeconds: number } | { ok: false; reason: 'UNAVAILABLE' }): MarketingContactsError {
+    return decision.reason === 'LIMITED' ? new MarketingContactsError('QUOTA_EXCEEDED', decision.retryAfterSeconds) : new MarketingContactsError('QUOTA_UNAVAILABLE');
   }
 }

@@ -1,0 +1,40 @@
+import { RECIPIENTS_REQUESTS_PER_WINDOW, RECIPIENTS_ROWS_PER_HOUR, RECIPIENTS_WINDOW_MS } from '@yo-te-invito/shared';
+import type { RateRule } from './rate-limit.types';
+
+const MIN = 60_000;
+const HOUR = 3_600_000;
+const rule = (scope: string, limit: number, windowMs: number): RateRule => Object.freeze({ scope, limit, windowMs });
+
+/**
+ * M5-S2 — Every limit of the Marketing area in ONE place (D-MKT-46). Values of M4 are kept; the campaign scopes (M5) are new.
+ * Todos los límites del área Marketing en un solo lugar.
+ */
+export const RATE_RULES = Object.freeze({
+  // --- M4 (migrated from per-instance memory) ---
+  CONTACTS_LIST: rule('mkt-list', 90, MIN),
+  CONTACT_DETAIL: rule('mkt-detail', 40, MIN),
+  CONTACTS_STATS: rule('mkt-stats', 20, MIN),
+  SEGMENTS_READ: rule('mkt-seg-read', 60, MIN),
+  SEGMENTS_WRITE: rule('mkt-seg-write', 20, MIN),
+  SEGMENTS_PREVIEW: rule('mkt-seg-preview', 20, MIN),
+  RECIPIENTS_REQUESTS: rule('mkt-rcp-req', RECIPIENTS_REQUESTS_PER_WINDOW, RECIPIENTS_WINDOW_MS),
+  RECIPIENTS_ROWS: rule('mkt-rcp-rows', RECIPIENTS_ROWS_PER_HOUR, HOUR),
+  // --- M5 campaigns ---
+  CAMPAIGN_READ: rule('mkt-cmp-read', 120, MIN),
+  CAMPAIGN_WRITE: rule('mkt-cmp-write', 60, MIN),
+  CAMPAIGN_AUDIENCE_PREVIEW: rule('mkt-cmp-aud', 30, 10 * MIN),
+  CAMPAIGN_CONFIRM: rule('mkt-cmp-confirm', 10, 10 * MIN),
+  CAMPAIGN_CANCEL: rule('mkt-cmp-cancel', 20, 10 * MIN),
+  CAMPAIGN_RESEND: rule('mkt-cmp-resend', 5, HOUR),
+  CAMPAIGN_RESEND_RECIPIENTS: rule('mkt-cmp-resend-rows', 200, HOUR),
+  TEMPLATE_WRITE: rule('mkt-tpl-write', 60, MIN),
+  SENDER_WRITE: rule('mkt-snd-write', 20, MIN),
+  PUBLICATION_SEARCH: rule('mkt-pub-search', 60, MIN),
+  // --- public unsubscribe (technical, hashed key; best effort, see RateLimiterService.consumeBestEffort) ---
+  PUBLIC_UNSUBSCRIBE: rule('pub-unsub', 60, 10 * MIN),
+});
+
+/** Daily send budget window (sliding 24 h). The LIMIT is configured per tenant by the operator (default 0 = nothing is sent). */
+export const SEND_BUDGET_SCOPE = 'mkt-send-budget';
+export const SEND_BUDGET_WINDOW_MS = 24 * HOUR;
+export const sendBudgetRule = (dailyBudget: number): RateRule => Object.freeze({ scope: SEND_BUDGET_SCOPE, limit: dailyBudget, windowMs: SEND_BUDGET_WINDOW_MS });

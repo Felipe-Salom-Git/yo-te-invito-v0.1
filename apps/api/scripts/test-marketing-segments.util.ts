@@ -7,6 +7,8 @@ import { ContactEligibilityBatchService } from '../src/modules/marketing-contact
 import { MarketingAudit } from '../src/modules/marketing-contacts/marketing-audit';
 import { MarketingContactsError } from '../src/modules/marketing-contacts/marketing-contacts.errors';
 import { MarketingContactsService } from '../src/modules/marketing-contacts/marketing-contacts.service';
+import { MemoryRateLimitStore } from '../src/common/rate-limit/memory-rate-limit.store';
+import { RateLimiterService } from '../src/common/rate-limit/rate-limiter.service';
 import { MarketingQuota } from '../src/modules/marketing-contacts/marketing-quota';
 import { MarketingRecipientsService } from '../src/modules/marketing-contacts/marketing-recipients.service';
 import { MarketingSegmentsService } from '../src/modules/marketing-contacts/marketing-segments.service';
@@ -32,6 +34,13 @@ const page = (o: Record<string, unknown> = {}) => contactPagingSchema.parse(o);
 const code = async (p: Promise<unknown>) => (await p.then(() => null, (e) => e)) as MarketingContactsError | Error | null;
 const is = (e: unknown, c: string) => e instanceof MarketingContactsError && e.code === c;
 
+/** M5-S2: the quota lives in the distributed limiter; the tests use its in-memory store with an injected clock (NOT Redis). */
+const mkQuota = (reqs?: number, reqWindowMs?: number, rows?: number, rowsWindowMs?: number, clock?: () => number) => {
+  const limiter = new RateLimiterService(new MemoryRateLimitStore(clock));
+  if (reqs === undefined) return new MarketingQuota(limiter);
+  return new MarketingQuota(limiter, { scope: 'mkt-rcp-req', limit: reqs, windowMs: reqWindowMs! }, { scope: 'mkt-rcp-rows', limit: rows!, windowMs: rowsWindowMs! });
+};
+
 async function fixture(opts: { quota?: MarketingQuota; audit?: MarketingAudit } = {}) {
   const s = setup();
   const v = await withText(s);
@@ -42,7 +51,7 @@ async function fixture(opts: { quota?: MarketingQuota; audit?: MarketingAudit } 
   const audit = opts.audit ?? new MarketingAudit(prisma);
   const contacts = new MarketingContactsService(prisma, new ContactEligibilityBatchService(prisma), audit);
   const segments = new MarketingSegmentsService(prisma, audit, contacts);
-  const quota = opts.quota ?? new MarketingQuota();
+  const quota = opts.quota ?? mkQuota();
   const recipients = new MarketingRecipientsService(contacts, segments, audit, quota);
   const stats = new MarketingStatsService(prisma, contacts);
   const logs = () => s.db.rows('auditLog').filter((l) => String(l.action).startsWith('MARKETING_'));
@@ -199,7 +208,7 @@ async function main() {
   {
     // quota: requests per window and cumulative rows per hour (injected clock)
     let now = 1_000_000;
-    const q = new MarketingQuota(3, 600_000, 5, 3_600_000, () => now);
+    const q = mkQuota(3, 600_000, 5, 3_600_000, () => now);
     const { recipients, s, v } = await fixture({ quota: q });
     await s.consent.grantConsent(grant(v.id));
     for (let i = 0; i < 3; i++) await recipients.recipients(MKT, filt(), page({ limit: 1 }));
@@ -220,7 +229,7 @@ async function main() {
         throw new Error('audit unavailable');
       }
     }
-    const q = new MarketingQuota(10, 600_000, 5, 3_600_000);
+    const q = mkQuota(10, 600_000, 5, 3_600_000);
     const { recipients, s, v } = await fixture({ audit: new FailingAudit(null as never), quota: q });
     await s.consent.grantConsent(grant(v.id));
     let delivered: unknown = null;
@@ -230,7 +239,7 @@ async function main() {
       /* expected */
     }
     assert(delivered === null, 'if the mandatory audit fails the recipients are NOT delivered');
-    assert(q.check('t1:mkt', 5).ok, 'and the failed attempt did not consume the row budget');
+    assert(Boolean(await q.reserve({ tenantId: 't1', userId: 'mkt' }, 5)), 'and the failed attempt did not consume the row budget');
   }
 
   // ============================================================ I. Dashboard indicators
