@@ -4,3 +4,6 @@ export * from './contact-age';
 export * from './contact-views';
 export * from './segment-contract';
 export * from './captation-stats';
+export * from './analytics-period';
+export * from './analytics-privacy';
+export * from './analytics-views';

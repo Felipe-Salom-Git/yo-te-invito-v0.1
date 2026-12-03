@@ -31,6 +31,6 @@ import { MarketingStatsService } from './marketing-stats.service';
     MarketingStatsService,
     MarketingCaptationStatsService,
   ],
-  exports: [MarketingContactsService, ContactEligibilityBatchService, MarketingAudit],
+  exports: [MarketingContactsService, ContactEligibilityBatchService, MarketingAudit, MarketingStatsService, MarketingCaptationStatsService],
 })
 export class MarketingContactsModule {}

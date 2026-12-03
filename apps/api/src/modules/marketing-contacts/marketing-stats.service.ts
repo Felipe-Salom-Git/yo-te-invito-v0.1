@@ -68,7 +68,7 @@ export class MarketingStatsService {
   }
 
   /** Origin of every contact (source of its first interaction); exact only while the whole base fits the evaluation limit. */
-  private async sources(tenantId: string, live: object, total: number): Promise<MarketingContactStats['sources']> {
+  async sources(tenantId: string, live: object, total: number): Promise<MarketingContactStats['sources']> {
     if (total > MARKETING_CANDIDATE_LIMIT) return { status: 'NOT_COMPUTABLE', reason: 'CANDIDATE_LIMIT_EXCEEDED', limit: MARKETING_CANDIDATE_LIMIT };
     const rows = await this.prisma.contact.findMany({ where: live, select: { id: true }, take: MARKETING_CANDIDATE_LIMIT + 1 });
     if (rows.length > MARKETING_CANDIDATE_LIMIT) return { status: 'NOT_COMPUTABLE', reason: 'CANDIDATE_LIMIT_EXCEEDED', limit: MARKETING_CANDIDATE_LIMIT };

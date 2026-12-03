@@ -37,6 +37,7 @@ import { AdminMarketingStaffModule } from './modules/admin-marketing-staff/admin
 import { ContactsModule } from './modules/contacts/contacts.module';
 import { ConsentModule } from './modules/consent/consent.module';
 import { MarketingContactsModule } from './modules/marketing-contacts/marketing-contacts.module';
+import { MarketingAnalyticsModule } from './modules/marketing-analytics/marketing-analytics.module';
 import { ConsumerProfileModule } from './modules/consumer-profile/consumer-profile.module';
 import { BenefitAgreementsModule } from './modules/benefit-agreements/benefit-agreements.module';
 import { BenefitSettlementsModule } from './modules/benefit-settlements/benefit-settlements.module';
@@ -91,6 +92,7 @@ import { RateLimitModule } from './common/rate-limit/rate-limit.module';
     ContactsModule,
     ConsentModule,
     MarketingContactsModule,
+    MarketingAnalyticsModule,
     ConsumerProfileModule,
     BenefitAgreementsModule,
     BenefitSettlementsModule,

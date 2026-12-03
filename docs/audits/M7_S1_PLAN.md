@@ -40,7 +40,7 @@ Convenciones: **stock** = estado actual (sin período, sin comparación); **even
 | Categoría | Indicador | Tipo | Definición y denominador | Fuente |
 |---|---|---|---|---|
 | Contactos | Total, usuarios registrados (`linkedUserId` ≠ null), externos (`population=EXTERNAL`) | stock | Contactos vivos (`deletedAt`/`anonymizedAt` nulos) del tenant | `Contact` |
-| | Nuevos contactos / nuevos registros / externos convertidos | evento | Altas en el período; registros = altas con cuenta; convertidos = `linkedAt` en el período con captura externa anterior (D-MKT-73) | `Contact`, `ContactInteraction` |
+| | Nuevos contactos / nuevos registros / externos convertidos | evento | Altas en el período; registros = contactos cuya cuenta se vinculó (`linkedAt`) en el período; convertidos = `linkedAt` en el período con captura externa anterior (D-MKT-73) | `Contact`, `ContactInteraction` |
 | | Elegibles / no elegibles | stock | Elegible = `eligibleEmail` del motor existente; no elegible = total − elegibles (solo si ambos calculables) | `resolve` |
 | | Evolución de altas | evento | Altas por día/semana/mes según la duración | `Contact.createdAt` |
 | | Distribución por fuente | stock | Fuente de la primera interacción (exclusiva) | `ContactInteraction` |

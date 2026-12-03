@@ -20,6 +20,8 @@ export const RATE_RULES = Object.freeze({
   RECIPIENTS_REQUESTS: rule('mkt-rcp-req', RECIPIENTS_REQUESTS_PER_WINDOW, RECIPIENTS_WINDOW_MS),
   RECIPIENTS_ROWS: rule('mkt-rcp-rows', RECIPIENTS_ROWS_PER_HOUR, HOUR),
   // --- M5 campaigns ---
+  // --- M7 analytics (D-MKT-81): one request per active tab; read-only ---
+  ANALYTICS_READ: rule('mkt-analytics', 60, MIN),
   CAMPAIGN_READ: rule('mkt-cmp-read', 120, MIN),
   CAMPAIGN_WRITE: rule('mkt-cmp-write', 60, MIN),
   CAMPAIGN_AUDIENCE_PREVIEW: rule('mkt-cmp-aud', 30, 10 * MIN),

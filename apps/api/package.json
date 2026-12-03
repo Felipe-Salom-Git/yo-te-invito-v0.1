@@ -59,6 +59,8 @@
     "test:marketing-external-campaigns": "tsx scripts/test-marketing-external-campaigns.util.ts",
     "test:recipient-unsubscribe-external": "tsx scripts/test-recipient-unsubscribe-external.util.ts",
     "test:marketing-population": "tsx scripts/test-marketing-population.util.ts",
+    "test:marketing-analytics-pure": "tsx scripts/test-marketing-analytics-pure.util.ts",
+    "test:marketing-analytics-services": "tsx scripts/test-marketing-analytics-services.util.ts",
     "test:marketing-segments": "tsx scripts/test-marketing-segments.util.ts",
     "test:rate-limiter": "tsx scripts/test-rate-limiter.util.ts",
     "test:marketing-campaign-shared": "tsx scripts/test-marketing-campaign-shared.util.ts",
