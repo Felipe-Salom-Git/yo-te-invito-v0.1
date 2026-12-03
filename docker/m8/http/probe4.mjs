@@ -1,0 +1,10 @@
+import { http, login, mp } from './lib.mjs';
+const s = (await login('m8.crm', 'M8-Staff-Passw0rd!')).token;
+console.log('caps', JSON.stringify((await http('GET', '/marketing/campaigns/capabilities', { token: s })).json));
+const msgs = (await mp.list()).filter(m => m.To?.some(t => t.Address === 'user.a@m8-test.invalid'));
+console.log('mail a user.a:', msgs.map(m => m.Subject));
+const l = await http('GET', '/marketing/contacts?population=EXTERNAL&limit=1', { token: s });
+const id = l.json.items[0].id;
+const f = await http('GET', `/marketing/contacts/${id}`, { token: s });
+console.log('ficha keys', Object.keys(f.json).join(','));
+console.log(JSON.stringify(f.json.eligibility ?? f.json.consent ?? f.json.email ?? '').slice(0, 300));

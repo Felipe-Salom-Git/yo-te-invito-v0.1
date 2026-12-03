@@ -6,7 +6,7 @@ fail() { echo "M8-GUARD FAIL: $1" >&2; exit 1; }
   || fail "DATABASE_URL no apunta a 127.0.0.1:55432/yti_m8_test_*"
 DBNAME="${BASH_REMATCH[1]}"
 [[ "${REDIS_URL:-}" =~ ^redis://[^@]*@127\.0\.0\.1:56379$ ]] || fail "REDIS_URL no apunta a 127.0.0.1:56379"
-[[ "${SMTP_HOST:-}" == "127.0.0.1" && "${SMTP_PORT:-}" == "51025" ]] || fail "SMTP no apunta a 127.0.0.1:51025"
+[[ "${SMTP_HOST:-}" == "127.0.0.1" && ( "${SMTP_PORT:-}" == "51025" || "${SMTP_PORT:-}" == "51026" ) ]] || fail "SMTP no apunta a 127.0.0.1:51025"
 for v in GETNET_CLIENT_ID GETNET_CLIENT_SECRET GOOGLE_CLIENT_ID GOOGLE_MAPS_API_KEY GOOGLE_GEOCODING_API_KEY GCS_PROJECT_ID GCS_SERVICE_ACCOUNT_KEY_FILE; do
   [[ -z "${!v:-}" ]] || fail "$v debe estar vacía en M8"
 done

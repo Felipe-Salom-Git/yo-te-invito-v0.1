@@ -1,0 +1,10 @@
+import { http, login } from './lib.mjs';
+const s = (await login('m8.crm', 'M8-Staff-Passw0rd!')).token;
+const l = await http('GET', '/marketing/contacts?limit=2', { token: s, raw: true });
+console.log(l.text.slice(0, 700));
+const a = (await login('admin.a@m8-test.invalid')).token;
+const n = 'Probe ' + Date.now();
+const c1 = await http('POST', '/marketing/segments', { token: s, body: { name: n, filters: {} } });
+const d = await http('DELETE', `/marketing/segments/${c1.json?.id ?? c1.json?.segment?.id}`, { token: s });
+const c2 = await http('POST', '/marketing/segments', { token: s, body: { name: n, filters: {} } });
+console.log('seg', c1.status, d.status, c2.status, JSON.stringify(c2.json).slice(0, 200));

@@ -7,6 +7,7 @@ import { CampaignRunnerService, type CampaignJobQueue } from './campaign-runner.
 const SEND_QUEUE = 'marketing-campaign-send';
 const TICK_QUEUE = 'marketing-campaign-tick';
 const TICK_EVERY_MS = 15_000;
+const TICK_REREGISTER_MS = 30_000;
 
 /**
  * M5-S5 (D-MKT-47) — BullMQ wiring of the campaign engine. It adds NO decision of its own: the worker only calls the dispatcher
@@ -22,6 +23,7 @@ export class MarketingCampaignEngine implements CampaignJobQueue, OnModuleInit, 
   private sendQueue: Queue | null = null;
   private tickQueue: Queue | null = null;
   private workers: Worker[] = [];
+  private tickGuard: NodeJS.Timeout | null = null;
 
   constructor(
     private readonly cfg: CampaignConfigService,
@@ -49,8 +51,20 @@ export class MarketingCampaignEngine implements CampaignJobQueue, OnModuleInit, 
       new Worker(TICK_QUEUE, async () => void (await this.runner.tick()), { connection, concurrency: 1 }),
     );
     for (const w of this.workers) w.on('error', () => this.logger.warn('campaign engine worker error'));
-    // A repeatable job with a fixed id: several instances register the same one (BullMQ keeps a single schedule).
-    await this.tickQueue.add('tick', {}, { repeat: { every: TICK_EVERY_MS }, jobId: 'marketing-campaign-tick', removeOnComplete: 10, removeOnFail: 50 });
+    await this.registerTick();
+    // M8 (H-32): the schedule lives in Redis. If Redis loses its state (restart without persistence, FLUSH) the repeatable job disappears and
+    // scheduled campaigns would wait forever. Registering it again is idempotent (fixed job id), so it is re-asserted periodically.
+    this.tickGuard = setInterval(() => void this.registerTick(), TICK_REREGISTER_MS);
+    this.tickGuard.unref();
+  }
+
+  /** A repeatable job with a fixed id: several instances (and repeated calls) register the same one (BullMQ keeps a single schedule). */
+  private async registerTick(): Promise<void> {
+    try {
+      await this.tickQueue?.add('tick', {}, { repeat: { every: TICK_EVERY_MS }, jobId: 'marketing-campaign-tick', removeOnComplete: 10, removeOnFail: 50 });
+    } catch {
+      this.logger.warn('campaign engine tick could not be (re)registered; will retry');
+    }
   }
 
   async enqueueRecipient(recipientId: string, attempt: number): Promise<void> {
@@ -60,6 +74,7 @@ export class MarketingCampaignEngine implements CampaignJobQueue, OnModuleInit, 
   }
 
   async onModuleDestroy(): Promise<void> {
+    if (this.tickGuard) clearInterval(this.tickGuard);
     await Promise.all(this.workers.map((w) => w.close()));
     await this.sendQueue?.close();
     await this.tickQueue?.close();
