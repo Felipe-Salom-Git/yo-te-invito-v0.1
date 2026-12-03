@@ -10,7 +10,8 @@ import { PublicationResolverService } from './publication-resolver.service';
 
 /** Where recipients are handed to the worker. BullMQ in production; a fake in the tests. No queue ⇒ nothing is dispatched. */
 export interface CampaignJobQueue {
-  enqueueRecipient(recipientId: string, attempt: number): Promise<void>;
+  /** `attempt` identifies the work slot: same slot ⇒ same job id (duplicates ignored); a retry, deferral or resend is a NEW slot (M8, H-35). */
+  enqueueRecipient(recipientId: string, attempt: number | string): Promise<void>;
 }
 
 export interface TickSummary {
@@ -176,7 +177,9 @@ export class CampaignRunnerService {
   async dispatchDue(now: Date): Promise<number> {
     if (!this.queue || sendingBlockers(this.cfg.get()).length > 0) return 0;
     const due = await this.prisma.marketingCampaignRecipient.findMany({ where: { status: { in: ['PENDING', 'UNCERTAIN'] }, nextAttemptAt: { lte: now } }, orderBy: { nextAttemptAt: 'asc' }, take: DISPATCH_BATCH });
-    for (const r of due) await this.queue.enqueueRecipient(r.id, r.attempts);
+    // M8 (H-35): the slot also carries resendCount and nextAttemptAt. With `attempts` alone a resend (attempts reset to 0) or a recipient deferred by the daily
+    // budget (attempts unchanged) reused a job id BullMQ still retained as completed, so the new job was silently ignored and the recipient stalled.
+    for (const r of due) await this.queue.enqueueRecipient(r.id, `${r.attempts}-${r.resendCount}-${r.nextAttemptAt ? r.nextAttemptAt.getTime() : 0}`);
     return due.length;
   }
 

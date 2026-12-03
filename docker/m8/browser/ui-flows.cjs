@@ -9,7 +9,7 @@ const fs = require('fs');
 const { execFileSync } = require('child_process');
 const { chromium } = require(path.resolve(__dirname, '../../../node_modules/@playwright/test'));
 const OUT = process.argv[2]; fs.mkdirSync(OUT, { recursive: true });
-const WEB = 'http://127.0.0.1:3100'; const MP = 'http://127.0.0.1:58025/api/v1';
+const WEB = process.env.M8_WEB || 'http://127.0.0.1:3100'; const MP = 'http://127.0.0.1:58025/api/v1';
 const results = [];
 const rec = (id, desc, ok, detail = '') => { results.push({ id, desc, ok: !!ok, detail: String(detail).slice(0, 260) }); console.log(`${ok ? '✔' : '✘'} ${id} ${desc} ${ok ? '' : detail}`); };
 const sql = (q) => execFileSync('docker', ['exec', '-i', 'yti-m8-postgres', 'psql', '-U', 'yti_m8_test', '-d', 'yti_m8_test_upgrade', '-At'], { input: q, encoding: 'utf8' }).trim();

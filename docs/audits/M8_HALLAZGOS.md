@@ -28,3 +28,20 @@ Severidad según el prompt de M8 (P0 crítico · P1 alto · P2 medio · P3 bajo)
 
 ### C‑2 (corrección pendiente de verificar)
 `MarketingCampaignEngine.registerTick()` + `setInterval` de 30 s (con `unref` y limpieza en `onModuleDestroy`). Sin migración ni dependencias. **No verificada**: la API en ejecución sigue con el código anterior.
+
+## Actualización tras retomar (S4)
+| ID | Sev. | Hallazgo / resultado | Estado |
+|---|---|---|---|
+| H‑32 | P2 | Pérdida del *tick* repetible tras un reinicio de Redis sin datos. Primera corrección con `setInterval` rechazada por el guardián estático del módulo («sin temporizadores en memoria»); **corrección definitiva por eventos** (`ready` de ioredis re‑registra el tick; idempotente). Verificada: `docker restart yti-m8-redis` (sin datos) **sin reiniciar la API** ⇒ el tick reaparece y una campaña de 3 envía 3/3. Un `FLUSHALL` con la conexión viva (sin reconexión) **no** se recupera sin reiniciar la API: se documenta | **CORREGIDO Y VERIFICADO** (C‑2) |
+| H‑35 | **P1** | **Destinatarios que nunca se envían:** el `jobId` de BullMQ era `rcp-<id>-<attempts>`; BullMQ conserva los jobs completados (`removeOnComplete: 1000`) y descarta un `add` con el mismo id. Un **reenvío manual** (reinicia `attempts` a 0) y un destinatario **diferido por presupuesto agotado** (`attempts` no cambia) reutilizaban el id ⇒ el nuevo job se ignoraba y el destinatario quedaba `PENDING` para siempre. Reproducido con `s4-lifecycle` (reenvío sin efecto, 0 correos) | **CORREGIDO Y VERIFICADO** (C‑3): el id incluye `resendCount` y `nextAttemptAt`. Tras la corrección: reenvío `FAILED→SENT` (3/3, un correo cada uno) y 15 diferidos reanudados (25 correos únicos). Los destinatarios que habían quedado atascados avanzaron al reiniciar |
+| H‑36 | P3 | Un destinatario diferido por presupuesto diario espera hasta que se libera la ventana (hasta ~24 h), **aunque el operador amplíe el presupuesto después** (`nextAttemptAt` ya fijado). Es diseño, pero debe constar en el runbook | ABIERTO (documentar) |
+| H‑31 | P2 | Login MARKETING sin redirección: `router.push`+`router.refresh()` tras `signIn(redirect:false)` no confirma la navegación (un `router.push` manual 4 s después sí). Corrección mínima: `window.location.assign` | CORRECCIÓN APLICADA; verificación en navegador: ver `M8_CIERRE` |
+| Resultados S4 | — | Reinicio de la API a mitad de envío: 120/120 sin pérdidas ni duplicados. Dos instancias: límite compartido exacto (90 de 130) y 60/60 sin duplicados. Cancelar/detener, auth‑fail SMTP sin supresiones, jobs heredados `SKIPPED` y sin correo, presupuesto exacto (10 de 25), baja válida con Redis caído (6/6), métricas M7 (28/28), evidencia→DOI (14/14), concurrencia (5/5), rendimiento (< 25 ms) | PASS |
+
+### Registro de correcciones (acumulado)
+| ID | Hallazgo | Cambio | Verificación |
+|---|---|---|---|
+| C‑1 | H‑24 | anonimizar los eventos del libro del usuario antes de `user.delete` (`admin-users`, `admin-deep-delete`) | SQL + HTTP 21/21 |
+| C‑2 | H‑32 | `MarketingCampaignEngine`: re‑registro idempotente del tick al volver `ready` la conexión Redis (ioredis dedicado) | Reinicio real de Redis; `test:marketing-campaign-engine` PASS |
+| C‑3 | H‑35 | `CampaignRunnerService.dispatchDue`: identificador de trabajo `attempts-resendCount-nextAttemptAt`; contrato `enqueueRecipient(id, attempt: number|string)`; prueba del motor actualizada | `s4-lifecycle` 18/18, `s4-budget`, `test:marketing-campaign-engine` PASS |
+| C‑4 | H‑31 | login MARKETING: `window.location.assign` en lugar de `router.push`+`refresh` | pendiente de verificación en navegador |

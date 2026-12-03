@@ -77,3 +77,12 @@ export const mp = {
     return null;
   },
 };
+
+// ---- Control del supervisor de la API (docker/m8/api-supervisor.cjs): restart [KEY=VAL ...] | stop
+import fsx from 'node:fs';
+export async function superviseApi(cmd, ctrl = new URL('../.api-control', import.meta.url), waitHealth = 'http://127.0.0.1:3101/health') {
+  fsx.writeFileSync(ctrl, cmd);
+  await sleep(2500);
+  for (let i = 0; i < 40; i++) { try { const r = await fetch(waitHealth); if (r.ok) return true; } catch { /* aún no */ } await sleep(750); }
+  return false;
+}

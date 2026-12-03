@@ -11,7 +11,7 @@ export function seedConsentedExternals(tag, specs, { tenant = T, batch = 500 } =
   const textId = latestTextId(tenant);
   if (!textId) throw new Error('No hay versión de texto de consentimiento (publicar una antes)');
   const rows = [];
-  for (const { prefix, n } of specs) for (let i = 0; i < n; i++) rows.push({ k: `${prefix}${tag}-${i}`, email: `${prefix}${tag}-${i}@m8-test.invalid` });
+  for (const { prefix, n } of specs) for (let i = 0; i < n; i++) rows.push({ k: `${prefix}${tag}-${i}`, email: `${prefix}${tag}-${i}@m8-test.invalid`.toLowerCase() });
   let created = 0;
   for (let b = 0; b < rows.length; b += batch) {
     const part = rows.slice(b, b + batch);

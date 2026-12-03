@@ -62,8 +62,9 @@ function MarketingLoginForm() {
         setError('No se pudo iniciar la sesión. Intentá nuevamente.');
         return;
       }
-      router.push(resolvePostLoginHref({ callbackUrl, email: session?.user?.email ?? null, role }));
-      router.refresh();
+      // M8 (H-31): `router.push` + `router.refresh()` right after `signIn(redirect:false)` left the staff on this page (the client navigation never
+      // committed; a manual push or a reload worked). A full navigation guarantees the new session cookie is read by the portal gate.
+      window.location.assign(resolvePostLoginHref({ callbackUrl, email: session?.user?.email ?? null, role }));
     } finally {
       setPending(false);
     }

@@ -1,0 +1,43 @@
+// M8-S3 residual — importación con evidencia, revisión por ADMIN y solicitudes de doble opt-in (M5.2 §D), con Mailpit.
+import { http, login, check, finish, q1, sql, lit, sleep, mp } from './lib.mjs';
+const tag = Date.now().toString(36);
+const sA = (await login('m8.crm', 'M8-Staff-Passw0rd!')).token;
+const adminA = (await login('admin.a@m8-test.invalid')).token;
+const adminB = (await login('admin.b@m8-test.invalid')).token;
+await mp.clear();
+const csv = ['email,nombre', ...Array.from({ length: 4 }, (_, i) => `ev${i}.${tag}@m8-test.invalid,Evid ${i}`)].join('\n');
+const form = (opts) => { const f = new FormData(); f.append('file', new Blob([csv], { type: 'text/csv' }), 'evidencia.csv'); f.append('options', JSON.stringify(opts)); return f; };
+const opts = { mapping: { email: 0, firstName: 1 }, provenance: { declaredSource: 'EVENT_REGISTRATION', captureBasis: 'PRIOR_REQUEST_EVIDENCED', evidenceKind: 'EVENT_REGISTRATION_RECORD', evidenceRef: `EVT-${tag.toUpperCase()}`, evidenceDate: '2026-11-20' } };
+const noEv = await http('POST', '/marketing/contact-imports/validate', { token: sA, form: form({ ...opts, provenance: { declaredSource: 'EVENT_REGISTRATION', captureBasis: 'PRIOR_REQUEST_EVIDENCED' } }) });
+check('EVI-1', 'base «solicitud previa con evidencia» sin la referencia estructurada ⇒ rechazada', noEv.status >= 400, `status ${noEv.status} ${noEv.json?.code ?? ''}`);
+const cf = await http('POST', '/marketing/contact-imports/confirm', { token: sA, form: form(opts) });
+check('EVI-2', 'la importación con evidencia se confirma y queda con revisión PENDIENTE', cf.status < 300, `status ${cf.status} ${JSON.stringify(cf.json).slice(0, 140)}`);
+const importId = q1(`SELECT id FROM "ContactImport" WHERE "tenantId"='tenant-demo' ORDER BY "startedAt" DESC LIMIT 1`);
+const rv0 = q1(`SELECT "evidenceReviewStatus"::text FROM "ContactImport" WHERE id=${lit(importId)}`);
+check('EVI-3', 'estado de revisión de evidencia = PENDING', rv0 === 'PENDING', rv0);
+const early = await http('POST', '/marketing/confirmation-requests', { token: sA, body: { importId } });
+check('EVI-4', 'sin evidencia aprobada no se pueden pedir confirmaciones', early.status >= 400 && cnt0() === 0, `status ${early.status} ${early.json?.code ?? ''}`);
+function cnt0() { return Number(q1(`SELECT count(*) FROM "ContactConfirmationRequest" WHERE "importId"=${lit(importId)}`)); }
+const mk = await http('POST', `/marketing/contact-imports/${importId}/review`, { token: sA, body: { decision: 'APPROVED' } });
+check('EVI-5', 'MARKETING no aprueba la evidencia (403)', mk.status === 403, `status ${mk.status}`);
+const other = await http('POST', `/marketing/contact-imports/${importId}/review`, { token: adminB, body: { decision: 'APPROVED' } });
+check('EVI-6', 'ADMIN de otro tenant ⇒ 404', other.status === 404, `status ${other.status}`);
+const ap = await http('POST', `/marketing/contact-imports/${importId}/review`, { token: adminA, body: { decision: 'APPROVED' } });
+check('EVI-7', 'ADMIN aprueba la evidencia ⇒ 2xx; aprobar no escribe el libro', ap.status < 300 && Number(q1(`SELECT count(*) FROM "CommercialConsentEvent" e JOIN "ContactIdentity" i ON i.id=e."identityId" WHERE i."valueNormalized" LIKE ${lit('ev%.' + tag + '@%')}`)) === 0, `status ${ap.status}`);
+const ap2 = await http('POST', `/marketing/contact-imports/${importId}/review`, { token: adminA, body: { decision: 'REJECTED', reasonCode: 'OTHER' } });
+check('EVI-8', 'la revisión es de una sola vía (no se puede rechazar tras aprobar)', ap2.status >= 400, `status ${ap2.status}`);
+const since = Date.now() - 1000;
+const rq = await http('POST', '/marketing/confirmation-requests', { token: sA, body: { importId } });
+check('EVI-9', 'con evidencia aprobada, MARKETING pide las confirmaciones (4 contactos)', rq.status < 300 && (rq.json?.requested ?? 0) === 4, `status ${rq.status} ${JSON.stringify(rq.json).slice(0, 160)}`);
+let got = 0; for (let i = 0; i < 20 && got < 4; i++) { await sleep(1500); got = (await mp.list()).filter((m) => m.To.some((t) => new RegExp(`^ev\\d\\.${tag}@`).test(t.Address)) && Date.parse(m.Created) >= since).length; }
+check('EVI-10', 'llega un correo de confirmación por solicitud (4), sin publicidad', got === 4, `correos ${got}`);
+const sm = await http('GET', `/marketing/confirmation-requests/summary?importId=${importId}`, { token: sA });
+check('EVI-11', 'el resumen refleja 4 pendientes', sm.status === 200 && (sm.json?.pending === 4), JSON.stringify(sm.json).slice(0, 160));
+const again = await http('POST', '/marketing/confirmation-requests', { token: sA, body: { importId } });
+check('EVI-12', 'repetir la petición no duplica solicitudes ni correos (saltos por «pendiente»)', cnt0() === 4 && again.status < 500, `solicitudes ${cnt0()} status ${again.status}`);
+const grants = Number(q1(`SELECT count(*) FROM "CommercialConsentEvent" e JOIN "ContactIdentity" i ON i.id=e."identityId" WHERE e.action::text='GRANTED' AND i."valueNormalized" LIKE ${lit('ev%.' + tag + '@%')}`));
+check('EVI-13', 'pedir la confirmación NO otorga consentimiento (0 GRANTED hasta que el titular confirma)', grants === 0, `GRANTED ${grants}`);
+const h = Number(q1(`SELECT count(*) FROM "ContactConfirmationRequest" r WHERE r.status::text='CONFIRMED' AND NOT EXISTS (SELECT 1 FROM "CommercialConsentEvent" e WHERE e."sourceEntityId"=r.id AND e.action::text='GRANTED')`));
+check('EVI-14', 'integridad M5.2‑H: 0 solicitudes CONFIRMED sin GRANTED asociado', h === 0, `${h}`);
+void sql;
+process.exitCode = finish('S3-evidence', process.env.M8_OUT) ? 1 : 0;

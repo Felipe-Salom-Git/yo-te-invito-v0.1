@@ -11,7 +11,7 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '../..');
 const LOG = process.argv[2];
 const args = Object.fromEntries(process.argv.slice(3).map((a) => a.split('=')));
-const CTRL = path.join(__dirname, '.api-control');
+const CTRL = path.join(__dirname, args.ctrl || '.api-control');
 const DB = args.db || 'yti_m8_test_upgrade';
 let child = null; let extra = {};
 
@@ -27,6 +27,7 @@ function start() {
   const env = { ...process.env, ...envFile(path.join(__dirname, 'm8.env')) };
   env.DATABASE_URL = `postgresql://yti_m8_test:m8-test-only-not-a-secret@127.0.0.1:55432/${DB}?schema=public`;
   if (args.mail === '1') Object.assign(env, envFile(path.join(__dirname, 'm8-mail.env')));
+  if (args.port) env.PORT = args.port;
   Object.assign(env, extra);
   // guardia: mismo contrato que m8-guard.sh (aborta si algún destino no es de M8)
   try { execFileSync('bash', [path.join(__dirname, 'm8-guard.sh')], { env, stdio: 'pipe' }); } catch (e) { console.error('GUARDIA FALLÓ:', String(e.stdout || e.message).slice(0, 200)); process.exit(2); }

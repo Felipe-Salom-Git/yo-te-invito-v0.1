@@ -375,7 +375,7 @@ async function main() {
     const { f } = await scheduled({ bob: true });
     await f.runner.tick(new Date(Date.now() + 1000));
     const ids = f.queue.jobs.map((j) => `${j.recipientId}-${j.attempt}`);
-    assert(ids.length === 2 && new Set(ids).size === 2 && f.queue.jobs.every((j) => j.attempt === 0), 'queued jobs are identified by recipient and attempt number (the engine builds the BullMQ jobId from them)');
+    assert(ids.length === 2 && new Set(ids).size === 2 && f.queue.jobs.every((j) => /^0-0-[0-9]+$/.test(String(j.attempt))), 'queued jobs are identified by recipient and work slot (attempts-resendCount-nextAttemptAt: a resend or a budget deferral is a NEW slot, M8 H-35) (the engine builds the BullMQ jobId from them)');
     const eng = readFileSync(join(__dirname, '..', 'src', 'modules', 'marketing-campaigns', 'marketing-campaign-engine.service.ts'), 'utf8');
     assert(/jobId: `rcp-\$\{recipientId\}-\$\{attempt\}`/.test(eng) && /attempts: 1/.test(eng) && /jobId: 'marketing-campaign-tick'/.test(eng), 'BullMQ: deterministic job ids, no automatic BullMQ retries, a single fixed tick job (static check; Redis NOT executed)');
   }

@@ -1,0 +1,21 @@
+// M8-S3 residual — M2-B2: 20 capturas paralelas del mismo email; misma clave con payload distinto; aislamiento.
+import { http, login, check, finish, q1, lit } from './lib.mjs';
+const tag = Date.now().toString(36);
+const sA = (await login('m8.crm', 'M8-Staff-Passw0rd!')).token;
+const email = `conc.${tag}@m8-test.invalid`;
+const body = (k) => ({ submissionKey: `m8-conc-${tag}-${k}-${'z'.repeat(16)}`.slice(0, 40), email, firstName: 'Conc', declaredSource: 'IN_PERSON' });
+const res = await Promise.all(Array.from({ length: 20 }, (_, i) => http('POST', '/marketing/external-contacts', { token: sA, body: body(i) })));
+const ok = res.filter((r) => r.status < 300).length;
+const ids = new Set(res.map((r) => r.json?.contactId).filter(Boolean));
+const cnt = (t, w) => Number(q1(`SELECT count(*) FROM "${t}" WHERE ${w}`));
+check('CONC-1', '20 capturas paralelas del mismo email ⇒ un solo contacto', ids.size === 1, `respuestas OK ${ok}/20, contactos distintos ${ids.size}, estados ${[...new Set(res.map((r) => r.status))].join(',')}`);
+check('CONC-2', 'una sola identidad de email activa', cnt('ContactIdentity', `"tenantId"='tenant-demo' AND "valueNormalized"=${lit(email)} AND "retiredAt" IS NULL`) === 1);
+const cid = [...ids][0];
+const inter = cnt('ContactInteraction', `"contactId"=${lit(cid)}`);
+check('CONC-3', 'cada captura distinta deja su interacción (20) y exactamente un creador (CREATED)', inter === 20 && cnt('ContactInteraction', `"contactId"=${lit(cid)} AND outcome='CONTACT_CREATED'`) === 1, `interacciones ${inter}`);
+const same = await Promise.all(Array.from({ length: 10 }, () => http('POST', '/marketing/external-contacts', { token: sA, body: body('same') })));
+check('CONC-4', 'misma clave en paralelo ⇒ una escritura y réplicas', cnt('ContactInteraction', `"contactId"=${lit(cid)}`) === 21 && same.every((r) => r.status < 300), `interacciones ${cnt('ContactInteraction', `"contactId"=${lit(cid)}`)}`);
+const diff = await Promise.all([1, 2, 3, 4].map((i) => http('POST', '/marketing/external-contacts', { token: sA, body: { ...body('conflict'), email: `conf${i}.${tag}@m8-test.invalid` } })));
+const winners = diff.filter((r) => r.status < 300 && r.json?.replayed === false).length;
+check('CONC-5', 'misma clave con payloads distintos ⇒ un ganador y el resto en conflicto', winners === 1 && diff.filter((r) => r.status >= 400).length === 3, diff.map((r) => r.status).join(','));
+process.exitCode = finish('S3-concurrency', process.env.M8_OUT) ? 1 : 0;

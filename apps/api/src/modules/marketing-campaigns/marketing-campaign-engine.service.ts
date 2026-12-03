@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Redis } from 'ioredis';
 import { Queue, Worker } from 'bullmq';
 import { CampaignConfigService } from './campaign-config';
 import { CampaignDispatcherService } from './campaign-dispatcher.service';
@@ -7,7 +8,6 @@ import { CampaignRunnerService, type CampaignJobQueue } from './campaign-runner.
 const SEND_QUEUE = 'marketing-campaign-send';
 const TICK_QUEUE = 'marketing-campaign-tick';
 const TICK_EVERY_MS = 15_000;
-const TICK_REREGISTER_MS = 30_000;
 
 /**
  * M5-S5 (D-MKT-47) — BullMQ wiring of the campaign engine. It adds NO decision of its own: the worker only calls the dispatcher
@@ -23,7 +23,7 @@ export class MarketingCampaignEngine implements CampaignJobQueue, OnModuleInit, 
   private sendQueue: Queue | null = null;
   private tickQueue: Queue | null = null;
   private workers: Worker[] = [];
-  private tickGuard: NodeJS.Timeout | null = null;
+  private redisWatch: Redis | null = null;
 
   constructor(
     private readonly cfg: CampaignConfigService,
@@ -52,10 +52,11 @@ export class MarketingCampaignEngine implements CampaignJobQueue, OnModuleInit, 
     );
     for (const w of this.workers) w.on('error', () => this.logger.warn('campaign engine worker error'));
     await this.registerTick();
-    // M8 (H-32): the schedule lives in Redis. If Redis loses its state (restart without persistence, FLUSH) the repeatable job disappears and
-    // scheduled campaigns would wait forever. Registering it again is idempotent (fixed job id), so it is re-asserted periodically.
-    this.tickGuard = setInterval(() => void this.registerTick(), TICK_REREGISTER_MS);
-    this.tickGuard.unref();
+    // M8 (H-32): the schedule lives in Redis. If Redis restarts WITHOUT its data the repeatable job disappears and scheduled campaigns would wait
+    // forever. Event-driven (no timers): every time the connection becomes ready again the registration is asserted; it is idempotent (fixed job id).
+    this.redisWatch = new Redis(url, { maxRetriesPerRequest: null });
+    this.redisWatch.on('ready', () => void this.registerTick());
+    this.redisWatch.on('error', () => undefined);
   }
 
   /** A repeatable job with a fixed id: several instances (and repeated calls) register the same one (BullMQ keeps a single schedule). */
@@ -67,14 +68,14 @@ export class MarketingCampaignEngine implements CampaignJobQueue, OnModuleInit, 
     }
   }
 
-  async enqueueRecipient(recipientId: string, attempt: number): Promise<void> {
+  async enqueueRecipient(recipientId: string, attempt: number | string): Promise<void> {
     if (!this.sendQueue) return;
     // Same attempt ⇒ same id ⇒ BullMQ ignores the duplicate. A new attempt number is a new job.
     await this.sendQueue.add('send', { recipientId }, { jobId: `rcp-${recipientId}-${attempt}`, attempts: 1, removeOnComplete: 1000, removeOnFail: 1000 });
   }
 
   async onModuleDestroy(): Promise<void> {
-    if (this.tickGuard) clearInterval(this.tickGuard);
+    this.redisWatch?.disconnect();
     await Promise.all(this.workers.map((w) => w.close()));
     await this.sendQueue?.close();
     await this.tickQueue?.close();
