@@ -1,0 +1,69 @@
+# M8 — entorno LOCAL DESECHABLE de auditoría (solo pruebas; datos y credenciales ficticios).
+# Aislado del Compose de desarrollo (`docker-compose.yml`, contenedor yo-te-invito-postgres, puerto 5433):
+# proyecto, red, volúmenes, contenedores y puertos propios. Solo escucha en 127.0.0.1.
+# Uso: docker compose -f docker/m8/docker-compose.m8.yml -p yti-m8 up -d
+name: yti-m8
+
+services:
+  postgres:
+    image: postgres:16-alpine # 16.13 (producción: PostgreSQL 16+, runbook DonWeb §8.5)
+    container_name: yti-m8-postgres
+    environment:
+      POSTGRES_USER: yti_m8_test
+      POSTGRES_PASSWORD: m8-test-only-not-a-secret
+      POSTGRES_DB: yti_m8_scratch_test
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - yti-m8-pgdata:/var/lib/postgresql/data
+    networks: [yti-m8-net]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U yti_m8_test -d yti_m8_scratch_test"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7.4-alpine # producción: Redis 7+ con requirepass
+    container_name: yti-m8-redis
+    user: "999:1000" # sin root: cap_drop ALL impide el cambio de usuario del entrypoint
+    tmpfs: ["/data"]
+    command: ["redis-server", "--requirepass", "m8-test-only-not-a-secret", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:56379:6379"
+    networks: [yti-m8-net]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a m8-test-only-not-a-secret ping | grep PONG"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Capturador SMTP local: no retransmite (sin relé configurado), sin cuenta real.
+  mailpit:
+    image: axllent/mailpit:v1.27.0
+    container_name: yti-m8-mailpit
+    ports:
+      - "127.0.0.1:51025:1025"
+      - "127.0.0.1:58025:8025"
+    networks: [yti-m8-net]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    environment:
+      MP_MAX_MESSAGES: "5000"
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+
+networks:
+  yti-m8-net:
+    name: yti-m8-net
+    driver: bridge
+
+volumes:
+  yti-m8-pgdata:
+    name: yti-m8-pgdata
