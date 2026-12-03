@@ -87,7 +87,8 @@ export class CampaignsAnalyticsService {
       this.prisma.marketingCampaignRecipient.groupBy({ by: ['campaignId', 'status'], where, _count: { _all: true } }),
       this.prisma.marketingCampaignRecipient.count({ where: { ...where, unsubscribedAt: { not: null } } }),
       this.prisma.marketingCampaignRecipient.aggregate({ where: { ...where, attempts: { gt: 1 } }, _sum: { attempts: true }, _count: { _all: true } }),
-      this.prisma.marketingCampaignRecipient.findMany({ where, distinct: ['contactId'], select: { contactId: true }, take: UNIQUE_CONTACTS_LIMIT + 1 }),
+      // Distinct contacts by a database GROUP BY (not `distinct`, which Prisma may resolve in memory); capped, never partial.
+      this.prisma.marketingCampaignRecipient.groupBy({ by: ['contactId'], where, orderBy: { contactId: 'asc' }, take: UNIQUE_CONTACTS_LIMIT + 1 }),
     ]);
     const n = (s: string) => byStatus.find((g) => g.status === s)?._count._all ?? 0;
     const perCampaign = new Map<string, { recipients: number; smtpAccepted: number }>();
