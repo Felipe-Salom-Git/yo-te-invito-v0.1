@@ -1725,6 +1725,9 @@ export class ApiRepository implements Repositories {
       stats: async () => this.client.get('/marketing/contacts/stats'),
       captationStats: async (query) => this.client.get('/marketing/contacts/captation-stats', query),
     },
+    analytics: {
+      read: async (category, query) => this.client.get(`/marketing/analytics/${category}`, query),
+    },
     segments: {
       list: async () => this.client.get('/marketing/segments'),
       create: async (body) => this.client.post('/marketing/segments', body),

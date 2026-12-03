@@ -8,6 +8,7 @@ import { sourceLabel } from '@/lib/marketing/contactsView';
 import { MARKETING_NAV_GROUPS, MARKETING_SOON_LABEL } from '@/lib/marketing/marketingNavConfig';
 import { calendarDaysBefore, indicatorText } from '@/lib/marketing/segmentsView';
 import { useMarketingStats } from '@/lib/query/marketing';
+import { AnalyticsSummary } from './analytics/AnalyticsSummary';
 import { CaptationIndicators } from './CaptationIndicators';
 import { marketingDisplayName, useMarketingIdentity } from './MarketingIdentityContext';
 
@@ -50,10 +51,12 @@ export function MarketingDashboard() {
       <header>
         <SectionTitle>Hola, {marketingDisplayName(identity)}</SectionTitle>
         <p className="mt-1 max-w-2xl text-sm text-text-muted">
-          Indicadores reales de la base de contactos de Yo Te Invito. Todavía no hay métricas de campañas: se incorporarán con el envío de
-          comunicaciones.
+          Indicadores reales de la base de contactos de Yo Te Invito. El detalle por categoría, período y comparación está en{' '}
+          <Link href="/marketing/metricas" className="underline">Métricas</Link>.
         </p>
       </header>
+
+      <AnalyticsSummary />
 
       {stats.isError ? (
         <QueryError message={getErrorMessage(stats.error)} onRetry={() => stats.refetch()} />

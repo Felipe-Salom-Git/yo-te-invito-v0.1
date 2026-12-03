@@ -3721,10 +3721,19 @@ export interface MarketingCaptationRepo {
   confirmationSummary(importId: string): Promise<import('@yo-te-invito/shared').ConfirmationSummaryView>;
 }
 
+/** M7 — READ-ONLY Marketing analytics (D-MKT-81): aggregates per category and period; the tenant is derived by the server. */
+export interface MarketingAnalyticsRepo {
+  read(
+    category: import('@yo-te-invito/shared').AnalyticsCategory,
+    query: import('@yo-te-invito/shared').AnalyticsQuery,
+  ): Promise<import('@yo-te-invito/shared').AnalyticsEnvelope<import('@yo-te-invito/shared').AnalyticsData>>;
+}
+
 export interface MarketingRepo {
   me(): Promise<import('@yo-te-invito/shared').MarketingMeResponse>;
   captation: MarketingCaptationRepo;
   contacts: MarketingContactsRepo;
+  analytics: MarketingAnalyticsRepo;
   segments: MarketingSegmentsRepo;
   campaigns: MarketingCampaignsRepo;
   templates: MarketingTemplatesRepo;

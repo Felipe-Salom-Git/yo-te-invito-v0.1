@@ -2,7 +2,7 @@
  * M1-S4 — Navigation of the internal Marketing portal.
  * Navegación del portal interno de Marketing.
  *
- * The dashboard, (M4) the contacts base, segments and recipients lists and (M5.1) the Email campaigns, templates, results and calendar are
+ * The dashboard, (M4) the contacts base, segments and recipients lists, (M5.1) the Email campaigns, templates, results and calendar and (M7) the metrics are
  * available. Every other section is «Próximamente»: it has NO `href`, so it can never be navigated to, and no placeholder data or metrics
  * exist for it (WhatsApp: M6).
  * Solo el dashboard está disponible; el resto es «Próximamente», sin `href` ni datos inventados.
@@ -34,6 +34,7 @@ export const MARKETING_TEMPLATES_HREF = '/marketing/plantillas';
 export const MARKETING_RESULTS_HREF = '/marketing/resultados';
 export const MARKETING_SENDERS_HREF = '/marketing/remitentes';
 export const MARKETING_CALENDAR_HREF = '/marketing/calendario';
+export const MARKETING_METRICS_HREF = '/marketing/metricas';
 export const MARKETING_LOGIN_HREF = '/marketing/login';
 export const MARKETING_LOGOUT_HREF = '/marketing/logout';
 export const MARKETING_SOON_LABEL = 'Próximamente';
@@ -75,7 +76,7 @@ export const MARKETING_NAV_GROUPS: MarketingNavGroup[] = [
     id: 'analytics',
     label: 'Análisis',
     items: [
-      { id: 'metrics', label: 'Métricas', soon: true },
+      { id: 'metrics', label: 'Métricas', href: MARKETING_METRICS_HREF, soon: false },
       { id: 'history', label: 'Historial de comunicaciones', soon: true },
     ],
   },

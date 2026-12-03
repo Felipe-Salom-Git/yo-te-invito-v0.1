@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CreateSegmentBody, UpdateSegmentBody } from '@yo-te-invito/shared';
+import type { AnalyticsCategory, AnalyticsQuery, CreateSegmentBody, UpdateSegmentBody } from '@yo-te-invito/shared';
 import { useRepositories } from '@/repositories/context';
 import { marketingKeys } from '@/lib/query/keys';
 
@@ -151,4 +151,22 @@ export function useSegmentMutations(userId: string) {
     }),
     remove: useMutation({ mutationFn: (id: string) => repos.marketing.segments.remove(id), onSuccess: refresh }),
   };
+}
+
+/**
+ * M7 — Analytics of one category and period (read-only aggregates). Keyed by user, category and period; no retries (the limiter is
+ * server side) and no refetch on focus; the previous data is kept while a new period loads so the page does not flash empty.
+ */
+export function useMarketingAnalytics(userId: string, category: AnalyticsCategory, query: AnalyticsQuery, enabled = true) {
+  const repos = useRepositories();
+  const queryKey = JSON.stringify(Object.entries(query).filter(([, v]) => v !== undefined).sort(([a], [b]) => a.localeCompare(b)));
+  return useQuery({
+    queryKey: marketingKeys.analytics(userId, category, queryKey),
+    queryFn: () => repos.marketing.analytics.read(category, query),
+    enabled,
+    placeholderData: keepPreviousData,
+    retry: false,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  });
 }

@@ -104,7 +104,7 @@ function testNavigation() {
   assert(new Set(items.map((i) => i.id)).size === items.length, 'navigation ids are unique');
   const available = items.filter((i) => !i.soon);
   assert(
-    available.length === 11 &&
+    available.length === 12 &&
       available[0].id === 'dashboard' && available[0].href === '/marketing' &&
       available[1].id === 'contacts-base' && available[1].href === '/marketing/contactos' &&
       available[2].id === 'new-contact' && available[2].href === '/marketing/nuevo-contacto' &&
@@ -116,8 +116,9 @@ function testNavigation() {
       available[8].id === 'results' && available[8].href === '/marketing/resultados' &&
       available[9].id === 'senders' && available[9].href === '/marketing/remitentes' &&
       available[10].id === 'calendar' && available[10].href === '/marketing/calendario' &&
-      items.filter((i) => i.soon).map((i) => i.id).join(',') === 'campaigns-whatsapp,metrics,history',
-    'available: dashboard, M4 sections, M5.2 captation (new contact, imports) and the M5.1 campaigns, templates, results, senders and calendar; WhatsApp, metrics and history stay «Próximamente»',
+      available[11].id === 'metrics' && available[11].href === '/marketing/metricas' &&
+      items.filter((i) => i.soon).map((i) => i.id).join(',') === 'campaigns-whatsapp,history',
+    'available: dashboard, M4 sections, M5.2 captation (new contact, imports) and the M5.1 campaigns, templates, results, senders and calendar, and (M7) the metrics; WhatsApp and history stay «Próximamente»',
   );
   assert(isMarketingNavItemActive('/marketing/contactos/abc', available[1]) && !isMarketingNavItemActive('/marketing/contactos', available[0]), 'the contact detail keeps its section active; the dashboard only matches exactly');
   assert(items.filter((i) => i.soon).every((i) => i.href === undefined), '«Próximamente» sections have no href (cannot be opened)');
