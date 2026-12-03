@@ -252,6 +252,7 @@ export class AdminDeepDeleteService {
           deletedNow,
         );
       } else {
+        await this.adminUsers.anonymizeConsentLedgerForUserDelete(tx, tenantId, userId);
         await tx.user.delete({ where: { id: userId } });
       }
     });

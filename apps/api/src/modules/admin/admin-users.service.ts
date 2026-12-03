@@ -434,6 +434,23 @@ export class AdminUsersService {
     await this.cleanupAuxiliaryUserData(tx, tenantId, userId);
   }
 
+  /**
+   * M8 (H-24): antes de borrar físicamente un User, anonimiza SUS eventos del libro de consentimientos en un único UPDATE
+   * (anonymizedAt + userId/actorUserId a NULL a la vez, única modificación que permite el trigger append-only).
+   * Sin esto, el `ON DELETE SET NULL` anula `userId` antes que `actorUserId` y viola `actor_rules_check`
+   * en los GRANTED con prueba ACCOUNT_SESSION (userId = actorUserId), haciendo fallar el borrado.
+   */
+  async anonymizeConsentLedgerForUserDelete(
+    tx: Parameters<Parameters<PrismaService['$transaction']>[0]>[0],
+    tenantId: string,
+    userId: string,
+  ) {
+    await tx.commercialConsentEvent.updateMany({
+      where: { tenantId, anonymizedAt: null, OR: [{ userId }, { actorUserId: userId }] },
+      data: { anonymizedAt: new Date(), userId: null, actorUserId: null },
+    });
+  }
+
   private async cleanupAuxiliaryUserData(
     tx: Parameters<Parameters<PrismaService['$transaction']>[0]>[0],
     tenantId: string,
@@ -509,6 +526,7 @@ export class AdminUsersService {
 
     await this.prisma.$transaction(async (tx) => {
       await this.cleanupAuxiliaryUserData(tx, tenantId, userId);
+      await this.anonymizeConsentLedgerForUserDelete(tx, tenantId, userId);
       await tx.user.delete({ where: { id: userId } });
     });
 

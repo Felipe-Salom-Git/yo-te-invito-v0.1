@@ -10,36 +10,36 @@ Entorno: Docker local aislado `docker/m8/` (PostgreSQL 16.13, Redis 7.4.12, Mail
 ## A. Migraciones, estructura e integridad (S2)
 | ID | Caso | Origen | Slice | Estado |
 |---|---|---|---|---|
-| M8-MIG-1 | Base nueva: `migrate deploy` de las 124 migraciones sin error; `migrate status` al día; segunda ejecución sin reaplicar | M1‑A, M2‑A1, M2.1‑A1, M3‑A1, M4‑A1, M5‑A1, M5.2‑A | S2 | NO EJECUTADO |
-| M8-MIG-2 | Diff schema esperado vs resultante (sin deriva) | M1‑1, M5.2‑A | S2 | NO EJECUTADO |
-| M8-MIG-3 | Base de referencia (116 migraciones, `5c854f9`) con datos ficticios sembrados con el schema anterior; inventario, huellas y backup previos | prompt §8–9 | S2 | NO EJECUTADO |
-| M8-MIG-4 | Aplicar las 8 migraciones en orden: tiempos, bloqueos, advertencias; `ALTER TYPE ADD VALUE` sin uso en la misma transacción | M1‑2, M5.2‑A | S2 | NO EJECUTADO |
-| M8-MIG-5 | Comparación posterior: conteos, ids, importes, pagos, liquidaciones, auditorías, sesiones, preferencias heredadas y huellas sin alteración no prevista (aditiva: M2‑A6, M2.1‑A8, M3‑A6, M4‑A6, M5‑A5) | M2…M5.2 | S2 | NO EJECUTADO |
-| M8-MIG-6 | Enums `Role=MARKETING`, `AuditAction` (M1/M3/M4/M5/M5.2), tablas e índices únicos esperados; sin único `(tenantId,type,valueNormalized)` en identidades | M1‑2, M2‑A2 | S2 | NO EJECUTADO |
-| M8-MIG-7 | Código anterior (`5c854f9`) sobre el schema nuevo: compatibilidad (no asumir que revertir código revierte la migración) | prompt §11 | S2 | NO EJECUTADO |
+| M8-MIG-1 | Base nueva: `migrate deploy` de las 124 migraciones sin error; `migrate status` al día; segunda ejecución sin reaplicar | M1‑A, M2‑A1, M2.1‑A1, M3‑A1, M4‑A1, M5‑A1, M5.2‑A | S2 | PASS |
+| M8-MIG-2 | Diff schema esperado vs resultante (sin deriva) | M1‑1, M5.2‑A | S2 | PASS (deriva preexistente H-25) |
+| M8-MIG-3 | Base de referencia (116 migraciones, `5c854f9`) con datos ficticios sembrados con el schema anterior; inventario, huellas y backup previos | prompt §8–9 | S2 | PASS |
+| M8-MIG-4 | Aplicar las 8 migraciones en orden: tiempos, bloqueos, advertencias; `ALTER TYPE ADD VALUE` sin uso en la misma transacción | M1‑2, M5.2‑A | S2 | PASS |
+| M8-MIG-5 | Comparación posterior: conteos, ids, importes, pagos, liquidaciones, auditorías, sesiones, preferencias heredadas y huellas sin alteración no prevista (aditiva: M2‑A6, M2.1‑A8, M3‑A6, M4‑A6, M5‑A5) | M2…M5.2 | S2 | PASS |
+| M8-MIG-6 | Enums `Role=MARKETING`, `AuditAction` (M1/M3/M4/M5/M5.2), tablas e índices únicos esperados; sin único `(tenantId,type,valueNormalized)` en identidades | M1‑2, M2‑A2 | S2 | PASS |
+| M8-MIG-7 | Código anterior (`5c854f9`) sobre el schema nuevo: compatibilidad (no asumir que revertir código revierte la migración) | prompt §11 | S2 | PARCIAL (cliente anterior 86/86; arranque de la app anterior NO EJECUTADO) |
 | M8-MIG-8 | Usuarios anteriores al onboarding y contactos sin registro centralizado funcionan sin backfill | M3‑D1, prompt §11 | S2/S3 | NO EJECUTADO |
 
 ## B. CHECK, triggers y FK por SQL directo (S2)
 | ID | Caso | Origen | Slice | Estado |
 |---|---|---|---|---|
-| M8-DB-1 | `Contact`/`ContactIdentity`/`ContactInteraction`: CHECK inválidos fallan y válidos pasan (teléfono compartido, mismo email en dos tenants) | M2‑A3 | S2 | NO EJECUTADO |
-| M8-DB-2 | FK compuestas por tenant/contacto/identidad y `Restrict`; `MATCH SIMPLE` con `textVersionId` nulo | M2‑A4, M2.1‑A4 | S2 | NO EJECUTADO |
-| M8-DB-3 | Borrado de `User` con vínculos (`admin-deep-delete`): referencias a NULL sin violar CHECK; eventos del libro intactos | M2‑A5, M2.1‑A7, M3‑A4 | S2 | NO EJECUTADO |
-| M8-DB-4 | Libro: CHECK (`actor_rules`, GRANTED/prueba/actor, canal/identidad, hash, `streamSeq`), triggers de inserción y append‑only (única excepción `anonymizedAt`/`userId`/`actorUserId`) | M2.1‑A3,A5,A6 | S2 | NO EJECUTADO |
-| M8-DB-5 | `ConsentTextVersion` inmutable (UPDATE/DELETE fallan); hash = `sha256(texto)` | M2.1‑A6, C6 | S2 | NO EJECUTADO |
+| M8-DB-1 | `Contact`/`ContactIdentity`/`ContactInteraction`: CHECK inválidos fallan y válidos pasan (teléfono compartido, mismo email en dos tenants) | M2‑A3 | S2 | PASS |
+| M8-DB-2 | FK compuestas por tenant/contacto/identidad y `Restrict`; `MATCH SIMPLE` con `textVersionId` nulo | M2‑A4, M2.1‑A4 | S2 | PASS |
+| M8-DB-3 | Borrado de `User` con vínculos (`admin-deep-delete`): referencias a NULL sin violar CHECK; eventos del libro intactos | M2‑A5, M2.1‑A7, M3‑A4 | S2 | PASS tras corrección H-24 (HTTP en S3) |
+| M8-DB-4 | Libro: CHECK (`actor_rules`, GRANTED/prueba/actor, canal/identidad, hash, `streamSeq`), triggers de inserción y append‑only (única excepción `anonymizedAt`/`userId`/`actorUserId`) | M2.1‑A3,A5,A6 | S2 | PASS |
+| M8-DB-5 | `ConsentTextVersion` inmutable (UPDATE/DELETE fallan); hash = `sha256(texto)` | M2.1‑A6, C6 | S2 | PASS |
 | M8-DB-6 | `PendingConsentIntent` y `GoogleOnboardingTicket`: CHECK, triggers, unicidad y CASCADE | M3‑A2…A5 | S2 | NO EJECUTADO |
-| M8-DB-7 | `MarketingSegment`: CHECK, unicidad del nombre activo, trigger de tenant, `SET NULL` al borrar creador | M4‑A2…A5 | S2 | NO EJECUTADO |
+| M8-DB-7 | `MarketingSegment`: CHECK, unicidad del nombre activo, trigger de tenant, `SET NULL` al borrar creador | M4‑A2…A5 | S2 | PASS |
 | M8-DB-8 | Campañas: CHECK, triggers de inmutabilidad (versiones, congelado, destinatarios), unicidades | M5‑A2…A4 | S2 | NO EJECUTADO |
 | M8-DB-9 | `ContactImport` y `ContactConfirmationRequest`: CHECK (`activeKey`, vigencia ≤ 48 h) y triggers (evidencia APPROVED, terminales, sin DELETE) | M5.2‑A | S2 | NO EJECUTADO |
-| M8-DB-10 | Evento `REVOKED` con `actorType=SUBJECT` sin usuario aceptado por CHECK y trigger (H‑12) | M5.3‑G | S2/S3 | NO EJECUTADO |
+| M8-DB-10 | Evento `REVOKED` con `actorType=SUBJECT` sin usuario aceptado por CHECK y trigger (H‑12) | M5.3‑G | S2/S3 | PASS (SQL; HTTP en S3) |
 | M8-DB-11 | Consultas de integridad C1–C7 (M2/M2.1/M3‑G/M5.2‑H) devuelven 0 filas tras toda la batería | M2‑C, M2.1‑C, M3‑G, M5.2‑H | S2→S5 | NO EJECUTADO |
 
 ## C. Respaldo y restauración (S2)
 | ID | Caso | Slice | Estado |
 |---|---|---|---|
-| M8-BKP-1 | `pg_dump` previo a las migraciones | S2 | NO EJECUTADO |
-| M8-BKP-2 | Restauración en base independiente; conteos, huellas, relaciones y arranque del código compatible | S2 | NO EJECUTADO |
-| M8-BKP-3 | Distinción rollback de código / restauración / corrección hacia adelante; riesgo de pérdida de escrituras posteriores y ventana de mantenimiento | S2/S5 | NO EJECUTADO |
+| M8-BKP-1 | `pg_dump` previo a las migraciones | S2 | PASS |
+| M8-BKP-2 | Restauración en base independiente; conteos, huellas, relaciones y arranque del código compatible | S2 | PASS |
+| M8-BKP-3 | Distinción rollback de código / restauración / corrección hacia adelante; riesgo de pérdida de escrituras posteriores y ventana de mantenimiento | S2/S5 | PASS |
 
 ## D. Arranque, autenticación, tenants y regresiones (S3)
 | ID | Caso | Origen | Slice | Estado |
