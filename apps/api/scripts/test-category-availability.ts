@@ -20,7 +20,8 @@ function assert(cond: boolean, msg: string) {
 }
 
 assert(isCategoryComingSoon('event'), 'event is comingSoon');
-assert(isCategoryComingSoon('gastro'), 'gastro is comingSoon');
+assert(isCategoryPubliclyAvailable('gastro'), 'gastro is public (lanzamiento)');
+assert(!isCategoryComingSoon('gastro'), 'gastro is not comingSoon');
 assert(isCategoryPubliclyAvailable('rental'), 'rental is public');
 assert(isCategoryPubliclyAvailable('excursion'), 'excursion is public');
 
@@ -31,9 +32,9 @@ const cases: Array<{
   label: string;
 }> = [
   { role: null, category: 'event', allow: false, label: 'anonymous + event → deny' },
-  { role: null, category: 'gastro', allow: false, label: 'anonymous + gastro → deny' },
+  { role: null, category: 'gastro', allow: true, label: 'anonymous + gastro → allow' },
   { role: Role.USER, category: 'event', allow: false, label: 'USER + event → deny' },
-  { role: Role.USER, category: 'gastro', allow: false, label: 'USER + gastro → deny' },
+  { role: Role.USER, category: 'gastro', allow: true, label: 'USER + gastro → allow' },
   {
     role: Role.PRODUCER_OWNER,
     category: 'event',
@@ -43,8 +44,8 @@ const cases: Array<{
   {
     role: Role.PRODUCER_OWNER,
     category: 'gastro',
-    allow: false,
-    label: 'PRODUCER_OWNER + gastro → deny',
+    allow: true,
+    label: 'PRODUCER_OWNER + gastro → allow',
   },
   {
     role: Role.PRODUCER_STAFF,
@@ -55,8 +56,8 @@ const cases: Array<{
   {
     role: Role.PRODUCER_STAFF,
     category: 'gastro',
-    allow: false,
-    label: 'PRODUCER_STAFF + gastro → deny',
+    allow: true,
+    label: 'PRODUCER_STAFF + gastro → allow',
   },
   {
     role: Role.GASTRO_OWNER,
@@ -88,8 +89,8 @@ const cases: Array<{
   {
     role: Role.REFERRER,
     category: 'gastro',
-    allow: false,
-    label: 'REFERRER + gastro → deny',
+    allow: true,
+    label: 'REFERRER + gastro → allow',
   },
 ];
 
@@ -101,22 +102,19 @@ assert(
   canPreviewComingSoonCategory('event', Role.PRODUCER_OWNER),
   'producer can preview event',
 );
+// gastro es pública: el preview por rol solo rige mientras una categoría es comingSoon.
 assert(
-  !canPreviewComingSoonCategory('gastro', Role.PRODUCER_OWNER),
-  'producer cannot preview gastro',
-);
-assert(
-  canPreviewComingSoonCategory('gastro', Role.GASTRO_OWNER),
-  'gastro owner can preview gastro',
+  !canPreviewComingSoonCategory('gastro', Role.GASTRO_OWNER),
+  'preview no aplica a una categoría pública',
 );
 assert(!canPreviewComingSoonCategory('event', Role.GASTRO_OWNER), 'gastro cannot preview event');
 
 const deniedAnon = getDeniedComingSoonCategories(null);
-assert(deniedAnon.includes('event') && deniedAnon.includes('gastro'), 'anon denied event+gastro');
+assert(deniedAnon.includes('event') && !deniedAnon.includes('gastro'), 'anon denied event, not gastro');
 
 const deniedProducer = getDeniedComingSoonCategories(Role.PRODUCER_OWNER);
 assert(!deniedProducer.includes('event'), 'producer not denied event');
-assert(deniedProducer.includes('gastro'), 'producer denied gastro');
+assert(!deniedProducer.includes('gastro'), 'producer not denied gastro');
 
 const deniedGastro = getDeniedComingSoonCategories(Role.GASTRO_OWNER);
 assert(deniedGastro.includes('event'), 'gastro denied event');

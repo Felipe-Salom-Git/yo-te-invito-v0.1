@@ -9,7 +9,7 @@ export type CategoryAvailabilityMode = 'public' | 'comingSoon';
 
 export const CATEGORY_PUBLIC_AVAILABILITY: Record<string, CategoryAvailabilityMode> = {
   event: 'comingSoon',
-  gastro: 'comingSoon',
+  gastro: 'public', // Lanzamiento público autorizado por el operador (2026-12). Revertir a 'comingSoon' para cerrarla.
   rental: 'public',
   excursion: 'public',
   hotel: 'comingSoon',

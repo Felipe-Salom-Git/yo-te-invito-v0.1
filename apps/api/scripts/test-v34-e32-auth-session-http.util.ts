@@ -311,7 +311,7 @@ async function main() {
       const gastroPreviewAfterDowngrade = await httpJson<{ data: unknown[] }>(
         urlA,
         'GET',
-        `/public/events?tenantId=${encodeURIComponent(world.tenantA)}&category=gastro`,
+        `/public/events?tenantId=${encodeURIComponent(world.tenantA)}&category=event`, // event sigue comingSoon (gastro ya es pública)
         { token: adminLogin.body.token },
       );
       const adminRefreshedAsUser = await httpJson<AuthRefreshResponse>(urlA, 'POST', '/auth/refresh', {

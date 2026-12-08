@@ -96,7 +96,14 @@ async function main() {
     }
 
     const anon = await get(railsPath);
-    check(anon.status === 200 && (anon.body.data ?? []).length === 0, 'anonymous: gastro is comingSoon → empty list (gate intact)');
+    const anonIds = (anon.body.data ?? []).map((e) => e.id);
+    check(
+      anon.status === 200 &&
+        visibleEvents.every((id) => anonIds.includes(id)) &&
+        anonIds.length === visibleEvents.length &&
+        hiddenEvents.every((id) => !anonIds.includes(id)),
+      'anonymous: gastro is public → the 5 ACTIVE locals, never DRAFT / PENDING / SUSPENDED',
+    );
 
     // Production symptom: same stale token, two endpoints, two outcomes.
     const staleRails = await get(railsPath, expired);
