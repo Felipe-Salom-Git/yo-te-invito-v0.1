@@ -229,3 +229,11 @@ M5 (campañas Email, backend) está **CERRADA EN DESARROLLO LOCAL — QA DE INTE
 | R-23 | **QA de integración de M7** (SQL real de los 6 endpoints, coincidencia con el CRM y los resultados de campañas, `EXPLAIN` de los conteos por fecha H-17/H-18, límites y Redis, permisos HTTP, navegador, 360 px, accesibilidad, comparación y zona horaria) | `audits/M7_QA_STAGING_CHECKLIST.md` |
 | R-25 | **M8 cerrada (2026-12-03):** pendientes para M9: **H-34** (baja permanente accesible tras un consentimiento posterior; bloquea el Dictamen B), **H-25** (comandos de solo lectura sobre producción y decisión sobre una migración aditiva), H-29/H-30/H-36, índice `(tenantId, occurredAt)` del libro (opcional) y los casos NO EJECUTADOS de la matriz (compra/pago DEMO, scanner PWA, XLSX, campaña de 5.000, accesibilidad) | `audits/M8_CIERRE.md`, `context/M9_HANDOFF.md` |
 | R-24 | **M8** (auditoría integral con Docker local, riesgos de migración e integridad) → M9 (producción) → M9.1 (QA operador/cliente), sin iniciar | `context/M8_HANDOFF.md` |
+
+## S. Mapa gastronómico — ajustes finales y lanzamiento de Gastronomía (2026-12-08)
+
+| # | Pendiente | Referencia |
+|---|---|---|
+| S-1 | **Infraestructura local:** la base de desarrollo (`yo-te-invito-postgres`, `:5433`) está **desincronizada** del repo (8 migraciones de Marketing sin aplicar y una migración registrada que ya no existe en `prisma/migrations`). No se tocó; las suites de integración corren en el entorno aislado M8 (`docker/m8`). Resolver por separado (sin reset sin autorización). | este informe |
+| S-2 | **QA manual:** F3 en escritorio con Google real (modo expandido, pantalla completa, modo normal), F2 sin sesión en producción, F1 (icono del botón) en móvil/escritorio, claro/oscuro. | `context/NEXT_CHAT_MAPA_UX_HANDOFF.md` §10 |
+| S-3 | Deploy de F2/F3 (build shared → API → web; sin migraciones) solo con autorización del operador sobre el SHA completo. | `PROJECT_INVARIANTS.md` S3–S4 |
