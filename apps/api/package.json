@@ -161,6 +161,7 @@
     "test:web-public-freshness": "tsx ../web/lib/query/publicFreshness.assert.ts",
     "test:web-e31-gastro-public-rails": "tsx --tsconfig ../web/tsconfig.json ../web/lib/categories/gastroPublicRails.assert.ts",
     "test:web-e32-auth-refresh": "tsx --tsconfig ../web/tsconfig.json ../web/lib/auth/authSessionRefresh.assert.ts && tsx --tsconfig ../scanner/tsconfig.json ../scanner/lib/auth/scannerAuthRefresh.assert.ts",
+    "test:web-register-consumer-step": "tsx ../web/lib/auth/registerConsumerStep.assert.ts",
     "test:web-pwa-install": "tsx ../web/lib/pwa/pwaInstall.assert.ts",
     "test:app-update": "tsx ../../packages/shared/src/app-update.assert.ts",
     "test:web-app-update-guards": "tsx ../web/lib/app-update/appUpdateGuards.assert.ts",
