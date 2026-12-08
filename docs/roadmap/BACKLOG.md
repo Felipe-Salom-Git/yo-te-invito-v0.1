@@ -60,6 +60,10 @@ Reglas de uso:
 | E5 | `ScannerAccountsService.getManagedGastroProfileIds` duplica lógica de ownership; `cleanup-content.ts` sin guard de allocations (solo dev) | CP §Etapas 4, 9 |
 | E6 | Rate limit del reenvío de verificación en memoria; rate limiting Nginx/Nest, health check extendido | CP §Hotfixes V3.2, §A |
 | E7 | Artefactos versionados retirados del índice en esta etapa (`apps/web/ts_*.txt`, `playwright-report/`, `test-results/`); confirmar que ya no se regeneran en rutas versionadas | Etapa 3 |
+| E10 | HOTFIX-01 implementado solo en local (M8): falta publicarlo y hacer QA manual del registro tradicional de consumidores en staging/producción (autorización del operador) | `audits/HOTFIX_01_REGISTRO_CONSUMIDOR.md` |
+| E11 | `test:auth-resend-verification` falla (preexistente): `shouldIssueVerificationEmail({ emailVerified: null })` no devuelve `true`; sin relación con HOTFIX-01 | idem |
+| E12 | `tsc --noEmit` de `apps/web`: `lib/categories/subcategoryRailThreshold.test.ts` importa `vitest`, que no está instalado (preexistente) | idem |
+| E13 | `docker/m8/m8.env` no define `APP_URL`: los enlaces de los correos apuntan a `http://localhost:3000`; `test:legal-documents` y `test:me-legal-acceptance` (smokes HTTP) no se ejecutaron | idem |
 | E8 | Información operativa de acceso al VPS (host/puerto/usuario SSH) presente en documentos versionados (`archive/context/*`, `deploy/*`): evaluar depuración con el operador | Hallazgo Etapa 3 |
 
 ## F. Funcionalidad diferida (documentada, no iniciada)

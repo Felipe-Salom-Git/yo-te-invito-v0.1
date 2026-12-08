@@ -67,6 +67,8 @@ Etapas 1–9 (UX pública, avatar, Scanner V3, gastro multi-local, descuentos V3
 
 ## 6. Próximo paso
 
+**HOTFIX-01 (2026-12-08): registro tradicional de consumidores** — causa: `validateConsumerStep` omitía `firstName`/`lastName` con `requireAll` y descartaba sus errores (origen `55e99a4`). Corregido y validado solo en M8 local; **sin push ni despliegue; producción no verificada.** Detalle, pruebas y limitaciones: [`HOTFIX_01_REGISTRO_CONSUMIDOR`](../audits/HOTFIX_01_REGISTRO_CONSUMIDOR.md); pendientes E10–E13 en `BACKLOG.md`. Publicar en `staging` requiere autorización del operador (skill `publicar-staging`).
+
 **Etapa Mapa gastronómico (mejoras UX, S1–S5): implementación completa en local, NO lista para producción.** Commits `485cb42`…`d0ecd4e` (+ docs de cierre). Cierre: [`MAPA_UX_CIERRE`](../audits/MAPA_UX_CIERRE.md) · auditoría: [`MAPA_UX_AUDITORIA_ETAPA`](../audits/MAPA_UX_AUDITORIA_ETAPA.md). Pendiente (BACKLOG B4/E9): QA con Google Maps real e iOS, diagnóstico de portadas reales en staging, arnés de QA fuera del repo. Entorno local: Docker/Postgres :5433 operativo, migraciones al día (116). Handoff dedicado: [`NEXT_CHAT_MAPA_UX_HANDOFF`](./NEXT_CHAT_MAPA_UX_HANDOFF.md). Esperar autorización del operador para staging/despliegue.
 
 No hay un único «siguiente paso» decidido. Líneas abiertas para que el operador y ChatGPT elijan: [`BACKLOG.md`](../roadmap/BACKLOG.md) (A. deploy E3.1/E3.2 con migración 116; B. QA acumulada; D. decisiones de Eventos y pasarela). No iniciar ninguna etapa funcional sin instrucción explícita; no hacer push/deploy desde el agente.
