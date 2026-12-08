@@ -354,8 +354,21 @@ async function main() {
         { sub: world.users.userA.id, tenantId: world.tenantA, role: 'USER' },
         { expiresIn: '7d' },
       );
-      const legacyOk = await httpJson(urlA, 'GET', '/me/account', { token: legacyTokenBeforePw });
-      check(legacyOk.status === 200, 'legacy 7d JWT without sid works during bounded transition window');
+      // Deterministic window control (independent of today's date and of the default cutoff, which has
+      // already passed): one instance with an explicit OPEN window (+1h; the server clamps it to <= 8d) and
+      // another with a window CLOSED in the past. Both share the same database as the default instance.
+      const openWindowInstance = await startEphemeralApiInstance({
+        AUTH_LEGACY_JWT_UNTIL: new Date(Date.now() + 3_600_000).toISOString(),
+      });
+      let newPassword: string;
+      try {
+      const legacyOk = await httpJson(openWindowInstance.baseUrl, 'GET', '/me/account', { token: legacyTokenBeforePw });
+      check(legacyOk.status === 200, 'legacy 7d JWT without sid works during bounded transition window (explicit open window)');
+      const legacyDefaultClosed = await httpJson(urlA, 'GET', '/me/account', { token: legacyTokenBeforePw });
+      check(
+        legacyDefaultClosed.status === 401,
+        'legacy JWT without sid is rejected by the default configuration once the default cutoff (2026-12-06) has passed',
+      );
 
       const sunsetInstance = await startEphemeralApiInstance({
         AUTH_LEGACY_JWT_UNTIL: '2020-01-01T00:00:00.000Z',
@@ -372,7 +385,7 @@ async function main() {
         await sunsetInstance.close();
       }
 
-      const newPassword = 'UpdatedPassword456!';
+      newPassword = 'UpdatedPassword456!';
       const pwChangeRes = await httpJson(urlA, 'POST', '/me/account/change-password', {
         token: refA.body.token,
         body: { currentPassword: world.password, newPassword },
@@ -383,10 +396,20 @@ async function main() {
       const oldRefreshAfterPw = await httpJson(urlA, 'POST', '/auth/refresh', {
         body: { refreshToken: refA.body.refreshToken },
       });
+      // The decisive check for legacy tokens runs where the window is OPEN: a 401 there can only come from the revocation.
+      const oldLegacyAfterPwOpenWindow = await httpJson(openWindowInstance.baseUrl, 'GET', '/me/account', {
+        token: legacyTokenBeforePw,
+      });
       check(
-        oldAccessAfterPw.status === 401 && oldLegacyAfterPw.status === 401 && oldRefreshAfterPw.status === 401,
-        'password change immediately revokes sid sessions, refreshTokens, AND legacy sid-less JWTs',
+        oldAccessAfterPw.status === 401 &&
+          oldLegacyAfterPw.status === 401 &&
+          oldLegacyAfterPwOpenWindow.status === 401 &&
+          oldRefreshAfterPw.status === 401,
+        'password change immediately revokes sid sessions, refreshTokens, AND legacy sid-less JWTs (also with the window open)',
       );
+      } finally {
+        await openWindowInstance.close();
+      }
 
       // Re-login with new password succeeds!
       const reloginUserA = await httpJson<AuthLoginResponse>(urlA, 'POST', '/auth/login', {
