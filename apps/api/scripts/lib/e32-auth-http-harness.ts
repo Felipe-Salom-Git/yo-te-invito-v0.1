@@ -147,6 +147,8 @@ export type E32SeededWorld = {
     scannerA: { id: string; email: string; username: string; scannerAccountId: string };
     userB: { id: string; email: string };
   };
+  /** Public APPROVED events of the still-restricted categories (representative data for the gate checks). */
+  restrictedEventIds: { event: string; hotel: string };
   gastroProfileId: string;
   gastroPublicEventId: string;
   gastroDiscountId: string;
@@ -220,6 +222,19 @@ export async function withE32SeededWorld(
         status: 'APPROVED',
       },
     });
+
+    const restrictedEvent = (category: 'event' | 'hotel') =>
+      prisma.event.create({
+        data: {
+          tenantId: tenantARow.id,
+          producerId: producerOwnerA.id,
+          category,
+          title: `Restringido ${category} E32 ${tag}`,
+          startAt: new Date('2099-01-01T03:00:00.000Z'),
+          status: 'APPROVED',
+        },
+      });
+    const [restrictedEventRow, restrictedHotelRow] = [await restrictedEvent('event'), await restrictedEvent('hotel')];
 
     const gastroProfile = await prisma.gastroProfile.create({
       data: {
@@ -301,6 +316,7 @@ export async function withE32SeededWorld(
         },
         userB: { id: userB.id, email: userB.email! },
       },
+      restrictedEventIds: { event: restrictedEventRow.id, hotel: restrictedHotelRow.id },
       gastroProfileId: gastroProfile.id,
       gastroPublicEventId: refreshedGastro.publicEventId!,
       gastroDiscountId: discount.id,

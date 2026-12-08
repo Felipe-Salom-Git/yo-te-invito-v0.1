@@ -303,23 +303,47 @@ async function main() {
       const adminListOk = await httpJson(urlA, 'GET', '/admin/users?limit=5', { token: adminLogin.body.token });
       check(adminListOk.status === 200, 'ADMIN accesses /admin/users -> 200');
 
+      // Representative data for the comingSoon gate: APPROVED public events of event/hotel exist in this tenant,
+      // so an empty list below means "gate closed", never "no data". Gastro is public since the launch.
+      const listIds = async (category: string, token?: string) => {
+        const r = await httpJson<{ data: Array<{ id: string }> }>(
+          urlA,
+          'GET',
+          `/public/events?tenantId=${encodeURIComponent(world.tenantA)}&category=${category}`,
+          token ? { token } : {},
+        );
+        return { status: r.status, ids: (r.body.data ?? []).map((x) => x.id) };
+      };
+      const adminSeesEvent = await listIds('event', adminLogin.body.token);
+      const adminSeesHotel = await listIds('hotel', adminLogin.body.token);
+      check(
+        adminSeesEvent.ids.includes(world.restrictedEventIds.event) &&
+          adminSeesHotel.ids.includes(world.restrictedEventIds.hotel),
+        'ADMIN previews the comingSoon categories (event + hotel fixtures are visible: the gate check is representative)',
+      );
+      const anonEvent = await listIds('event');
+      const anonHotel = await listIds('hotel');
+      check(
+        anonEvent.status === 200 && anonHotel.status === 200 && anonEvent.ids.length === 0 && anonHotel.ids.length === 0,
+        'anonymous: event and hotel stay restricted even though fixtures exist (empty list)',
+      );
+      const anonGastro = await listIds('gastro');
+      check(anonGastro.status === 200, 'anonymous: gastro answers 200 (public category)');
+
       // Downgrade adminA -> USER in DB while JWT still says `role: 'ADMIN'`!
       await prisma.user.update({ where: { id: world.users.adminA.id }, data: { role: 'USER' } });
       const adminListAfterDowngrade = await httpJson(urlA, 'GET', '/admin/users?limit=5', {
         token: adminLogin.body.token,
       });
-      const gastroPreviewAfterDowngrade = await httpJson<{ data: unknown[] }>(
-        urlA,
-        'GET',
-        `/public/events?tenantId=${encodeURIComponent(world.tenantA)}&category=event`, // event sigue comingSoon (gastro ya es pública)
-        { token: adminLogin.body.token },
-      );
+      const eventPreviewAfterDowngrade = await listIds('event', adminLogin.body.token);
+      const hotelPreviewAfterDowngrade = await listIds('hotel', adminLogin.body.token);
       const adminRefreshedAsUser = await httpJson<AuthRefreshResponse>(urlA, 'POST', '/auth/refresh', {
         body: { refreshToken: adminLogin.body.refreshToken },
       });
       check(
         adminListAfterDowngrade.status === 403 &&
-          (gastroPreviewAfterDowngrade.body.data ?? []).length === 0 &&
+          eventPreviewAfterDowngrade.ids.length === 0 &&
+          hotelPreviewAfterDowngrade.ids.length === 0 &&
           adminRefreshedAsUser.body.user.role === 'USER',
         'Condition #4: downgraded role in DB immediately blocks admin route (403), comingSoon preview, and updates refreshed JWT',
       );

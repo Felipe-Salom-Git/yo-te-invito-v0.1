@@ -77,12 +77,26 @@ async function main() {
         status: 'ACTIVE',
       },
     });
-    const admin = jwt.sign({ sub: adminUser.id, tenantId: seed.tenantId, role: 'ADMIN' }, { expiresIn: '7d' });
-    const owner = jwt.sign({ sub: seed.ownerId, tenantId: seed.tenantId, role: 'GASTRO_OWNER' }, { expiresIn: '7d' });
-    const expired = jwt.sign(
-      { sub: adminUser.id, tenantId: seed.tenantId, role: 'ADMIN', iat: Math.floor(Date.now() / 1000) - 8 * 86400 },
-      { expiresIn: '7d' },
-    );
+    // Tokens WITH a real `sid` (AuthSession row): the legacy sid-less JWT window closed on 2026-12-06,
+    // so sid-less fixtures would be rejected (401) for a reason unrelated to the gate under test.
+    const mintWithSession = async (userId: string, role: string, extra: Record<string, unknown> = {}, expiresIn = '7d') => {
+      const now = Date.now();
+      const session = await prisma.authSession.create({
+        data: {
+          tenantId: seed.tenantId,
+          userId,
+          clientType: 'WEB',
+          tokenHash: 'e31-fixture-not-a-real-hash',
+          absoluteExpiresAt: new Date(now + 30 * 86400_000),
+          expiresAt: new Date(now + 7 * 86400_000),
+        },
+        select: { id: true },
+      });
+      return jwt.sign({ sub: userId, tenantId: seed.tenantId, role, sid: session.id, ...extra }, { expiresIn });
+    };
+    const admin = await mintWithSession(adminUser.id, 'ADMIN');
+    const owner = await mintWithSession(seed.ownerId, 'GASTRO_OWNER');
+    const expired = await mintWithSession(adminUser.id, 'ADMIN', { iat: Math.floor(Date.now() / 1000) - 8 * 86400 });
 
     for (const [label, token] of [['ADMIN', admin], ['GASTRO_OWNER', owner]] as const) {
       const rails = await get(railsPath, token);
