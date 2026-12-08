@@ -18,6 +18,8 @@ type Props = {
   dateOfBirthError?: string;
   /** Optional commercial consent block (never pre-checked, independent of the account). */
   consentSlot?: ReactNode;
+  /** General error of the step (only when an error cannot be tied to a visible field). */
+  errorAlert?: ReactNode;
   email: string;
   firstName: string;
   lastName: string;
@@ -37,6 +39,7 @@ export function RegisterBuyerStep({
   onDateOfBirthChange,
   dateOfBirthError,
   consentSlot,
+  errorAlert,
   email,
   firstName,
   lastName,
@@ -105,6 +108,8 @@ export function RegisterBuyerStep({
       <RegisterResponsibilityCallout profileKey="USER" variant="subtle" />
 
       <p className="text-xs text-text-muted">{REGISTER_WIZARD_COPY.buyer.afterRegister}</p>
+
+      {errorAlert}
 
       <div className="flex flex-col gap-2 sm:flex-row">
         <Button type="button" variant="outline" className="sm:w-auto" onClick={onBack} disabled={disabled}>

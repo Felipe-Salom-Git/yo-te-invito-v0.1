@@ -122,6 +122,9 @@ export function mapRegisterApiError(err: unknown): string {
       return 'No pudimos iniciar sesión con tu cuenta nueva. Probá ingresar manualmente.';
     }
 
+    // HOTFIX-01: a server fault never leaks its raw message (stack/driver text) to the consumer.
+    if (status >= 500) return REGISTER_ERROR_MESSAGES.generic;
+
     const validationMsg = humanizeValidationDetail(err);
     if (validationMsg) return validationMsg;
 

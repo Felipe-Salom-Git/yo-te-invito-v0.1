@@ -31,7 +31,8 @@ import {
   type ReferrerProfileSignupInput,
 } from '@yo-te-invito/shared';
 import type { AuthRegisterRequest, RegistrationProfileType } from '@yo-te-invito/shared';
-import { validateConsumerStep, profileErrorsFromApi } from '@/lib/auth/register-consumer';
+import { CONSUMER_STEP_GENERAL_ERROR, validateConsumerStep } from '@/lib/auth/register-consumer';
+import { profileErrorsFromApi } from '@/lib/auth/profile-api-errors';
 import { usePublicConsentText } from '@/lib/query/public-consent-text';
 import { RegisterBuyerStep } from './register/RegisterBuyerStep';
 import { RegisterCommercialConsent } from './register/RegisterCommercialConsent';
@@ -124,6 +125,10 @@ export function RegisterWizard() {
   const [submitPhase, setSubmitPhase] = useState<SubmitPhase>('idle');
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<string, string>>>({});
   const [buyerCityError, setBuyerCityError] = useState<string | null>(null);
+  /** General message of the buyer step (HOTFIX-01): shown only when an error cannot be tied to a visible field. */
+  const [buyerError, setBuyerError] = useState<string | null>(null);
+  /** Synchronous guard against a repeated click on the final submit (state updates are asynchronous). */
+  const submitLockRef = useRef(false);
   const [producerDisplayName, setProducerDisplayName] = useState('');
   const [producerDisplayNameError, setProducerDisplayNameError] = useState<string | null>(null);
   const [producerProfileData, setProducerProfileData] = useState<{ displayName: string } | null>(
@@ -148,7 +153,16 @@ export function RegisterWizard() {
   const consentEmailText = consentTextQuery.data?.email ?? null;
   const [selectedLegalVersionIds, setSelectedLegalVersionIds] = useState<string[]>([]);
 
-  const submitting = submitPhase !== 'idle';
+  /** Set once the account exists: the form stays locked while the redirect to /login is in progress. */
+  const [registered, setRegistered] = useState(false);
+  const registeredRef = useRef(false);
+  const submitting = submitPhase !== 'idle' || registered;
+
+  const completeRegistration = () => {
+    registeredRef.current = true;
+    setRegistered(true);
+    router.push(REGISTER_SUCCESS_LOGIN_HREF);
+  };
 
   const needsLegalQuery =
     step === 'buyer' ||
@@ -240,15 +254,33 @@ export function RegisterWizard() {
       scheduleFocusRegisterError(contentRef.current);
       return;
     }
-    // Same shared contract as the API (phone E.164, valid date, age >= 18); the server validates again.
-    const checked = validateConsumerStep({ phone: regPhone, dateOfBirth: regBirthDate, city });
+    // Same shared contract as the API (all fields required, phone E.164, valid date, age >= 18); the server validates again.
+    // HOTFIX-01: the names come from step 1; a failed validation ALWAYS leaves a visible explanation.
+    const checked = validateConsumerStep({
+      firstName: account?.firstName ?? '',
+      lastName: account?.lastName ?? '',
+      phone: regPhone,
+      dateOfBirth: regBirthDate,
+      city,
+    });
     if (!checked.ok) {
       setBuyerCityError(checked.errors.city ?? null);
       setConsumerErrors({ phone: checked.errors.phone, dateOfBirth: checked.errors.dateOfBirth });
+      const hasStepErrors = Boolean(checked.errors.city || checked.errors.phone || checked.errors.dateOfBirth);
+      if (checked.accountErrors.firstName || checked.accountErrors.lastName) {
+        // The error belongs to step 1: send the user back there, with the typed data preserved.
+        setBuyerError(null);
+        setError(null);
+        setFieldErrors({ ...checked.accountErrors });
+        setStep('account');
+      } else {
+        setBuyerError(hasStepErrors ? null : (checked.general ?? CONSUMER_STEP_GENERAL_ERROR));
+      }
       scheduleFocusRegisterError(contentRef.current);
       return;
     }
     setBuyerCityError(null);
+    setBuyerError(null);
     setConsumerErrors({});
     if (account) {
       setAccount({
@@ -315,10 +347,17 @@ export function RegisterWizard() {
     }
     const serverFieldErrors = profileErrorsFromApi(err);
     if (serverFieldErrors) {
-      setStep('buyer');
       setError(null);
+      setBuyerError(null);
       setConsumerErrors({ phone: serverFieldErrors.phone, dateOfBirth: serverFieldErrors.dateOfBirth });
       setBuyerCityError(serverFieldErrors.city ?? null);
+      if (serverFieldErrors.firstName || serverFieldErrors.lastName) {
+        // Names are edited in step 1 (HOTFIX-01: they used to be dropped, leaving the buyer step without any message).
+        setFieldErrors({ firstName: serverFieldErrors.firstName, lastName: serverFieldErrors.lastName });
+        setStep('account');
+      } else {
+        setStep('buyer');
+      }
       scheduleFocusRegisterError(contentRef.current);
       return;
     }
@@ -383,7 +422,7 @@ export function RegisterWizard() {
         signupRequiredCount,
       );
       await registerWithLegal(payload);
-      router.push(REGISTER_SUCCESS_LOGIN_HREF);
+      completeRegistration();
     } catch (err) {
       handleRegisterSubmitError(err);
     } finally {
@@ -405,7 +444,7 @@ export function RegisterWizard() {
         signupRequiredCount,
       );
       await registerWithLegal(payload);
-      router.push(REGISTER_SUCCESS_LOGIN_HREF);
+      completeRegistration();
     } catch (err) {
       handleRegisterSubmitError(err);
     } finally {
@@ -426,7 +465,7 @@ export function RegisterWizard() {
         signupRequiredCount,
       );
       await registerWithLegal(payload);
-      router.push(REGISTER_SUCCESS_LOGIN_HREF);
+      completeRegistration();
     } catch (err) {
       handleRegisterSubmitError(err);
     } finally {
@@ -447,7 +486,7 @@ export function RegisterWizard() {
         signupRequiredCount,
       );
       await registerWithLegal(payload);
-      router.push(REGISTER_SUCCESS_LOGIN_HREF);
+      completeRegistration();
     } catch (err) {
       handleRegisterSubmitError(err);
     } finally {
@@ -468,7 +507,7 @@ export function RegisterWizard() {
         signupRequiredCount,
       );
       await registerWithLegal(payload);
-      router.push(REGISTER_SUCCESS_LOGIN_HREF);
+      completeRegistration();
     } catch (err) {
       handleRegisterSubmitError(err);
     } finally {
@@ -557,6 +596,7 @@ export function RegisterWizard() {
               required
               autoComplete="new-password"
               error={fieldErrors.password}
+              defaultValue={account?.password}
             />
             <Input
               label="Confirmar contraseña"
@@ -565,6 +605,7 @@ export function RegisterWizard() {
               required
               autoComplete="new-password"
               error={fieldErrors.confirmPassword}
+              defaultValue={account?.confirmPassword}
             />
             {error ? <RegisterWizardErrorAlert message={error} /> : null}
             <Button type="submit" className="w-full min-h-11" disabled={submitting}>
@@ -602,18 +643,22 @@ export function RegisterWizard() {
             onCityChange={(value) => {
               setRegCity(value);
               if (buyerCityError) setBuyerCityError(null);
+              if (buyerError) setBuyerError(null);
             }}
             cityError={buyerCityError ?? undefined}
+            errorAlert={buyerError ? <RegisterWizardErrorAlert message={buyerError} /> : null}
             phone={regPhone}
             onPhoneChange={(value) => {
               setRegPhone(value);
               if (consumerErrors.phone) setConsumerErrors((prev) => ({ ...prev, phone: undefined }));
+              if (buyerError) setBuyerError(null);
             }}
             phoneError={consumerErrors.phone}
             dateOfBirth={regBirthDate}
             onDateOfBirthChange={(value) => {
               setRegBirthDate(value);
               if (consumerErrors.dateOfBirth) setConsumerErrors((prev) => ({ ...prev, dateOfBirth: undefined }));
+              if (buyerError) setBuyerError(null);
             }}
             dateOfBirthError={consumerErrors.dateOfBirth}
             consentSlot={
@@ -701,11 +746,22 @@ export function RegisterWizard() {
                   className="min-h-11 flex-1"
                   disabled={submitting || legalSubmitBlocked}
                   onClick={() => {
-                    if (profileType === 'USER') void finishUserRegistration();
-                    else if (profileType === 'PRODUCER') void finishProducerRegistration();
-                    else if (profileType === 'GASTRO') void finishGastroRegistration();
-                    else if (profileType === 'HOTEL') void finishHotelRegistration();
-                    else if (profileType === 'REFERRER') void finishReferrerRegistration();
+                    if (submitLockRef.current) return;
+                    submitLockRef.current = true;
+                    const run =
+                      profileType === 'USER'
+                        ? finishUserRegistration
+                        : profileType === 'PRODUCER'
+                          ? finishProducerRegistration
+                          : profileType === 'GASTRO'
+                            ? finishGastroRegistration
+                            : profileType === 'HOTEL'
+                              ? finishHotelRegistration
+                              : finishReferrerRegistration;
+                    void run().finally(() => {
+                      // After a successful sign-up the lock stays on until the redirect completes.
+                      if (!registeredRef.current) submitLockRef.current = false;
+                    });
                   }}
                 >
                   {submitLabel}
