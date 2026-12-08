@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useRef, useState } from 'react';
+import type { GastroMapViewMode } from '@/lib/gastro/map/gastroMapMode';
 import {
   nextGastroMapFocusRequest,
   resolveGastroMapScrollBehavior,
@@ -10,7 +11,7 @@ import {
 
 /**
  * V3.5-UX S3 — «Elegir desde el listado»: pide al mapa centrar el local (`focusRequest`) y, solo
- * si el mapa no se ve (tablet / móvil), desplaza la página hasta él respetando la navbar sticky
+ * si el mapa no se ve (tablet / móvil, o modo expandido en cualquier ancho; nunca en pantalla completa), desplaza la página hasta él respetando la navbar sticky
  * (`scroll-padding-top` global de `html` + `scroll-margin-top` de la sección) y `prefers-reduced-motion`.
  * Nunca se llama al filtrar ni al tocar un pin: solo desde el listado.
  */
@@ -18,7 +19,7 @@ export function useGastroMapFocus() {
   const mapSectionRef = useRef<HTMLDivElement>(null);
   const [focusRequest, setFocusRequest] = useState<GastroMapFocusRequest | null>(null);
 
-  const requestFocus = useCallback((id: string) => {
+  const requestFocus = useCallback((id: string, mode: GastroMapViewMode) => {
     setFocusRequest((prev) => nextGastroMapFocusRequest(prev, id));
     const el = mapSectionRef.current;
     if (!el || typeof window === 'undefined') return;
@@ -33,6 +34,7 @@ export function useGastroMapFocus() {
       mapTop: rect.top,
       mapBottom: rect.bottom,
       topOffset,
+      mode,
     });
     if (!mustScroll) return;
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;

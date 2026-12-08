@@ -11,6 +11,8 @@ export const GASTRO_MAP_SIDE_LIST_MIN_WIDTH_PX = 1024;
 /** Share of the map that must be visible; below it the page scrolls to the map. */
 export const GASTRO_MAP_MIN_VISIBLE_RATIO = 0.6;
 
+import type { GastroMapViewMode } from './gastroMapMode';
+
 export type GastroMapFocusRequest = { id: string; nonce: number };
 
 /** A new request every time (even for the same id), so selecting twice re-centers twice. */
@@ -38,14 +40,27 @@ export type GastroMapScrollInput = {
   mapBottom: number;
   /** Space taken by the sticky navbar (`scroll-padding-top` of `html` + the section's `scroll-margin-top`). */
   topOffset: number;
+  /** Active display mode: decides where the list sits, not just the breakpoint. */
+  mode: GastroMapViewMode;
 };
 
 /**
- * Scroll only when the list is not beside the map (below `lg`) AND the map is mostly out of
- * view (hidden under the navbar or below the fold). Never on desktop, never when it is visible.
+ * The list sits BESIDE the map (so the page never needs to scroll) only on desktop AND in normal
+ * mode. In expanded mode the list goes below the map at every width.
+ * El listado está al lado del mapa solo en escritorio y modo normal; en expandido va debajo.
+ */
+export function isGastroMapListBesideMap(viewportWidth: number, mode: GastroMapViewMode): boolean {
+  return mode === 'normal' && viewportWidth >= GASTRO_MAP_SIDE_LIST_MIN_WIDTH_PX;
+}
+
+/**
+ * Scroll only when the list is not beside the map (mobile/tablet, or expanded mode on any width)
+ * AND the map is mostly out of view (hidden under the navbar or below the fold). Never in
+ * fullscreen (the underlying page must not move), never when the map is visible.
  */
 export function shouldScrollToGastroMap(input: GastroMapScrollInput): boolean {
-  if (input.viewportWidth >= GASTRO_MAP_SIDE_LIST_MIN_WIDTH_PX) return false;
+  if (input.mode === 'fullscreen') return false;
+  if (isGastroMapListBesideMap(input.viewportWidth, input.mode)) return false;
   const height = input.mapBottom - input.mapTop;
   if (!(height > 0)) return false;
   const visibleTop = Math.max(input.mapTop, input.topOffset);

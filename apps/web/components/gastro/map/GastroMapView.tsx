@@ -77,9 +77,9 @@ export function GastroMapView() {
   const handleSelectFromList = useCallback(
     (id: string) => {
       setRawSelection(selectGastroMapPoint(id));
-      requestFocus(id);
+      requestFocus(id, mode);
     },
-    [requestFocus],
+    [requestFocus, mode],
   );
   const handleSelectGroup = useCallback(
     (ids: string[]) => setRawSelection(selectGastroMapGroup(ids)),
