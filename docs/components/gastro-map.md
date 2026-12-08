@@ -89,8 +89,8 @@ No dependency was added: `gastroMapCluster.ts` implements Web-Mercator pixel-gri
   `focusRequest { id, nonce }` (`lib/gastro/map/gastroMapFocus.ts`, hook `useGastroMapFocus`). The canvas centers the
   local (above the card on maps < 640 px), zooms in only when the current zoom is < 14 (never zooms out), uses
   `setCenter` instead of an animated pan under `prefers-reduced-motion`, and re-centers when the same local is picked
-  again. The page scrolls to the map section only below `lg` and only when < 60 % of the map is visible
-  (offset = `html { scroll-padding-top }` (navbar) + the section's `scroll-mt-2`; `behavior: auto` under reduced motion). On desktop the list is beside
+  again. The page scrolls to the map section only when the list is NOT beside the map (below `lg`, or in **expanded** mode at any width: `isGastroMapListBesideMap(width, mode)`; never in fullscreen) and only when < 60 % of the map is visible
+  (offset = `html { scroll-padding-top }` (navbar) + the section's `scroll-mt-2`; `behavior: auto` under reduced motion). On desktop in normal mode the list is beside
   the map, so the page never scrolls. A pin click, filters and any other map interaction never scroll the page. The
   selected local is its own marker (`pinnedId`), so clustering cannot hide it. The request is stored in state, so if
   Google is still loading it is applied when the canvas mounts. «Ver local» stays an independent link. The list only

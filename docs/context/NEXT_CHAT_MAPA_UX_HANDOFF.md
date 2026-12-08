@@ -33,3 +33,9 @@ BACKLOG B4 (QA manual) y E9 (portadas reales / spec e2e). Riesgo: rebote de cent
 
 ## 9. Prompt de arranque
 «Retomá el mapa gastronómico: leé `docs/context/NEXT_CHAT_MAPA_UX_HANDOFF.md` y `docs/audits/MAPA_UX_CIERRE.md`. Estado real: implementado en local, QA con Google real y datos de portadas pendientes. No hagas push ni despliegue; esperá mi instrucción.»
+
+## 10. Ajustes finales post-QA (F1–F3, local, sin push)
+- **F1**: sin cambios; `GastroMapEntryLink` ya usa `GASTRO_MAP_PIN_SRC` (`/maps/yti-gastro-pin.png`, PNG transparente). Si producción muestra otro icono, el despliegue es anterior a ese commit.
+- **F2** (`32127b1`): `gastro: 'public'` en `packages/shared/src/category-availability.ts`; es una constante de código, **no** hay ajuste en BD. Requiere build de shared → API → web y despliegue por el operador (sin migraciones). Operaciones privadas, permisos y filtros de publicación no cambian.
+- **F3** (`6197d28`): causa raíz en `shouldScrollToGastroMap` (devolvía `false` con ancho ≥ 1024 aunque el modo expandido deje el listado debajo). Ahora decide por modo + visibilidad (`isGastroMapListBesideMap`); fullscreen nunca desplaza.
+- Pendiente: QA manual con Google real; `test:v34-gastro-public-http`/`e32` (ajustados, NO EJECUTADOS: Docker apagado).
